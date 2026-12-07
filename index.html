@@ -58,6 +58,21 @@
     color: #4338ca;
   }
   details > summary::-webkit-details-marker { display: none; }
+  /* ===== مستحقات: كارت لكل بند على الموبايل (أقل من 640px) ===== */
+  .obl-card { padding: 0.6rem 0.15rem; }
+  .obl-card.obl-paid { background: #f8fafc; }
+  .obl-main { display: flex; align-items: flex-start; gap: 0.5rem; }
+  .obl-text { flex: 1 1 auto; min-width: 0; }
+  .obl-name { font-size: 0.8125rem; font-weight: 700; line-height: 1.5; color: #0f172a; overflow-wrap: anywhere; }
+  .obl-date { font-size: 0.6875rem; color: #64748b; margin-top: 0.15rem; overflow-wrap: anywhere; }
+  .obl-amt { flex: 0 0 auto; font-size: 0.875rem; font-weight: 800; white-space: nowrap; color: #0f172a; }
+  .obl-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.45rem; }
+  .obl-badges { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+  .obl-acts { display: flex; align-items: center; }
+  .obl-card.obl-paid .obl-name,
+  .obl-card.obl-paid .obl-amt { color: #94a3b8; }
+  .obl-card.obl-paid .obl-amt { text-decoration: line-through; }
+  .obl-empty { padding: 1rem 0.5rem; text-align: center; color: #94a3b8; font-size: 0.75rem; }
 </style>
 </head>
 <body class="min-h-screen">
@@ -460,11 +475,11 @@
           <input id="oNote" maxlength="120" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
         <div class="sm:col-span-2 flex gap-2"><button id="oSave" onclick="oblSave()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-bold disabled:opacity-40">حفظ</button><button onclick="oblToggle()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-xl text-sm font-bold">إلغاء</button></div>
       </div>
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
-        <div class="border border-emerald-200/90 bg-emerald-50/70 rounded-2xl p-4"><p class="text-xs font-bold text-emerald-900/80">لينا بره</p><p id="oRec" class="text-xl font-extrabold text-emerald-700 mt-1">-</p><p id="oRecSub" class="text-xs text-slate-600 mt-0.5"></p></div>
-        <div class="border border-rose-200/90 bg-rose-50/70 rounded-2xl p-4"><p class="text-xs font-bold text-rose-900/80">علينا بره</p><p id="oPay" class="text-xl font-extrabold text-rose-700 mt-1">-</p><p id="oPaySub" class="text-xs text-slate-600 mt-0.5"></p></div>
-        <div class="border border-amber-200/90 bg-amber-50/70 rounded-2xl p-4"><p class="text-xs font-bold text-amber-900/80">ضرائب عليك</p><p id="oTax" class="text-xl font-extrabold text-amber-700 mt-1">-</p><p id="oTaxSub" class="text-xs text-slate-600 mt-0.5"></p></div>
-        <div class="border border-orange-200/90 bg-orange-50/70 rounded-2xl p-4"><p class="text-xs font-bold text-orange-900/80">التزامات خلال 30 يوم</p><p id="oUp" class="text-xl font-extrabold text-orange-700 mt-1">-</p><p id="oUpSub" class="text-xs text-slate-600 mt-0.5"></p></div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 auto-rows-fr tabular-nums">
+        <div class="border border-emerald-200/90 bg-emerald-50/70 rounded-2xl p-3.5 sm:p-4"><p class="text-xs font-bold text-emerald-900/80">لينا بره</p><p id="oRec" class="text-base sm:text-xl font-extrabold text-emerald-700 mt-1">-</p><p id="oRecSub" class="text-xs text-slate-600 mt-0.5"></p></div>
+        <div class="border border-rose-200/90 bg-rose-50/70 rounded-2xl p-3.5 sm:p-4"><p class="text-xs font-bold text-rose-900/80">علينا بره</p><p id="oPay" class="text-base sm:text-xl font-extrabold text-rose-700 mt-1">-</p><p id="oPaySub" class="text-xs text-slate-600 mt-0.5"></p></div>
+        <div class="border border-amber-200/90 bg-amber-50/70 rounded-2xl p-3.5 sm:p-4"><p class="text-xs font-bold text-amber-900/80">ضرائب عليك</p><p id="oTax" class="text-base sm:text-xl font-extrabold text-amber-700 mt-1">-</p><p id="oTaxSub" class="text-xs text-slate-600 mt-0.5"></p></div>
+        <div class="border border-orange-200/90 bg-orange-50/70 rounded-2xl p-3.5 sm:p-4"><p class="text-xs font-bold text-orange-900/80"><span class="sm:hidden">التزامات 30 يوم</span><span class="hidden sm:inline">التزامات خلال 30 يوم</span></p><p id="oUp" class="text-base sm:text-xl font-extrabold text-orange-700 mt-1">-</p><p id="oUpSub" class="text-xs text-slate-600 mt-0.5"></p></div>
       </div>
       <div class="rounded-2xl bg-gradient-to-l from-slate-900 via-slate-900 to-indigo-950 text-white p-5 tabular-nums">
         <p class="text-xs font-semibold text-indigo-200">صافي وضعك بعد المستحقات</p>
@@ -475,7 +490,21 @@
         <button id="oblToggleBtn" type="button" onclick="toggleOblDetails()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-4 py-2 rounded-xl text-xs font-bold transition">عرض التفاصيل</button>
         <span id="oblDetailsHint" class="text-xs text-slate-400">جدول بنود المستحقات والالتزامات مخفي افتراضياً — اضغط لعرضه</span>
       </div>
-      <div id="oblDetailsBox" class="hidden overflow-x-auto pt-2 border-t border-slate-100"><table class="w-full text-right text-sm tabular-nums"><thead class="bg-slate-50 text-slate-600 text-xs"><tr><th class="p-2.5 rounded-r-lg">النوع</th><th class="p-2.5">الاسم</th><th class="p-2.5">المبلغ</th><th class="p-2.5">الاستحقاق</th><th class="p-2.5 rounded-l-lg"></th></tr></thead><tbody id="oblRows" class="divide-y divide-slate-100"></tbody></table></div>
+      <div class="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 sm:p-4 tabular-nums">
+        <div class="flex items-center justify-between gap-2 flex-wrap mb-3">
+          <p class="text-xs font-bold text-slate-700">ملخص تحصيل فواتير العملاء</p>
+          <button id="oblPaidToggle" type="button" onclick="togglePaidObl()" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2.5 py-1 rounded-lg transition">إخفاء المدفوع</button>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div><p class="text-[11px] font-bold text-slate-500">إجمالي الفواتير</p><p id="oblSumTotal" class="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">-</p></div>
+          <div><p class="text-[11px] font-bold text-emerald-700">المحصّل</p><p id="oblSumPaid" class="text-base sm:text-lg font-extrabold text-emerald-700 mt-0.5">-</p></div>
+          <div><p class="text-[11px] font-bold text-rose-700">المتبقي</p><p id="oblSumDue" class="text-base sm:text-lg font-extrabold text-rose-700 mt-0.5">-</p></div>
+          <div><p class="text-[11px] font-bold text-indigo-700">نسبة التحصيل</p><p id="oblSumPct" class="text-base sm:text-lg font-extrabold text-indigo-700 mt-0.5">-</p></div>
+        </div>
+        <div class="mt-3 h-2 rounded-full bg-slate-200 overflow-hidden"><div id="oblSumBar" class="h-full rounded-full bg-emerald-500 transition-all" style="width:0%"></div></div>
+        <p id="oblSumHint" class="text-[11px] text-slate-500 mt-1.5"></p>
+      </div>
+      <div id="oblDetailsBox" class="hidden overflow-x-auto pt-2 border-t border-slate-100"><table class="w-full text-right text-sm tabular-nums hidden sm:table"><thead class="bg-slate-50 text-slate-600 text-xs"><tr><th class="p-2.5 rounded-r-lg">النوع</th><th class="p-2.5">الاسم</th><th class="p-2.5">المبلغ</th><th class="p-2.5">الاستحقاق</th><th class="p-2.5">الحالة</th><th class="p-2.5 rounded-l-lg"></th></tr></thead><tbody id="oblRows" class="divide-y divide-slate-100"></tbody></table><div id="oblCards" class="sm:hidden divide-y divide-slate-100"></div></div>
     </div>
 
     <!-- Inventory -->
@@ -1413,16 +1442,18 @@ function normRow(r, m, order){
 }
 
 const OBL = {receivable: ['لينا عند', 'bg-emerald-100 text-emerald-700'], payable: ['علينا لـ', 'bg-rose-100 text-rose-700'], tax: ['ضريبة', 'bg-amber-100 text-amber-700'], upcoming: ['التزام جاي', 'bg-orange-100 text-orange-700']};
+const isPaidObl = o => String((o && o.status) || '').toLowerCase() === 'paid';
 async function loadObl(){
-  const r = await sb.from('obligations').select('*').eq('company_id', companyId).eq('status', 'open').order('due_date', {ascending: true, nullsFirst: false}).limit(1000);
+  const r = await sb.from('obligations').select('*').eq('company_id', companyId).in('status', ['open', 'paid']).order('due_date', {ascending: true, nullsFirst: false}).limit(1000);
   if (r.error) throw new Error(r.error.message);
   obl = r.data || []; $('oblMsg').className = 'text-xs'; $('oblMsg').textContent = ''; renderObl();
 }
 function renderObl(){
-  const sum = k => obl.filter(o => o.kind === k).reduce((a, o) => a + Number(o.amount), 0);
-  const late = k => { const l = obl.filter(o => o.kind === k && o.due_date && dayDiff(o.due_date) < 0); return {n: l.length, v: l.reduce((a, o) => a + Number(o.amount), 0)}; };
+  const openObl = obl.filter(o => !isPaidObl(o));
+  const sum = k => openObl.filter(o => o.kind === k).reduce((a, o) => a + Number(o.amount), 0);
+  const late = k => { const l = openObl.filter(o => o.kind === k && o.due_date && dayDiff(o.due_date) < 0); return {n: l.length, v: l.reduce((a, o) => a + Number(o.amount), 0)}; };
   const rec = sum('receivable'), pay = sum('payable'), tax = sum('tax');
-  const up30 = obl.filter(o => o.kind === 'upcoming' && o.due_date && dayDiff(o.due_date) <= 30).reduce((a, o) => a + Number(o.amount), 0);
+  const up30 = openObl.filter(o => o.kind === 'upcoming' && o.due_date && dayDiff(o.due_date) <= 30).reduce((a, o) => a + Number(o.amount), 0);
   $('oRec').textContent = fmt(rec) + ' ج.م'; $('oPay').textContent = fmt(pay) + ' ج.م'; $('oTax').textContent = fmt(tax) + ' ج.م'; $('oUp').textContent = fmt(up30) + ' ج.م';
   const sub = (id, k) => { const l = late(k); $(id).textContent = l.n ? 'متأخر: ' + l.n + ' بند (' + fmt(l.v) + ')' : ''; };
   sub('oRecSub', 'receivable'); sub('oPaySub', 'payable'); sub('oTaxSub', 'tax');
@@ -1430,9 +1461,26 @@ function renderObl(){
   const net = curCash + rec - pay - tax - up30, n = $('oNet');
   n.textContent = (net > 0 ? '+' : '') + fmt(net) + ' ج.م'; n.className = 'text-2xl font-extrabold mt-1 ' + (net >= 0 ? 'text-emerald-400' : 'text-rose-400');
   updateExecutiveInsights();
+  renderOblSummary();
   renderOblRows();
 }
-let oblDetailsOpen = false;
+function oblSummary(){
+  const recs = obl.filter(o => o.kind === 'receivable');
+  const amountOf = o => { const v = Number(o.amount); return isFinite(v) ? v : 0; };
+  const total = recs.reduce((a, o) => a + amountOf(o), 0);
+  const collected = recs.filter(isPaidObl).reduce((a, o) => a + amountOf(o), 0);
+  return {total: total, collected: collected, remaining: total - collected, pct: total > 0 ? (collected / total) * 100 : 0, n: recs.length, nPaid: recs.filter(isPaidObl).length};
+}
+function renderOblSummary(){
+  const s = oblSummary(), set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  set('oblSumTotal', fmt(s.total) + ' ج.م');
+  set('oblSumPaid', fmt(s.collected) + ' ج.م');
+  set('oblSumDue', fmt(s.remaining) + ' ج.م');
+  set('oblSumPct', Math.round(s.pct) + '%');
+  const bar = $('oblSumBar'); if (bar) bar.style.width = Math.max(0, Math.min(100, s.pct)) + '%';
+  set('oblSumHint', s.n ? ('محصّل ' + s.nPaid + ' من ' + s.n + ' فاتورة عملاء (المدفوع + المفتوح)') : 'مفيش فواتير عملاء مسجلة — ضيف بند من نوع "لينا فلوس عند حد"');
+}
+let oblDetailsOpen = false, showPaidObl = true;
 function toggleOblDetails(){
   oblDetailsOpen = !oblDetailsOpen;
   $('oblDetailsBox').classList.toggle('hidden', !oblDetailsOpen);
@@ -1440,24 +1488,81 @@ function toggleOblDetails(){
   $('oblDetailsHint').textContent = oblDetailsOpen ? 'عرض تفاصيل بنود المستحقات والالتزامات' : 'جدول بنود المستحقات والالتزامات مخفي افتراضياً — اضغط لعرضه';
   if (oblDetailsOpen) renderOblRows();
 }
+function togglePaidObl(){
+  showPaidObl = !showPaidObl;
+  const b = $('oblPaidToggle'); if (b) b.textContent = showPaidObl ? 'إخفاء المدفوع' : 'إظهار المدفوع';
+  renderOblRows();
+}
+function oblKindBadge(o, paidRow){
+  const b = document.createElement('span');
+  b.className = 'px-2 py-1 rounded-lg text-xs font-bold inline-block whitespace-nowrap ' + (paidRow ? 'bg-slate-100 text-slate-500' : OBL[o.kind][1]);
+  b.textContent = OBL[o.kind][0];
+  return b;
+}
+function oblStatusBadge(paidRow){
+  const s = document.createElement('span');
+  s.className = 'px-2 py-1 rounded-lg text-xs font-bold ' + (paidRow ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600');
+  s.textContent = paidRow ? 'مدفوع' : 'مفتوح';
+  return s;
+}
+function oblActionButtons(o, paidRow){
+  const wrap = document.createElement('span'); wrap.className = 'obl-acts';
+  if (!paidRow) { const paid = document.createElement('button'); paid.className = 'text-xs bg-emerald-600 text-white px-2 py-1 rounded-lg ml-1'; paid.textContent = o.kind === 'receivable' ? 'اتحصّل' : 'اتسدد'; paid.onclick = () => oblPaid(o.id); wrap.appendChild(paid); }
+  const del = document.createElement('button'); del.className = 'text-xs bg-slate-200 px-2 py-1 rounded-lg'; del.textContent = 'حذف'; del.onclick = () => oblDel(o.id); wrap.appendChild(del);
+  return wrap;
+}
+function oblDateText(o, paidRow){
+  if (!o.due_date) return 'من غير تاريخ';
+  const d = dayDiff(o.due_date);
+  return o.due_date + (paidRow ? '' : (d < 0 ? ' (متأخر ' + (-d) + ' يوم)' : d === 0 ? ' (النهاردة)' : ' (بعد ' + d + ' يوم)'));
+}
 function renderOblRows(){
+  const paidCount = obl.filter(isPaidObl).length;
+  const shown = showPaidObl ? obl.length : obl.length - paidCount;
+  const tail = paidCount ? (showPaidObl ? ' (منها ' + paidCount + ' مدفوع)' : ' — ' + paidCount + ' مدفوع مخفي') : '';
   $('oblDetailsHint').textContent = oblDetailsOpen
-    ? (obl.length ? 'عرض ' + obl.length + ' بند من المستحقات والالتزامات' : 'لا توجد بنود مسجلة حالياً')
-    : (obl.length ? 'يوجد ' + obl.length + ' بند — اضغط "عرض التفاصيل" لعرض الجدول' : 'جدول بنود المستحقات والالتزامات مخفي افتراضياً — اضغط لعرضه');
+    ? (obl.length ? 'عرض ' + shown + ' بند من المستحقات والالتزامات' + tail : 'لا توجد بنود مسجلة حالياً')
+    : (obl.length ? 'يوجد ' + obl.length + ' بند' + (paidCount ? ' (منها ' + paidCount + ' مدفوع)' : '') + ' — اضغط "عرض التفاصيل" لعرض الجدول' : 'جدول بنود المستحقات والالتزامات مخفي افتراضياً — اضغط لعرضه');
   if (!oblDetailsOpen) return;
   const body = $('oblRows'); body.textContent = '';
-  if (!obl.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 5; td.className = 'p-4 text-center text-slate-400 text-xs'; td.textContent = 'مفيش مستحقات مسجّلة. اضغط "+ إضافة".'; tr.appendChild(td); body.appendChild(tr); return; }
-  obl.forEach(o => {
-    const tr = document.createElement('tr');
-    const c1 = document.createElement('td'); c1.className = 'p-2.5'; const b = document.createElement('span'); b.className = 'px-2 py-1 rounded-lg text-xs font-bold ' + OBL[o.kind][1]; b.textContent = OBL[o.kind][0]; c1.appendChild(b);
+  const cards = $('oblCards'); if (cards) cards.textContent = '';
+  const rows = obl.filter(o => showPaidObl || !isPaidObl(o));
+  if (!rows.length) {
+    const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.className = 'p-4 text-center text-slate-400 text-xs';
+    td.textContent = obl.length ? 'كل البنود مدفوعة ومخفية — اضغط "إظهار المدفوع".' : 'مفيش مستحقات مسجّلة. اضغط "+ إضافة".';
+    tr.appendChild(td); body.appendChild(tr);
+    if (cards) { const d = document.createElement('div'); d.className = 'obl-empty'; d.textContent = td.textContent; cards.appendChild(d); }
+    return;
+  }
+  rows.forEach(o => {
+    const paidRow = isPaidObl(o);
+    /* جدول (شاشات 640px وأكبر) */
+    const tr = document.createElement('tr'); if (paidRow) tr.className = 'bg-slate-50/70 text-slate-400';
+    const c1 = document.createElement('td'); c1.className = 'p-2.5 whitespace-nowrap'; c1.appendChild(oblKindBadge(o, paidRow));
     const c2 = document.createElement('td'); c2.className = 'p-2.5'; c2.textContent = o.party + (o.note ? ' - ' + o.note : '');
-    const c3 = document.createElement('td'); c3.className = 'p-2.5 font-bold whitespace-nowrap'; c3.textContent = fmt(o.amount) + ' ج.م';
-    const c4 = document.createElement('td'); c4.className = 'p-2.5 text-xs whitespace-nowrap';
-    if (o.due_date) { const d = dayDiff(o.due_date); c4.textContent = o.due_date + (d < 0 ? ' (متأخر ' + (-d) + ' يوم)' : d === 0 ? ' (النهاردة)' : ' (بعد ' + d + ' يوم)'); if (d < 0) c4.className += ' text-rose-600 font-bold'; } else c4.textContent = 'من غير تاريخ';
-    const c5 = document.createElement('td'); c5.className = 'p-2.5 whitespace-nowrap';
-    const paid = document.createElement('button'); paid.className = 'text-xs bg-emerald-600 text-white px-2 py-1 rounded-lg ml-1'; paid.textContent = o.kind === 'receivable' ? 'اتحصّل' : 'اتسدد'; paid.onclick = () => oblPaid(o.id);
-    const del = document.createElement('button'); del.className = 'text-xs bg-slate-200 px-2 py-1 rounded-lg'; del.textContent = 'حذف'; del.onclick = () => oblDel(o.id);
-    c5.append(paid, del); tr.append(c1, c2, c3, c4, c5); body.appendChild(tr);
+    const c3 = document.createElement('td'); c3.className = 'p-2.5 font-bold whitespace-nowrap' + (paidRow ? ' line-through decoration-slate-300' : ''); c3.textContent = fmt(o.amount) + ' ج.م';
+    const c4 = document.createElement('td'); c4.className = 'p-2.5 text-xs whitespace-nowrap'; c4.textContent = oblDateText(o, paidRow);
+    if (!paidRow && o.due_date && dayDiff(o.due_date) < 0) c4.className += ' text-rose-600 font-bold';
+    const c5 = document.createElement('td'); c5.className = 'p-2.5 whitespace-nowrap'; c5.appendChild(oblStatusBadge(paidRow));
+    const c6 = document.createElement('td'); c6.className = 'p-2.5 whitespace-nowrap'; c6.appendChild(oblActionButtons(o, paidRow));
+    tr.append(c1, c2, c3, c4, c5, c6); body.appendChild(tr);
+    /* كارت (موبايل أقل من 640px) */
+    if (cards) {
+      const card = document.createElement('div'); card.className = 'obl-card' + (paidRow ? ' obl-paid' : '');
+      const main = document.createElement('div'); main.className = 'obl-main';
+      const text = document.createElement('div'); text.className = 'obl-text';
+      const nm = document.createElement('div'); nm.className = 'obl-name'; nm.textContent = o.party + (o.note ? ' - ' + o.note : '');
+      const dt = document.createElement('div'); dt.className = 'obl-date';
+      dt.textContent = oblDateText(o, paidRow);
+      if (!paidRow && o.due_date && dayDiff(o.due_date) < 0) { dt.style.color = '#e11d48'; dt.style.fontWeight = '700'; }
+      text.append(nm, dt);
+      const amt = document.createElement('div'); amt.className = 'obl-amt'; amt.textContent = fmt(o.amount) + ' ج.م';
+      main.append(text, amt);
+      const foot = document.createElement('div'); foot.className = 'obl-foot';
+      const badges = document.createElement('div'); badges.className = 'obl-badges'; badges.append(oblKindBadge(o, paidRow), oblStatusBadge(paidRow));
+      foot.append(badges, oblActionButtons(o, paidRow));
+      card.append(main, foot); cards.appendChild(card);
+    }
   });
 }
 function oblToggle(){ $('oblForm').classList.toggle('hidden'); }
@@ -1915,10 +2020,11 @@ function updateExecutiveInsights(){
   const rBadge = $('execRecBadge'), rBanner = $('execRecBanner'), rList = $('execRecList');
   if (!aBadge || !rBadge) return;
 
-  const sumK = k => obl.filter(o => o.kind === k).reduce((a, o) => a + Number(o.amount), 0);
-  const lateK = k => obl.filter(o => o.kind === k && o.due_date && dayDiff(o.due_date) < 0);
+  const openObl = obl.filter(o => !isPaidObl(o));
+  const sumK = k => openObl.filter(o => o.kind === k).reduce((a, o) => a + Number(o.amount), 0);
+  const lateK = k => openObl.filter(o => o.kind === k && o.due_date && dayDiff(o.due_date) < 0);
   const rec = sumK('receivable'), pay = sumK('payable'), tax = sumK('tax');
-  const up30 = obl.filter(o => o.kind === 'upcoming' && o.due_date && dayDiff(o.due_date) <= 30).reduce((a, o) => a + Number(o.amount), 0);
+  const up30 = openObl.filter(o => o.kind === 'upcoming' && o.due_date && dayDiff(o.due_date) <= 30).reduce((a, o) => a + Number(o.amount), 0);
   const totalObl = pay + tax + up30;
   const netCash = curCash + rec - totalObl;
   const cashAfterDue = curCash - totalObl;
@@ -1954,7 +2060,7 @@ function updateExecutiveInsights(){
     const v = latePay.reduce((a, o) => a + Number(o.amount), 0);
     alerts.push({lvl:'high', title:'التزامات أو ضرائب متأخرة السداد (' + latePay.length + ')', desc:'إجمالي المتأخر عليك ' + fmt(v) + ' ج.م — يُنصح بجدولتها لتفادي الغرامات.'});
   }
-  if (!obl.length) {
+  if (!openObl.length) {
     alerts.push({lvl:'info', title:'المستحقات والالتزامات غير مسجلة بعد', desc:'أضف الذمم والضرائب لحساب صافي السيولة الحقيقي بدقة.'});
   }
   if (lastMonthKey && totalNetProfit !== lastMonthNet) {
@@ -2068,6 +2174,9 @@ function resetAllDashboardCardsToZero(){
   $('oTax').textContent = '0 ج.م'; $('oTaxSub').textContent = '';
   $('oUp').textContent = '0 ج.م'; $('oUpSub').textContent = '';
   $('oNet').textContent = '0 ج.م'; $('oNet').className = 'text-2xl font-extrabold mt-1 text-slate-300';
+  ['oblSumTotal', 'oblSumPaid', 'oblSumDue', 'oblSumPct'].forEach(id => { const e = $(id); if (e) e.textContent = '-'; });
+  if ($('oblSumBar')) $('oblSumBar').style.width = '0%';
+  if ($('oblSumHint')) $('oblSumHint').textContent = '';
 
   $('invVal').textContent = '-';
   $('invCnt').textContent = '-';
@@ -2078,6 +2187,7 @@ function resetAllDashboardCardsToZero(){
 
   if ($('rows')) $('rows').textContent = '';
   if ($('oblRows')) $('oblRows').textContent = '';
+  if ($('oblCards')) $('oblCards').textContent = '';
   if ($('invBody')) $('invBody').textContent = '';
   if ($('srcList')) $('srcList').textContent = '';
   if ($('answer')) $('answer').textContent = '';
@@ -2183,10 +2293,12 @@ function buildDemoData(){
   const total = tx.reduce((a, t) => a + t.amount, 0), cash = 250000;
   const iso = (n) => { const d = new Date(now.getTime() + n * 864e5); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   let n = 1;
-  const O = (kind, party, note, amount, off) => ({id: 'demo' + (n++), kind: kind, party: party, note: note, amount: amount, due_date: iso(off), status: 'open'});
+  const O = (kind, party, note, amount, off, status) => ({id: 'demo' + (n++), kind: kind, party: party, note: note, amount: amount, due_date: iso(off), status: status || 'open'});
   const obls = [
     O('receivable', 'شركة النور للتجارة', 'فاتورة متأخرة', 60000, -12),
     O('receivable', 'مجموعة الأهرام', 'دفعة من العقد', 125000, 10),
+    O('receivable', 'شركة الواحة', 'فاتورة اتحصّلت', 60000, -40, 'paid'),
+    O('receivable', 'معرض النيل', 'دفعة مقدّمة اتحصّلت', 45000, -25, 'paid'),
     O('payable', 'مورد الدلتا', 'فاتورة بضاعة', 30000, 15),
     O('payable', 'مورد القاهرة', 'فاتورة بضاعة', 15000, 5),
     O('tax', 'مصلحة الضرائب', 'ضريبة القيمة المضافة', 12000, 6),
