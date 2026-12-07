@@ -271,7 +271,7 @@
       </div>
       <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">النقدية المتاحة</div><div class="text-xl md:text-2xl font-extrabold mt-1 tabular-nums"><span id="hCash">-</span></div></div>
-        <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">صافي ربح آخر شهر</div><div class="text-xl md:text-2xl font-extrabold mt-1 tabular-nums"><span id="hProfit">-</span></div><div id="hProfitSub" class="text-[10px] text-indigo-200 mt-1 leading-snug"></div></div>
+        <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div id="hProfitLbl" class="text-[11px] text-indigo-200 font-bold">مجمل ربح آخر شهر</div><div class="text-xl md:text-2xl font-extrabold mt-1 tabular-nums"><span id="hProfit">-</span></div><div id="hProfitSub" class="text-[10px] text-indigo-200 mt-1 leading-snug"></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">صافي وضعك بعد المستحقات</div><div class="text-xl md:text-2xl font-extrabold mt-1 tabular-nums"><span id="hNet">-</span></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">قيمة المخزون</div><div class="text-xl md:text-2xl font-extrabold mt-1 tabular-nums"><span id="hInv">-</span></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">العمر النقدي (Runway)</div><div class="text-xl md:text-2xl font-extrabold mt-1 tabular-nums"><span id="hRun">-</span></div><div class="demoOnly hidden text-[10px] text-indigo-200 mt-1 leading-snug">النقدية 250,000 ÷ 56,000 = حوالي 4.5 شهر لو الإيرادات وقفت</div></div>
@@ -369,7 +369,7 @@
         <h3 id="kBurn" class="text-2xl font-extrabold text-slate-900 mt-1.5">-</h3>
       </div>
       <div class="pro-card kpi-accent-rose p-5">
-        <p class="text-xs font-bold text-slate-500">صافي الربح (آخر شهر)</p>
+        <p id="kProfitLbl" class="text-xs font-bold text-slate-500">مجمل الربح (آخر شهر)</p>
         <h3 id="kProfit" class="text-2xl font-extrabold mt-1.5">-</h3>
         <p id="kProfitSub" class="text-xs text-slate-400 mt-1"></p>
       </div>
@@ -1294,19 +1294,46 @@ async function loadInner(){
   $('title').textContent = 'نظرة عامة على السيولة - ' + companyName;
   const {data: m} = await sb.from('company_metrics').select('*').eq('company_id', companyId).single();
   const {data: tx} = await sb.from('transactions').select('tx_date,description,category,amount').eq('company_id', companyId).order('tx_date', {ascending: true}).limit(5000);
-  const cash = Number((m && m.cash_on_hand) || 0), burn = Number((m && m.burn_rate) || 0); curCash = cash;
+  const cash = Number((m && m.cash_on_hand) || 0); let burn = Number((m && m.burn_rate) || 0); curCash = cash;
+  let burnCalc = 0;
+  try {
+    const om = {};
+    (tx || []).forEach(t => { const cat = String(t.category || ''); if (/رواتب|إيجار|مصروف|تشغيل|أجور|مرتب/.test(cat)) { const k = String(t.tx_date || '').slice(0, 7); om[k] = (om[k] || 0) + Math.abs(Number(t.amount) || 0); } });
+    const oKeys = Object.keys(om).sort().slice(-3);
+    if (oKeys.length) burnCalc = oKeys.reduce((a, k) => a + om[k], 0) / oKeys.length;
+  } catch (e) {}
+  if (burnCalc > 0) burn = burnCalc;
   $('kCash').textContent = fmt(cash) + ' ج.م';
   $('kBurn').textContent = fmt(burn) + ' ج.م';
-  const rMonths = m ? m.runway_months : null;
+  let rMonths = (m && m.runway_months !== null && m.runway_months !== undefined) ? m.runway_months : null;
+  if (burnCalc > 0) rMonths = cash > 0 ? Math.round((cash / burnCalc) * 10) / 10 : 0;
   $('kRun').textContent = (rMonths === null || rMonths === undefined || burn <= 0) ? (cash <= 0 && (!tx || !tx.length) ? '-' : 'لا يوجد حرق') : rMonths + ' شهر';
   const monthly = {};
   (tx || []).forEach(t => { const k = t.tx_date.slice(0,7); monthly[k] = (monthly[k] || 0) + Number(t.amount); });
   let run = Number((m && m.opening_cash) || 0);
   const keys = Object.keys(monthly).sort(), vals = keys.map(k => (run += monthly[k]));
   const last = keys[keys.length - 1], net = last ? monthly[last] : 0, total = keys.reduce((a, k) => a + monthly[k], 0);
-  curBurn = burn; curRunway = rMonths; lastMonthKey = last || ''; lastMonthNet = net; totalNetProfit = total;
-  const kp = $('kProfit'); kp.textContent = last ? (net > 0 ? '+' : '') + fmt(net) + ' ج.م' : '-'; kp.className = 'text-2xl font-extrabold mt-1.5 ' + (last ? (net >= 0 ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-900');
-  $('kProfitSub').textContent = last ? 'شهر ' + last + ' | الإجمالي كله: ' + (total > 0 ? '+' : '') + fmt(total) : 'ارفع ملف لحساب الربح';
+  let gpLast = null, gpTotal = 0, gpKey = '';
+  try {
+    const sm = {};
+    (getSales() || []).forEach(s => {
+      const k = String(s.d || '').slice(0, 7); if (!k) return;
+      const q = Number(s.q) || 0, u = Number(s.u) || 0, c = Number(s.k) || 0;
+      if (!sm[k]) sm[k] = {rev: 0, cst: 0};
+      sm[k].rev += q * u; sm[k].cst += q * c;
+    });
+    const opEx = {};
+    (tx || []).forEach(t => { const cat = String(t.category || ''); if (/رواتب|إيجار|مصروف|تشغيل|أجور|مرتب/.test(cat)) { const k = String(t.tx_date || '').slice(0, 7); opEx[k] = (opEx[k] || 0) + Math.abs(Number(t.amount) || 0); } });
+    const sk = Object.keys(sm).sort();
+    if (sk.length) { const netOf = k => (sm[k].rev - sm[k].cst) - (opEx[k] || 0); gpKey = sk[sk.length - 1]; gpLast = netOf(gpKey); gpTotal = sk.reduce((a, k) => a + netOf(k), 0); }
+  } catch (e) {}
+  const hasGP = gpLast !== null && isFinite(gpLast);
+  const pKey = hasGP ? gpKey : (last || ''), pVal = hasGP ? gpLast : net, pTotal = hasGP ? gpTotal : total;
+  curBurn = burn; curRunway = rMonths; lastMonthKey = pKey; lastMonthNet = pVal; totalNetProfit = pTotal;
+  const pLbl = $('kProfitLbl'); if (pLbl) pLbl.textContent = hasGP ? 'صافي الربح (آخر شهر)' : 'صافي حركة الكاش';
+  const hLbl = $('hProfitLbl'); if (hLbl) hLbl.textContent = hasGP ? 'صافي ربح آخر شهر' : 'صافي حركة الكاش';
+  const kp = $('kProfit'); kp.textContent = pKey ? (pVal > 0 ? '+' : '') + fmt(pVal) + ' ج.م' : '-'; kp.className = 'text-2xl font-extrabold mt-1.5 ' + (pKey ? (pVal >= 0 ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-900');
+  $('kProfitSub').textContent = pKey ? 'شهر ' + pKey + ' | الإجمالي كله: ' + (pTotal > 0 ? '+' : '') + fmt(pTotal) + (hasGP ? ' (مبيعات - تكلفة - مصاريف)' : '') : 'ارفع شيت المبيعات لحساب الربح';
   if (chart) chart.destroy();
   chart = new Chart($('chart'), {type:'line', data:{labels: keys, datasets:[{data: vals, borderColor:'#4f46e5', backgroundColor:'rgba(79,70,229,.08)', borderWidth:3, fill:true, tension:.35}]},
     options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}}}}});
