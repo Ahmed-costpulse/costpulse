@@ -547,12 +547,8 @@
         <div class="border border-amber-200/90 bg-amber-50/70 rounded-2xl p-3.5"><p class="text-xs font-bold text-amber-900/80">إجمالي مجمع الإهلاك</p><p id="faAccTotal" class="text-base sm:text-lg font-extrabold text-amber-700 mt-1">-</p></div>
         <div class="border border-indigo-200/90 bg-indigo-50/70 rounded-2xl p-3.5"><p class="text-xs font-bold text-indigo-900/80">إجمالي القيمة الدفترية</p><p id="faBookTotal" class="text-base sm:text-lg font-extrabold text-indigo-700 mt-1">-</p></div>
       </div>
-      <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
-        <button id="faToggleBtn" type="button" onclick="toggleFaDetails()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-4 py-2 rounded-xl text-xs font-bold transition">عرض التفاصيل</button>
-        <span id="faDetailsHint" class="text-xs text-slate-400">قائمة الأصول الثابتة مخفية افتراضياً — اضغط لعرضها</span>
-      </div>
-      <div id="faDetailsBox" class="hidden space-y-2 pt-2 border-t border-slate-100">
-        <p class="text-xs font-bold text-slate-700">الأصول المسجلة</p>
+      <div class="pt-2 border-t border-slate-100">
+        <p class="text-xs font-bold text-slate-700 mb-2">الأصول المسجلة</p>
         <div class="overflow-x-auto hidden sm:block"><table class="w-full text-right text-sm tabular-nums"><thead class="bg-slate-50 text-slate-600 text-xs"><tr><th class="p-2.5 rounded-r-lg">الأصل</th><th class="p-2.5">تاريخ الشراء</th><th class="p-2.5">التكلفة</th><th class="p-2.5">مجمع الإهلاك</th><th class="p-2.5">القيمة الدفترية</th><th class="p-2.5 rounded-l-lg"></th></tr></thead><tbody id="faRows" class="divide-y divide-slate-100"></tbody></table></div>
         <div id="faCards" class="sm:hidden divide-y divide-slate-100"></div>
       </div>
@@ -1507,6 +1503,17 @@ function normRow(r, m, order){
 
 const OBL = {receivable: ['لينا عند', 'bg-emerald-100 text-emerald-700'], payable: ['علينا لـ', 'bg-rose-100 text-rose-700'], tax: ['ضريبة', 'bg-amber-100 text-amber-700'], upcoming: ['التزام جاي', 'bg-orange-100 text-orange-700']};
 const isPaidObl = o => String((o && o.status) || '').toLowerCase() === 'paid';
+/* الإجمالي والمحصّل والمتبقي: من الأرقام المخزّنة، ومع رجوع آمن للصفوف القديمة اللي عندها amount بس */
+const oblNum = v => { if (v === null || v === undefined || v === '') return null; const x = Number(v); return isFinite(x) ? x : null; };
+const oblTotalOf = o => { const t = oblNum(o.total), a = oblNum(o.amount); return t !== null ? t : (a !== null ? a : 0); };
+const oblPaidOf = o => { const p = oblNum(o.paid); if (p !== null) return p; const a = oblNum(o.amount); return (isPaidObl(o) && a !== null) ? a : 0; };
+const oblRemainingOf = o => { const d = oblTotalOf(o) - oblPaidOf(o); return d > 0 ? d : 0; };
+const oblAmountText = (o, paidRow) => {
+  const t = oblNum(o.total), a = oblNum(o.amount), rem = oblRemainingOf(o);
+  if (paidRow) return fmt(t !== null ? t : (a !== null ? a : 0)) + ' ج.م';
+  if (t !== null && Math.abs(t - rem) > 0.009) return fmt(rem) + ' من ' + fmt(t) + ' ج.م';
+  return fmt(rem) + ' ج.م';
+};
 async function loadObl(){
   const r = await sb.from('obligations').select('*').eq('company_id', companyId).in('status', ['open', 'paid']).order('due_date', {ascending: true, nullsFirst: false}).limit(1000);
   if (r.error) throw new Error(r.error.message);
@@ -1514,10 +1521,10 @@ async function loadObl(){
 }
 function renderObl(){
   const openObl = obl.filter(o => !isPaidObl(o));
-  const sum = k => openObl.filter(o => o.kind === k).reduce((a, o) => a + Number(o.amount), 0);
-  const late = k => { const l = openObl.filter(o => o.kind === k && o.due_date && dayDiff(o.due_date) < 0); return {n: l.length, v: l.reduce((a, o) => a + Number(o.amount), 0)}; };
+  const sum = k => openObl.filter(o => o.kind === k).reduce((a, o) => a + oblRemainingOf(o), 0);
+  const late = k => { const l = openObl.filter(o => o.kind === k && o.due_date && dayDiff(o.due_date) < 0); return {n: l.length, v: l.reduce((a, o) => a + oblRemainingOf(o), 0)}; };
   const rec = sum('receivable'), pay = sum('payable'), tax = sum('tax');
-  const up30 = openObl.filter(o => o.kind === 'upcoming' && o.due_date && dayDiff(o.due_date) <= 30).reduce((a, o) => a + Number(o.amount), 0);
+  const up30 = openObl.filter(o => o.kind === 'upcoming' && o.due_date && dayDiff(o.due_date) <= 30).reduce((a, o) => a + oblRemainingOf(o), 0);
   $('oRec').textContent = fmt(rec) + ' ج.م'; $('oPay').textContent = fmt(pay) + ' ج.م'; $('oTax').textContent = fmt(tax) + ' ج.م'; $('oUp').textContent = fmt(up30) + ' ج.م';
   const sub = (id, k) => { const l = late(k); $(id).textContent = l.n ? 'متأخر: ' + l.n + ' بند (' + fmt(l.v) + ')' : ''; };
   sub('oRecSub', 'receivable'); sub('oPaySub', 'payable'); sub('oTaxSub', 'tax');
@@ -1530,10 +1537,10 @@ function renderObl(){
 }
 function oblSummary(){
   const recs = obl.filter(o => o.kind === 'receivable');
-  const amountOf = o => { const v = Number(o.amount); return isFinite(v) ? v : 0; };
-  const total = recs.reduce((a, o) => a + amountOf(o), 0);
-  const collected = recs.filter(isPaidObl).reduce((a, o) => a + amountOf(o), 0);
-  return {total: total, collected: collected, remaining: total - collected, pct: total > 0 ? (collected / total) * 100 : 0, n: recs.length, nPaid: recs.filter(isPaidObl).length};
+  const total = recs.reduce((a, o) => a + oblTotalOf(o), 0);
+  const collected = recs.reduce((a, o) => a + oblPaidOf(o), 0);
+  const remaining = total - collected;
+  return {total: total, collected: collected, remaining: remaining > 0 ? remaining : 0, pct: total > 0 ? (collected / total) * 100 : 0, n: recs.length, nPaid: recs.filter(isPaidObl).length};
 }
 function renderOblSummary(){
   const s = oblSummary(), set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
@@ -1604,7 +1611,7 @@ function renderOblRows(){
     const tr = document.createElement('tr'); if (paidRow) tr.className = 'bg-slate-50/70 text-slate-400';
     const c1 = document.createElement('td'); c1.className = 'p-2.5 whitespace-nowrap'; c1.appendChild(oblKindBadge(o, paidRow));
     const c2 = document.createElement('td'); c2.className = 'p-2.5'; c2.textContent = o.party + (o.note ? ' - ' + o.note : '');
-    const c3 = document.createElement('td'); c3.className = 'p-2.5 font-bold whitespace-nowrap' + (paidRow ? ' line-through decoration-slate-300' : ''); c3.textContent = fmt(o.amount) + ' ج.م';
+    const c3 = document.createElement('td'); c3.className = 'p-2.5 font-bold whitespace-nowrap' + (paidRow ? ' line-through decoration-slate-300' : ''); c3.textContent = oblAmountText(o, paidRow);
     const c4 = document.createElement('td'); c4.className = 'p-2.5 text-xs whitespace-nowrap'; c4.textContent = oblDateText(o, paidRow);
     if (!paidRow && o.due_date && dayDiff(o.due_date) < 0) c4.className += ' text-rose-600 font-bold';
     const c5 = document.createElement('td'); c5.className = 'p-2.5 whitespace-nowrap'; c5.appendChild(oblStatusBadge(paidRow));
@@ -1620,7 +1627,7 @@ function renderOblRows(){
       dt.textContent = oblDateText(o, paidRow);
       if (!paidRow && o.due_date && dayDiff(o.due_date) < 0) { dt.style.color = '#e11d48'; dt.style.fontWeight = '700'; }
       text.append(nm, dt);
-      const amt = document.createElement('div'); amt.className = 'obl-amt'; amt.textContent = fmt(o.amount) + ' ج.م';
+      const amt = document.createElement('div'); amt.className = 'obl-amt'; amt.textContent = oblAmountText(o, paidRow);
       main.append(text, amt);
       const foot = document.createElement('div'); foot.className = 'obl-foot';
       const badges = document.createElement('div'); badges.className = 'obl-badges'; badges.append(oblKindBadge(o, paidRow), oblStatusBadge(paidRow));
@@ -1635,7 +1642,7 @@ async function oblSave(){
   const party = $('oParty').value.trim(), amount = Number($('oAmount').value), msg = $('oblMsg');
   if (!party || !(amount > 0)) { msg.className = 'text-xs text-amber-600 font-bold'; msg.textContent = 'اكتب الاسم ومبلغ أكبر من صفر.'; return; }
   $('oSave').disabled = true;
-  const r = await sb.from('obligations').insert({company_id: companyId, kind: $('oKind').value, party: party, amount: amount, due_date: $('oDue').value || null, note: $('oNote').value.trim() || null});
+  const r = await sb.from('obligations').insert({company_id: companyId, kind: $('oKind').value, party: party, amount: amount, total: amount, paid: 0, due_date: $('oDue').value || null, note: $('oNote').value.trim() || null});
   $('oSave').disabled = false;
   if (r.error) { problem(msg, r.error.message); return; }
   ['oParty', 'oAmount', 'oDue', 'oNote'].forEach(i => { $(i).value = ''; }); $('oblForm').classList.add('hidden');
@@ -1643,7 +1650,7 @@ async function oblSave(){
 }
 async function oblPaid(id){
   if (DEMO) { demoNotice(); return; }
-  const r = await sb.from('obligations').update({status: 'paid'}).eq('id', id); if (r.error) { problem($('oblMsg'), r.error.message); return; } loadObl().catch(e => problem($('oblMsg'), e.message));
+  const cur = obl.find(o => o.id === id); const r = await sb.from('obligations').update({status: 'paid', paid: cur ? oblTotalOf(cur) : null, amount: 0}).eq('id', id); if (r.error) { problem($('oblMsg'), r.error.message); return; } loadObl().catch(e => problem($('oblMsg'), e.message));
 }
 async function oblDel(id){
   if (DEMO) { demoNotice(); return; }
@@ -1679,10 +1686,6 @@ function renderFixedAssets(){
   $('faAccTotal').textContent = fmt(totAcc) + ' ج.م';
   $('faBookTotal').textContent = fmt(totBook) + ' ج.م';
   const hfa = $('hFA'); if (hfa) hfa.textContent = list.length ? fmt(totBook) + ' ج.م' : '-';
-  const faHint = $('faDetailsHint');
-  if (faHint) faHint.textContent = faDetailsOpen
-    ? (list.length ? 'عرض ' + faCountText(list.length) : 'لا توجد أصول مسجلة حالياً')
-    : (list.length ? 'يوجد ' + faCountText(list.length) + ' — اضغط "عرض التفاصيل"' : 'مفيش أصول مسجلة لسه — اضغط "+ إضافة أصل"');
   rowsEl.textContent = ''; cardsEl.textContent = '';
   if (!list.length) {
     const tr = document.createElement('tr'); const td = document.createElement('td');
@@ -1722,20 +1725,6 @@ function renderFixedAssets(){
   });
 }
 function faToggle(){ const f = $('faForm'); f.classList.toggle('hidden'); if (!f.classList.contains('hidden')) { $('faMsg').className = 'text-xs'; $('faMsg').textContent = ''; $('faName').focus(); } }
-let faDetailsOpen = false;
-function faCountText(n){
-  if (n === 1) return 'أصل واحد';
-  if (n === 2) return 'أصلين';
-  if (n >= 3 && n <= 10) return n + ' أصول ثابتة';
-  return n + ' أصل ثابت';
-}
-function toggleFaDetails(){
-  faDetailsOpen = !faDetailsOpen;
-  $('faDetailsBox').classList.toggle('hidden', !faDetailsOpen);
-  $('faToggleBtn').textContent = faDetailsOpen ? 'إخفاء التفاصيل' : 'عرض التفاصيل';
-  $('faDetailsHint').textContent = faDetailsOpen ? 'عرض تفاصيل الأصول الثابتة' : 'قائمة الأصول الثابتة مخفية افتراضياً — اضغط لعرضها';
-  if (faDetailsOpen) renderFixedAssets();
-}
 function faReset(){
   faEditId = null;
   ['faName', 'faDate', 'faCost', 'faNote'].forEach(i => { $(i).value = ''; });
@@ -1869,7 +1858,9 @@ async function readRows(f){
 }
 const MAPO = [
  ['party','الاسم / الجهة *',/(party|name|customer|supplier|client|vendor|الاسم|العميل|المورد|الجهة|البيان|الوصف)/i],
- ['amount','المبلغ *',[/المتبقي|remaining|outstanding|balance due/i,/(amount|المبلغ|القيمة|المستحق|balance|الرصيد)/i]],
+ ['amount','المتبقي *',[/المتبقي|remaining|outstanding|balance due/i,/(amount|المبلغ|القيمة|المستحق|balance|الرصيد)/i]],
+ ['total','الإجمالي (لو موجود)',[/إجمالي|الاجمالي|اجمالي|total/i,/(amount|المبلغ|القيمة)/i]],
+ ['paid','المدفوع (لو موجود)',/مدفوع|المدفوع|paid|collected|محصل/i],
  ['due','تاريخ الاستحقاق',[/استحقاق|due date|due/i,/تاريخ|date/i]],
  ['kind','النوع (لينا / علينا / ضريبة / التزام)',/^(type|kind|النوع|نوع|التصنيف)/i],
  ['status','الحالة (مدفوع؟)',/(status|الحالة|حالة)/i],
@@ -1885,10 +1876,21 @@ function normKind(v, def){
 }
 function normObl(r, m, order, def){
   const g = i => (i < 0 ? '' : r[i]), str = v => String(v === undefined || v === null ? '' : v).trim();
-  const party = str(g(m.party)), a = toNum(g(m.amount));
-  if (!party || !isFinite(a) || a === 0) return null;
+  const party = str(g(m.party));
+  let a = m.amount >= 0 ? toNum(g(m.amount)) : NaN, t = m.total >= 0 ? toNum(g(m.total)) : NaN, p = m.paid >= 0 ? toNum(g(m.paid)) : NaN;
+  let hasA = isFinite(a), hasT = isFinite(t), hasP = isFinite(p);
+  const anyNum = hasA || hasT || hasP;
+  if (hasA) a = Math.abs(a); if (hasT) t = Math.abs(t); if (hasP) p = Math.abs(p);
+  const st = /paid|settled|مدفوع|مسدد|اتسدد|اتحصل|محصل|تم/i.test(str(g(m.status))) ? 'paid' : 'open';
+  if (!hasA && hasT) { a = Math.max(0, t - (hasP ? p : 0)); hasA = true; }
+  if (!hasT && hasA) { t = hasP ? a + p : a; hasT = true; }
+  if (!hasP) { p = st === 'paid' ? (hasA ? a : (hasT ? t : 0)) : 0; hasP = true; }
+  if (!hasA) a = Math.max(0, (hasT ? t : 0) - (hasP ? p : 0));
+  if (!party || !anyNum) return null;
+  const r2 = x => Math.round(x * 100) / 100;
+  if (r2(t) === 0 && r2(p) === 0 && r2(a) === 0) return null;
   const due = m.due >= 0 ? toDate(g(m.due), order) : '';
-  return {k: normKind(g(m.kind), def), p: party.slice(0, 80), a: Math.abs(Math.round(a * 100) / 100), d: due, s: /paid|settled|مدفوع|مسدد|اتسدد|اتحصل|محصل|تم/i.test(str(g(m.status))) ? 'paid' : 'open', n: str(g(m.note)).slice(0, 120)};
+  return {k: normKind(g(m.kind), def), p: party.slice(0, 80), a: r2(a), t: r2(t), pd: r2(p), d: due, s: (r2(a) === 0 && r2(t) > 0) ? 'paid' : st, n: str(g(m.note)).slice(0, 120)};
 }
 async function sha(t){ const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return Array.from(new Uint8Array(b)).slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join(''); }
 function colLabel(h, i){ const t = String(h === null || h === undefined ? '' : h).trim(); return t || 'عمود ' + (i + 1); }
@@ -2221,10 +2223,10 @@ function updateExecutiveInsights(){
   if (!aBadge || !rBadge) return;
 
   const openObl = obl.filter(o => !isPaidObl(o));
-  const sumK = k => openObl.filter(o => o.kind === k).reduce((a, o) => a + Number(o.amount), 0);
+  const sumK = k => openObl.filter(o => o.kind === k).reduce((a, o) => a + oblRemainingOf(o), 0);
   const lateK = k => openObl.filter(o => o.kind === k && o.due_date && dayDiff(o.due_date) < 0);
   const rec = sumK('receivable'), pay = sumK('payable'), tax = sumK('tax');
-  const up30 = openObl.filter(o => o.kind === 'upcoming' && o.due_date && dayDiff(o.due_date) <= 30).reduce((a, o) => a + Number(o.amount), 0);
+  const up30 = openObl.filter(o => o.kind === 'upcoming' && o.due_date && dayDiff(o.due_date) <= 30).reduce((a, o) => a + oblRemainingOf(o), 0);
   const totalObl = pay + tax + up30;
   const netCash = curCash + rec - totalObl;
   const cashAfterDue = curCash - totalObl;
@@ -2253,11 +2255,11 @@ function updateExecutiveInsights(){
     alerts.push({lvl:'high', title:'العمر النقدي (Runway) أقل من 3 شهور', desc:'الرصيد الحالي يكفي ' + curRunway + ' شهر فقط بمعدل حرق شهري ' + fmt(curBurn) + ' ج.م.'});
   }
   if (lateRec.length) {
-    const v = lateRec.reduce((a, o) => a + Number(o.amount), 0);
+    const v = lateRec.reduce((a, o) => a + oblRemainingOf(o), 0);
     alerts.push({lvl:'warn', title:'مستحقات عملاء متأخرة التحصيل (' + lateRec.length + ')', desc:'إجمالي المتأخر عند العملاء ' + fmt(v) + ' ج.م — متابعة التحصيل ترفع السيولة فوراً.'});
   }
   if (latePay.length) {
-    const v = latePay.reduce((a, o) => a + Number(o.amount), 0);
+    const v = latePay.reduce((a, o) => a + oblRemainingOf(o), 0);
     alerts.push({lvl:'high', title:'التزامات أو ضرائب متأخرة السداد (' + latePay.length + ')', desc:'إجمالي المتأخر عليك ' + fmt(v) + ' ج.م — يُنصح بجدولتها لتفادي الغرامات.'});
   }
   if (!openObl.length) {
