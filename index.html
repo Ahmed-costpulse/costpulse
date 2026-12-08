@@ -547,8 +547,12 @@
         <div class="border border-amber-200/90 bg-amber-50/70 rounded-2xl p-3.5"><p class="text-xs font-bold text-amber-900/80">إجمالي مجمع الإهلاك</p><p id="faAccTotal" class="text-base sm:text-lg font-extrabold text-amber-700 mt-1">-</p></div>
         <div class="border border-indigo-200/90 bg-indigo-50/70 rounded-2xl p-3.5"><p class="text-xs font-bold text-indigo-900/80">إجمالي القيمة الدفترية</p><p id="faBookTotal" class="text-base sm:text-lg font-extrabold text-indigo-700 mt-1">-</p></div>
       </div>
-      <div class="pt-2 border-t border-slate-100">
-        <p class="text-xs font-bold text-slate-700 mb-2">الأصول المسجلة</p>
+      <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+        <button id="faToggleBtn" type="button" onclick="toggleFaDetails()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-4 py-2 rounded-xl text-xs font-bold transition">عرض التفاصيل</button>
+        <span id="faDetailsHint" class="text-xs text-slate-400">قائمة الأصول الثابتة مخفية افتراضياً — اضغط لعرضها</span>
+      </div>
+      <div id="faDetailsBox" class="hidden space-y-2 pt-2 border-t border-slate-100">
+        <p class="text-xs font-bold text-slate-700">الأصول المسجلة</p>
         <div class="overflow-x-auto hidden sm:block"><table class="w-full text-right text-sm tabular-nums"><thead class="bg-slate-50 text-slate-600 text-xs"><tr><th class="p-2.5 rounded-r-lg">الأصل</th><th class="p-2.5">تاريخ الشراء</th><th class="p-2.5">التكلفة</th><th class="p-2.5">مجمع الإهلاك</th><th class="p-2.5">القيمة الدفترية</th><th class="p-2.5 rounded-l-lg"></th></tr></thead><tbody id="faRows" class="divide-y divide-slate-100"></tbody></table></div>
         <div id="faCards" class="sm:hidden divide-y divide-slate-100"></div>
       </div>
@@ -1675,6 +1679,10 @@ function renderFixedAssets(){
   $('faAccTotal').textContent = fmt(totAcc) + ' ج.م';
   $('faBookTotal').textContent = fmt(totBook) + ' ج.م';
   const hfa = $('hFA'); if (hfa) hfa.textContent = list.length ? fmt(totBook) + ' ج.م' : '-';
+  const faHint = $('faDetailsHint');
+  if (faHint) faHint.textContent = faDetailsOpen
+    ? (list.length ? 'عرض ' + faCountText(list.length) : 'لا توجد أصول مسجلة حالياً')
+    : (list.length ? 'يوجد ' + faCountText(list.length) + ' — اضغط "عرض التفاصيل"' : 'مفيش أصول مسجلة لسه — اضغط "+ إضافة أصل"');
   rowsEl.textContent = ''; cardsEl.textContent = '';
   if (!list.length) {
     const tr = document.createElement('tr'); const td = document.createElement('td');
@@ -1714,6 +1722,20 @@ function renderFixedAssets(){
   });
 }
 function faToggle(){ const f = $('faForm'); f.classList.toggle('hidden'); if (!f.classList.contains('hidden')) { $('faMsg').className = 'text-xs'; $('faMsg').textContent = ''; $('faName').focus(); } }
+let faDetailsOpen = false;
+function faCountText(n){
+  if (n === 1) return 'أصل واحد';
+  if (n === 2) return 'أصلين';
+  if (n >= 3 && n <= 10) return n + ' أصول ثابتة';
+  return n + ' أصل ثابت';
+}
+function toggleFaDetails(){
+  faDetailsOpen = !faDetailsOpen;
+  $('faDetailsBox').classList.toggle('hidden', !faDetailsOpen);
+  $('faToggleBtn').textContent = faDetailsOpen ? 'إخفاء التفاصيل' : 'عرض التفاصيل';
+  $('faDetailsHint').textContent = faDetailsOpen ? 'عرض تفاصيل الأصول الثابتة' : 'قائمة الأصول الثابتة مخفية افتراضياً — اضغط لعرضها';
+  if (faDetailsOpen) renderFixedAssets();
+}
 function faReset(){
   faEditId = null;
   ['faName', 'faDate', 'faCost', 'faNote'].forEach(i => { $(i).value = ''; });
