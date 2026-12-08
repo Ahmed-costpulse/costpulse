@@ -73,6 +73,16 @@
   .obl-card.obl-paid .obl-amt { color: #94a3b8; }
   .obl-card.obl-paid .obl-amt { text-decoration: line-through; }
   .obl-empty { padding: 1rem 0.5rem; text-align: center; color: #94a3b8; font-size: 0.75rem; }
+  /* ===== أصول ثابتة: كارت لكل أصل على الموبايل (أقل من 640px) ===== */
+  .fa-card { padding: 0.7rem 0.15rem; }
+  .fa-name { font-size: 0.8125rem; font-weight: 700; line-height: 1.5; color: #0f172a; overflow-wrap: anywhere; }
+  .fa-sub { font-size: 0.6875rem; color: #64748b; margin-top: 0.15rem; overflow-wrap: anywhere; }
+  .fa-vals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.4rem; margin-top: 0.55rem; }
+  .fa-val { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 0.75rem; padding: 0.35rem 0.45rem; min-width: 0; }
+  .fa-val b { display: block; font-size: 0.625rem; color: #64748b; font-weight: 700; overflow-wrap: anywhere; }
+  .fa-val span { display: block; font-size: 0.75rem; font-weight: 800; color: #0f172a; margin-top: 0.1rem; overflow-wrap: anywhere; }
+  .fa-acts { display: flex; gap: 0.35rem; margin-top: 0.55rem; }
+  .fa-empty { padding: 1rem 0.5rem; text-align: center; color: #94a3b8; font-size: 0.75rem; }
 </style>
 </head>
 <body class="min-h-screen">
@@ -291,6 +301,7 @@
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">قيمة المخزون</div><div class="text-xl md:text-2xl font-extrabold mt-1 tabular-nums"><span id="hInv">-</span></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">العمر النقدي (Runway)</div><div class="text-xl md:text-2xl font-extrabold mt-1 tabular-nums"><span id="hRun">-</span></div><div class="demoOnly hidden text-[10px] text-indigo-200 mt-1 leading-snug">النقدية 250,000 ÷ 56,000 = حوالي 4.5 شهر لو الإيرادات وقفت</div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">معدل الحرق الشهري</div><div class="text-xl md:text-2xl font-extrabold mt-1 tabular-nums"><span id="hBurn">-</span></div><div class="demoOnly hidden text-[10px] text-indigo-200 mt-1 leading-snug">التكاليف الثابتة: رواتب 38,000 + إيجار 18,000</div></div>
+        <div class="col-span-2 lg:col-span-1 rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">الأصول الثابتة (القيمة الدفترية)</div><div class="text-xl md:text-2xl font-extrabold mt-1 tabular-nums"><span id="hFA">-</span></div><div class="text-[10px] text-indigo-200 mt-1 leading-snug">التكلفة − مجمع الإهلاك، رقم مستقل مش داخل في صافي وضعك</div></div>
       </div>
       <div class="demoOnly hidden flex flex-wrap gap-2 text-[11px] font-bold">
         <span class="px-3 py-1 rounded-full bg-white/10 border border-white/15">📱 من التليفون أو الكمبيوتر</span>
@@ -507,6 +518,42 @@
       <div id="oblDetailsBox" class="hidden overflow-x-auto pt-2 border-t border-slate-100"><table class="w-full text-right text-sm tabular-nums hidden sm:table"><thead class="bg-slate-50 text-slate-600 text-xs"><tr><th class="p-2.5 rounded-r-lg">النوع</th><th class="p-2.5">الاسم</th><th class="p-2.5">المبلغ</th><th class="p-2.5">الاستحقاق</th><th class="p-2.5">الحالة</th><th class="p-2.5 rounded-l-lg"></th></tr></thead><tbody id="oblRows" class="divide-y divide-slate-100"></tbody></table><div id="oblCards" class="sm:hidden divide-y divide-slate-100"></div></div>
     </div>
 
+    <!-- Fixed Assets -->
+    <div class="pro-card p-6 space-y-4">
+      <div class="flex justify-between items-center gap-2 flex-wrap border-b border-slate-100 pb-4">
+        <div>
+          <span class="section-tag mb-1">أصول الشركة</span>
+          <h2 class="font-extrabold text-base text-slate-900">الأصول الثابتة</h2>
+          <p class="text-xs text-slate-500 mt-0.5">المعدات والأجهزة والسيارات اللي بتفضل معاك سنين. القيمة الدفترية = التكلفة − مجمع الإهلاك.</p>
+        </div>
+        <button onclick="faToggle()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-bold transition">+ إضافة أصل</button>
+      </div>
+      <div id="faMsg" class="text-xs"></div>
+      <div id="faForm" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50/90 border border-slate-200/80 p-4 rounded-2xl">
+        <label class="block text-xs font-bold text-slate-700">اسم الأصل
+          <input id="faName" maxlength="80" placeholder="مثلاً: ماكينة تغليف" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
+        <label class="block text-xs font-bold text-slate-700">تاريخ الشراء (اختياري)
+          <input id="faDate" type="date" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
+        <label class="block text-xs font-bold text-slate-700">التكلفة (ج.م)
+          <input id="faCost" type="number" min="0" step="0.01" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white tabular-nums"></label>
+        <label class="block text-xs font-bold text-slate-700">مجمع الإهلاك (ج.م)
+          <input id="faAcc" type="number" min="0" step="0.01" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white tabular-nums"></label>
+        <label class="block text-xs font-bold text-slate-700 sm:col-span-2">ملاحظة (اختياري)
+          <input id="faNote" maxlength="120" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
+        <div class="sm:col-span-2 flex gap-2"><button id="faSaveBtn" onclick="faSave()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-sm font-bold disabled:opacity-40">حفظ</button><button onclick="faCancel()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-4 py-2 rounded-xl text-sm font-bold">إلغاء</button></div>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 tabular-nums">
+        <div class="border border-slate-200/90 bg-slate-50/50 rounded-2xl p-3.5"><p class="text-xs font-bold text-slate-600">إجمالي التكلفة</p><p id="faCostTotal" class="text-base sm:text-lg font-extrabold text-slate-900 mt-1">-</p></div>
+        <div class="border border-amber-200/90 bg-amber-50/70 rounded-2xl p-3.5"><p class="text-xs font-bold text-amber-900/80">إجمالي مجمع الإهلاك</p><p id="faAccTotal" class="text-base sm:text-lg font-extrabold text-amber-700 mt-1">-</p></div>
+        <div class="border border-indigo-200/90 bg-indigo-50/70 rounded-2xl p-3.5"><p class="text-xs font-bold text-indigo-900/80">إجمالي القيمة الدفترية</p><p id="faBookTotal" class="text-base sm:text-lg font-extrabold text-indigo-700 mt-1">-</p></div>
+      </div>
+      <div class="pt-2 border-t border-slate-100">
+        <p class="text-xs font-bold text-slate-700 mb-2">الأصول المسجلة</p>
+        <div class="overflow-x-auto hidden sm:block"><table class="w-full text-right text-sm tabular-nums"><thead class="bg-slate-50 text-slate-600 text-xs"><tr><th class="p-2.5 rounded-r-lg">الأصل</th><th class="p-2.5">تاريخ الشراء</th><th class="p-2.5">التكلفة</th><th class="p-2.5">مجمع الإهلاك</th><th class="p-2.5">القيمة الدفترية</th><th class="p-2.5 rounded-l-lg"></th></tr></thead><tbody id="faRows" class="divide-y divide-slate-100"></tbody></table></div>
+        <div id="faCards" class="sm:hidden divide-y divide-slate-100"></div>
+      </div>
+    </div>
+
     <!-- Inventory -->
     <div class="pro-card p-6 space-y-4">
       <div class="flex justify-between items-start gap-2 flex-wrap border-b border-slate-100 pb-4">
@@ -640,6 +687,8 @@ try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorag
 realSb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') showRecovery(); });
 const WA_LINK = 'https://wa.me/201016503763?text=' + encodeURIComponent('أهلاً، عايز أطلب تفعيل حساب شركتي على منصة تدفق (Tadaffuq)');
 const AR = {'Sales Revenue':'مبيعات وإيرادات','Cost of Goods Sold':'تكلفة البضاعة (COGS)','Operating Expenses':'مصاريف تشغيلية','Salaries & Wages':'رواتب وأجور','Marketing':'تسويق','Taxes & Fees':'ضرائب ورسوم','Other':'أخرى','Rent & Utilities':'إيجار ومرافق','Bank Fees':'رسوم بنكية','Loans & Installments':'قروض وأقساط','Other Income':'إيرادات أخرى','Meals & Hospitality':'ضيافة وأكل','Uncategorized':'غير مصنف'};
+/* إيرادات أخرى: حركات داخلة بتتصنف لوحدها وتدخل حساب الربح كسطر مستقل */
+const OTHER_INC_RE = /other income|إيرادات أخرى|إيرادات آخرى|إيرادات آخري|إيراد آخر|إيراد أخر|إيراد أخر|بيع هالك|بيع الهالك/i;
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits: 0});
 let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
@@ -1357,12 +1406,22 @@ async function loadInner(){
     if (sk.length) { const netOf = k => (sm[k].rev - sm[k].cst) - (opEx[k] || 0); gpKey = sk[sk.length - 1]; gpLast = netOf(gpKey); gpTotal = sk.reduce((a, k) => a + netOf(k), 0); }
   } catch (e) {}
   const hasGP = gpLast !== null && isFinite(gpLast);
-  const pKey = hasGP ? gpKey : (last || ''), pVal = hasGP ? gpLast : net, pTotal = hasGP ? gpTotal : total;
+  const oiByMonth = {};
+  (tx || []).forEach(t => {
+    const a = Number(t.amount);
+    if (!isFinite(a) || a <= 0) return;
+    if (!OTHER_INC_RE.test(String(t.category || '').trim())) return;
+    const k = String(t.tx_date || '').slice(0, 7); if (!k) return;
+    oiByMonth[k] = (oiByMonth[k] || 0) + a;
+  });
+  const oiLast = hasGP ? (oiByMonth[gpKey] || 0) : 0;
+  const oiTotal = hasGP ? Object.keys(oiByMonth).reduce((a, k) => a + oiByMonth[k], 0) : 0;
+  const pKey = hasGP ? gpKey : (last || ''), pVal = (hasGP ? gpLast : net) + oiLast, pTotal = (hasGP ? gpTotal : total) + oiTotal;
   curBurn = burn; curRunway = rMonths; lastMonthKey = pKey; lastMonthNet = pVal; totalNetProfit = pTotal;
   const pLbl = $('kProfitLbl'); if (pLbl) pLbl.textContent = hasGP ? 'صافي الربح (آخر شهر)' : 'صافي حركة الكاش';
   const hLbl = $('hProfitLbl'); if (hLbl) hLbl.textContent = hasGP ? 'صافي ربح آخر شهر' : 'صافي حركة الكاش';
   const kp = $('kProfit'); kp.textContent = pKey ? (pVal > 0 ? '+' : '') + fmt(pVal) + ' ج.م' : '-'; kp.className = 'text-2xl font-extrabold mt-1.5 ' + (pKey ? (pVal >= 0 ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-900');
-  $('kProfitSub').textContent = pKey ? 'شهر ' + pKey + ' | الإجمالي كله: ' + (pTotal > 0 ? '+' : '') + fmt(pTotal) + (hasGP ? ' (مبيعات - تكلفة - مصاريف)' : '') : 'ارفع شيت المبيعات لحساب الربح';
+  $('kProfitSub').textContent = pKey ? 'شهر ' + pKey + ' | الإجمالي كله: ' + (pTotal > 0 ? '+' : '') + fmt(pTotal) + (hasGP ? ' (مبيعات - تكلفة - مصاريف' + (oiLast > 0 ? ' + إيرادات أخرى ' + fmt(oiLast) : '') + ')' : '') : 'ارفع شيت المبيعات لحساب الربح';
   if (chart) chart.destroy();
   chart = new Chart($('chart'), {type:'line', data:{labels: keys, datasets:[{data: vals, borderColor:'#4f46e5', backgroundColor:'rgba(79,70,229,.08)', borderWidth:3, fill:true, tension:.35}]},
     options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}}}}});
@@ -1370,6 +1429,7 @@ async function loadInner(){
   updateExecutiveInsights();
   loadObl().catch(e => problem($('oblMsg'), e.message));
   loadInventory().catch(e => problem($('invMsg'), e.message));
+  loadFixedAssets().catch(e => problem($('faMsg'), e.message));
   loadSources().catch(e => problem($('srcMsg'), e.message));
   renderLatestTx();
 }
@@ -1584,6 +1644,124 @@ async function oblPaid(id){
 async function oblDel(id){
   if (DEMO) { demoNotice(); return; }
   const r = await sb.from('obligations').delete().eq('id', id); if (r.error) { problem($('oblMsg'), r.error.message); return; } loadObl().catch(e => problem($('oblMsg'), e.message));
+}
+
+/* ===== الأصول الثابتة ===== */
+let fixedAssets = [], faEditId = null;
+function faNum(v){ const n = Number(v); return isFinite(n) ? n : 0; }
+function faBook(a){ return faNum(a.cost) - faNum(a.accumulated_depreciation); }
+function faDateText(d){ return d ? String(d).slice(0, 10) : 'من غير تاريخ'; }
+async function loadFixedAssets(){
+  const r = await sb.from('fixed_assets').select('*').eq('company_id', companyId).order('purchase_date', {ascending: false, nullsFirst: false}).limit(500);
+  if (r.error) throw new Error(r.error.message);
+  fixedAssets = r.data || [];
+  $('faMsg').className = 'text-xs'; $('faMsg').textContent = '';
+  renderFixedAssets();
+}
+function faActions(a, mobile){
+  const wrap = document.createElement('span'); wrap.className = 'flex items-center gap-1 ' + (mobile ? 'justify-start' : 'justify-end');
+  const ed = document.createElement('button'); ed.type = 'button'; ed.className = 'text-xs bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-lg font-bold'; ed.textContent = 'تعديل'; ed.onclick = () => faEdit(a.id);
+  const del = document.createElement('button'); del.type = 'button'; del.className = 'text-xs bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg font-bold'; del.textContent = 'حذف'; del.onclick = () => faDel(a.id);
+  wrap.append(ed, del); return wrap;
+}
+function renderFixedAssets(){
+  const rowsEl = $('faRows'), cardsEl = $('faCards');
+  if (!rowsEl || !cardsEl) return;
+  const list = fixedAssets || [];
+  const totCost = list.reduce((a, x) => a + faNum(x.cost), 0);
+  const totAcc = list.reduce((a, x) => a + faNum(x.accumulated_depreciation), 0);
+  const totBook = totCost - totAcc;
+  $('faCostTotal').textContent = fmt(totCost) + ' ج.م';
+  $('faAccTotal').textContent = fmt(totAcc) + ' ج.م';
+  $('faBookTotal').textContent = fmt(totBook) + ' ج.م';
+  const hfa = $('hFA'); if (hfa) hfa.textContent = list.length ? fmt(totBook) + ' ج.م' : '-';
+  rowsEl.textContent = ''; cardsEl.textContent = '';
+  if (!list.length) {
+    const tr = document.createElement('tr'); const td = document.createElement('td');
+    td.colSpan = 6; td.className = 'fa-empty'; td.textContent = 'مفيش أصول مسجلة لسه — اضغط "+ إضافة أصل".';
+    tr.appendChild(td); rowsEl.appendChild(tr);
+    const em = document.createElement('div'); em.className = 'fa-empty'; em.textContent = 'مفيش أصول مسجلة لسه — اضغط "+ إضافة أصل".'; cardsEl.appendChild(em);
+    return;
+  }
+  list.forEach(a => {
+    const tr = document.createElement('tr'); tr.className = 'align-top';
+    const tdName = document.createElement('td'); tdName.className = 'p-2.5';
+    const nm = document.createElement('div'); nm.className = 'font-bold text-slate-900'; nm.style.overflowWrap = 'anywhere'; nm.textContent = a.name || '';
+    tdName.appendChild(nm);
+    if (a.note) { const nt = document.createElement('div'); nt.className = 'text-xs text-slate-500 mt-0.5'; nt.style.overflowWrap = 'anywhere'; nt.textContent = a.note; tdName.appendChild(nt); }
+    tr.appendChild(tdName);
+    const mk = (t, cls) => { const td = document.createElement('td'); td.className = 'p-2.5 ' + (cls || ''); td.textContent = t; return td; };
+    tr.appendChild(mk(faDateText(a.purchase_date), 'text-slate-600 whitespace-nowrap'));
+    tr.appendChild(mk(fmt(faNum(a.cost)) + ' ج.م'));
+    tr.appendChild(mk(fmt(faNum(a.accumulated_depreciation)) + ' ج.م', 'text-amber-700'));
+    tr.appendChild(mk(fmt(faBook(a)) + ' ج.م', 'font-extrabold text-indigo-700'));
+    const tdAct = document.createElement('td'); tdAct.className = 'p-2.5'; tdAct.appendChild(faActions(a, false)); tr.appendChild(tdAct);
+    rowsEl.appendChild(tr);
+
+    const card = document.createElement('div'); card.className = 'fa-card';
+    const cnm = document.createElement('div'); cnm.className = 'fa-name'; cnm.textContent = a.name || '';
+    const csub = document.createElement('div'); csub.className = 'fa-sub'; csub.textContent = faDateText(a.purchase_date) + (a.note ? ' • ' + a.note : '');
+    const vals = document.createElement('div'); vals.className = 'fa-vals';
+    [['التكلفة', fmt(faNum(a.cost))], ['مجمع الإهلاك', fmt(faNum(a.accumulated_depreciation))], ['القيمة الدفترية', fmt(faBook(a))]].forEach(pair => {
+      const d = document.createElement('div'); d.className = 'fa-val';
+      const b = document.createElement('b'); b.textContent = pair[0];
+      const s = document.createElement('span'); s.textContent = pair[1] + ' ج.م';
+      d.append(b, s); vals.appendChild(d);
+    });
+    const acts = document.createElement('div'); acts.className = 'fa-acts'; acts.appendChild(faActions(a, true));
+    card.append(cnm, csub, vals, acts);
+    cardsEl.appendChild(card);
+  });
+}
+function faToggle(){ const f = $('faForm'); f.classList.toggle('hidden'); if (!f.classList.contains('hidden')) { $('faMsg').className = 'text-xs'; $('faMsg').textContent = ''; $('faName').focus(); } }
+function faReset(){
+  faEditId = null;
+  ['faName', 'faDate', 'faCost', 'faNote'].forEach(i => { $(i).value = ''; });
+  $('faAcc').value = '0';
+  const btn = $('faSaveBtn'); if (btn) btn.textContent = 'حفظ';
+  $('faMsg').className = 'text-xs'; $('faMsg').textContent = '';
+}
+function faCancel(){ $('faForm').classList.add('hidden'); faReset(); }
+function faEdit(id){
+  const a = (fixedAssets || []).find(x => String(x.id) === String(id)); if (!a) return;
+  faEditId = a.id;
+  $('faName').value = a.name || '';
+  $('faDate').value = a.purchase_date ? String(a.purchase_date).slice(0, 10) : '';
+  $('faCost').value = (a.cost === null || a.cost === undefined) ? '' : String(a.cost);
+  $('faAcc').value = (a.accumulated_depreciation === null || a.accumulated_depreciation === undefined) ? '0' : String(a.accumulated_depreciation);
+  $('faNote').value = a.note || '';
+  $('faSaveBtn').textContent = 'حفظ التعديل';
+  $('faMsg').className = 'text-xs'; $('faMsg').textContent = '';
+  $('faForm').classList.remove('hidden');
+  if ($('faForm').scrollIntoView) $('faForm').scrollIntoView({block: 'center', behavior: 'smooth'});
+}
+async function faSave(){
+  const msg = $('faMsg');
+  if (DEMO) { demoNotice(); return; }
+  const name = $('faName').value.trim();
+  const cost = Number($('faCost').value);
+  const acc = $('faAcc').value === '' ? 0 : Number($('faAcc').value);
+  if (!name) { msg.className = 'text-xs text-amber-600 font-bold'; msg.textContent = 'اكتب اسم الأصل.'; return; }
+  if (!isFinite(cost) || cost <= 0) { msg.className = 'text-xs text-amber-600 font-bold'; msg.textContent = 'اكتب تكلفة أكبر من صفر.'; return; }
+  if (!isFinite(acc) || acc < 0) { msg.className = 'text-xs text-amber-600 font-bold'; msg.textContent = 'مجمع الإهلاك لازم يكون صفر أو أكبر.'; return; }
+  if (acc > cost) { msg.className = 'text-xs text-amber-600 font-bold'; msg.textContent = 'مجمع الإهلاك أكبر من التكلفة — راجع الرقم.'; return; }
+  const row = {company_id: companyId, name: name, purchase_date: $('faDate').value || null, cost: cost, accumulated_depreciation: acc, note: $('faNote').value.trim() || null};
+  const btn = $('faSaveBtn'); btn.disabled = true;
+  const r = faEditId ? await sb.from('fixed_assets').update(row).eq('id', faEditId) : await sb.from('fixed_assets').insert(row);
+  btn.disabled = false;
+  if (r.error) { problem(msg, r.error.message); return; }
+  const wasEdit = !!faEditId;
+  $('faForm').classList.add('hidden'); faReset();
+  msg.className = 'text-xs text-emerald-700 font-bold'; msg.textContent = wasEdit ? 'تم تعديل الأصل.' : 'تم إضافة الأصل.';
+  loadFixedAssets().catch(e => problem(msg, e.message));
+}
+async function faDel(id){
+  if (DEMO) { demoNotice(); return; }
+  if (!confirm('متأكد إنك عايز تحذف الأصل ده؟')) return;
+  const r = await sb.from('fixed_assets').delete().eq('id', id);
+  if (r.error) { problem($('faMsg'), r.error.message); return; }
+  if (faEditId && String(faEditId) === String(id)) faCancel();
+  loadFixedAssets().catch(e => problem($('faMsg'), e.message));
 }
 
 const MAPV = [
@@ -2220,6 +2398,7 @@ async function executeWipeCompanyData(){
     await sb.from('obligations').delete().eq('company_id', companyId);
     await sb.from('inventory_items').delete().eq('company_id', companyId);
     await sb.from('data_sources').delete().eq('company_id', companyId);
+    await sb.from('fixed_assets').delete().eq('company_id', companyId);
 
     // 2. تصفير الرصيد الافتتاحي وإعادة حساب مؤشرات الشركة لتكون صفر بالكامل
     try {
@@ -2322,11 +2501,16 @@ function buildDemoData(){
       {id: 's3', kind: 'inv', url: 'https://docs.google.com/spreadsheets/d/demo-stock-sheet/export?format=csv', enabled: true, last_sync: t(2), last_rows: items.length, last_status: 'ok'}
     ];
   };
+  const fa = [
+    {id: 'fa1', company_id: 'demo', name: 'ماكينة تغليف أوتوماتيك', purchase_date: iso(-780), cost: 180000, accumulated_depreciation: 45000, note: 'خط الإنتاج الأول', created_at: new Date().toISOString()},
+    {id: 'fa2', company_id: 'demo', name: 'سيارة نقل دليفري', purchase_date: iso(-430), cost: 240000, accumulated_depreciation: 60000, note: 'توزيع القاهرة الكبرى', created_at: new Date().toISOString()},
+    {id: 'fa3', company_id: 'demo', name: 'أجهزة كمبيوتر للمكتب', purchase_date: iso(-150), cost: 60000, accumulated_depreciation: 25000, note: '3 أجهزة + شبكة', created_at: new Date().toISOString()}
+  ];
   return {
     companies: [{name: 'شركة تدفق (عرض تجريبي)'}],
     company_metrics: [{company_id: 'demo', cash_on_hand: cash, burn_rate: 56000, runway_months: 4.5, opening_cash: cash - total}],
     transactions: tx.sort((a, b) => a.tx_date < b.tx_date ? -1 : 1),
-    obligations: obls, inventory_items: items, data_sources: src
+    obligations: obls, inventory_items: items, data_sources: src, fixed_assets: fa
   };
 }
 function makeDemoClient(){
