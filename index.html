@@ -377,7 +377,7 @@
         <div class="text-[11px] text-amber-700 leading-relaxed"><b>تنبيه خصوصية:</b> أي شخص معاه لينك المشاركة يقدر يفتح الشيت، فلو لينك اتسرب اقفل المشاركة من Google Sheets أو OneDrive. اللينك بيتخزن عندنا ومحدش من برّه شركتك بيشوفه.</div>
         <div class="flex flex-wrap gap-2 items-center">
           <span class="text-[11px] font-bold text-slate-500">قالب جاهز لأي شيت:</span>
-          <select id="tplSel" class="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white"><option value="1">1-حركات الفلوس</option><option value="2">2-المستحقات</option><option value="3">3-المخزون</option><option value="4" selected>4-المبيعات</option><option value="5">5-المشتريات</option></select>
+          <select id="tplSel" class="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white"><option value="1">1-حركات الفلوس</option><option value="2">2-المستحقات</option><option value="3">3-المخزون</option><option value="4" selected>4-المبيعات</option><option value="5">5-المشتريات</option><option value="6">6-الإنتاج (المخزون)</option></select>
           <button type="button" onclick="tplDownload()" class="underline text-[11px] text-slate-600">تنزيل القالب</button>
         </div>
         </div></details>
@@ -566,7 +566,7 @@
         <div>
           <span class="section-tag mb-1">الأصول المخزنية</span>
           <h2 class="font-extrabold text-base text-slate-900">المخزون</h2>
-          <p class="text-xs text-slate-500 mt-0.5">اربط شيت المخزون من "مصادر البيانات" فوق عشان يتحدّث لوحده، أو ارفعه يدوياً. القيمة = الكمية × تكلفة الوحدة بطريقة التقييم اللي في نظامك.</p>
+          <p class="text-xs text-slate-500 mt-0.5">الشيت ده بقى لحركات المخزون اللي مش شراء ولا بيع — الإنتاج اليومي أساساً: التاريخ، الصنف، الكمية. النظام يحسب: رصيد أول المدة + المشتريات + الإنتاج − المبيعات، ويقيّم بالكمية × تكلفة الوحدة. لو الشيت فيه عمود التاريخ بيتقرأ كحركات، ولو مفيش بيتقرأ رصيد حالي زي الأول.</p>
         </div>
         <button onclick="invTemplate()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition">تحميل قالب المخزون</button>
       </div>
@@ -1510,7 +1510,7 @@ function normRow(r, m, order){
     if (!isNaN(d) || !isNaN(c)) amount = (isNaN(c) ? 0 : Math.abs(c)) - (isNaN(d) ? 0 : Math.abs(d));
   }
   const tv = String(g(m.type) === undefined ? '' : g(m.type)).trim();
-  const type = /expense|مصروف|مدين|سحب/i.test(tv) ? 'Expense' : (/income|إيراد|ايراد|دائن|إيداع|ايداع/i.test(tv) ? 'Income' : '');
+  const type = /expense|مصروف|مدين|سحب|خارج|صادر/i.test(tv) ? 'Expense' : (/income|إيراد|ايراد|دائن|إيداع|ايداع|داخل|وارد/i.test(tv) ? 'Income' : '');
   if (!date || !desc || !isFinite(amount)) return null;
   return {date: date, desc: desc, amount: Math.round(amount * 100) / 100, type: type, cat: (REV_AR[String(g(m.cat) === undefined ? '' : g(m.cat)).trim()] || String(g(m.cat) === undefined ? '' : g(m.cat)).trim()) || autoCat(desc, type === 'Income' ? true : (type === 'Expense' ? false : amount > 0)), ref: String(g(m.ref) === undefined ? '' : g(m.ref)).trim()};
 }
@@ -2682,12 +2682,12 @@ function localAsk0(q){
   return L.join('\n');
 }
 
-const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,المبلغ,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "الجهة,المبلغ,تاريخ الاستحقاق,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,تكلفة الوحدة,سعر البيع,حد الطلب,ملاحظة\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة\n"]};
+const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,المبلغ,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "الجهة,المبلغ,تاريخ الاستحقاق,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,تكلفة الوحدة,سعر البيع,حد الطلب,ملاحظة\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"], "6": ["6-الإنتاج", "التاريخ,الصنف,الكمية,ملاحظة\n"]};
 
 /* ===== المبيعات والمشتريات: بيدخلها صاحب الحساب وبتتخزن على الجهاز ده بس ===== */
 const SPECS = {
-  sales: [['d', /(تاريخ|date)/i, 'date'], ['p', /(المنتج|الصنف|product|item)/i, 'str', 1], ['c', /(العميل|عميل|customer|client)/i, 'str'], ['q', /(الكمية|كمية|qty|quantity)/i, 'num', 1], ['u', /(سعر البيع|سعر الوحدة|السعر|price)/i, 'num', 1], ['k', /(تكلفة|cost)/i, 'num']],
-  purchases: [['d', /(تاريخ|date)/i, 'date'], ['s', /(المورد|مورد|supplier|vendor)/i, 'str', 1], ['p', /(المنتج|الصنف|product|item)/i, 'str', 1], ['q', /(الكمية|كمية|qty|quantity)/i, 'num'], ['u', /(تكلفة|سعر|cost|price)/i, 'num', 1]],
+  sales: [['d', /(تاريخ|date)/i, 'date'], ['p', /(المنتج|الصنف|product|item)/i, 'str', 1], ['c', /(العميل|عميل|customer|client)/i, 'str'], ['q', /(الكمية|كمية|qty|quantity)/i, 'num', 1], ['u', /(سعر البيع|سعر الوحدة|السعر|price)/i, 'num', 1], ['k', /(تكلفة|cost)/i, 'num'], ['pay', /(الدفع|طريقة الدفع|payment)/i, 'str'], ['due', /(تاريخ الاستحقاق|الاستحقاق|due)/i, 'date']],
+  purchases: [['d', /(تاريخ|date)/i, 'date'], ['s', /(المورد|مورد|supplier|vendor)/i, 'str', 1], ['p', /(المنتج|الصنف|product|item)/i, 'str', 1], ['q', /(الكمية|كمية|qty|quantity)/i, 'num'], ['u', /(تكلفة|سعر|cost|price)/i, 'num', 1], ['pay', /(الدفع|طريقة الدفع|payment)/i, 'str']],
 };
 const KIND_AR = {sales: 'المبيعات', purchases: 'المشتريات', tx: 'حركات الفلوس', obl: 'المستحقات', inv: 'المخزون'};
 function extraKey(){ return 'tdq_extra:' + (companyId || ''); }
@@ -2755,8 +2755,8 @@ async function loadExtraWorkbook(inp){
 }
 function fillExtraBoxes(){
   const ex = getExtra(), set = (id, v) => { const el = $(id); if (el) el.value = v; };
-  set('extraSalesTxt', ex.sales.map(x => [x.d, x.p, x.c, x.q, x.u, x.k === null ? '' : x.k].join(',')).join('\n'));
-  set('extraPurTxt', ex.purchases.map(x => [x.d, x.s, x.p, x.q === null ? '' : x.q, x.u].join(',')).join('\n'));
+  set('extraSalesTxt', ex.sales.map(x => [x.d, x.p, x.c, x.q, x.u, x.k === null ? '' : x.k, x.pay || '', x.due || ''].join(',')).join('\n'));
+  set('extraPurTxt', ex.purchases.map(x => [x.d, x.s, x.p, x.q === null ? '' : x.q, x.u, x.pay || ''].join(',')).join('\n'));
   showExtraStatus();
 }
 
@@ -2841,12 +2841,12 @@ async function odFetchAll(table, cols){
 }
 async function pullServerExtra(){
   if (DEMO || !companyId) return false;
-  const [sa, pu] = await Promise.all([odFetchAll('sales', 'sale_date,product,customer,qty,unit_price,unit_cost'), odFetchAll('purchases', 'purchase_date,supplier,product,qty,unit_cost')]);
+  const [sa, pu] = await Promise.all([odFetchAll('sales', 'sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date'), odFetchAll('purchases', 'purchase_date,supplier,product,qty,unit_cost,pay')]);
   const num = v => (v === null || v === undefined) ? null : Number(v);
   const ex = getExtra();
   setExtra({
-    sales: sa.length ? sa.map(r => ({d: r.sale_date || '', p: r.product, c: r.customer || '', q: num(r.qty) || 0, u: num(r.unit_price) || 0, k: num(r.unit_cost)})) : (ex.sales || []),
-    purchases: pu.length ? pu.map(r => ({d: r.purchase_date || '', s: r.supplier, p: r.product, q: num(r.qty), u: num(r.unit_cost) || 0})) : (ex.purchases || []),
+    sales: sa.length ? sa.map(r => ({d: r.sale_date || '', p: r.product, c: r.customer || '', q: num(r.qty) || 0, u: num(r.unit_price) || 0, k: num(r.unit_cost), pay: r.pay || '', due: r.due_date || ''})) : (ex.sales || []),
+    purchases: pu.length ? pu.map(r => ({d: r.purchase_date || '', s: r.supplier, p: r.product, q: num(r.qty), u: num(r.unit_cost) || 0, pay: r.pay || ''})) : (ex.purchases || []),
   });
   showExtraStatus();
   return sa.length + pu.length > 0;
