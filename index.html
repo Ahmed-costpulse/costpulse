@@ -83,6 +83,12 @@
   .fa-val span { display: block; font-size: 0.75rem; font-weight: 800; color: #0f172a; margin-top: 0.1rem; overflow-wrap: anywhere; }
   .fa-acts { display: flex; gap: 0.35rem; margin-top: 0.55rem; }
   .fa-empty { padding: 1rem 0.5rem; text-align: center; color: #94a3b8; font-size: 0.75rem; }
+
+  /* جدول أحدث الحركات على الموبايل: تصغير الحشو والخط عشان عمود المبلغ ما يتقصش */
+  @media (max-width: 430px) {
+    #txDetailsBox table { font-size: 11px; }
+    #txDetailsBox th, #txDetailsBox td { padding: 8px 5px; }
+  }
 </style>
 </head>
 <body class="min-h-screen">
@@ -325,9 +331,9 @@
           <h2 class="font-extrabold text-base text-slate-900">مصادر التحديث التلقائي والرفع اليدوي</h2>
           <p class="text-xs text-slate-500 mt-0.5">ده الأساس: اربط شيتاتك مرة واحدة، والمنصة بتقراها وتتحدّث لوحدها حتى وإنت مش فاتحها. الرفع اليدوي بديل سريع.</p>
         </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <label class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition">رفع ملف يدوياً (CSV / Excel)<input id="file" type="file" accept=".csv,.xlsx,.xls" class="hidden" onchange="upload(this)"></label>
-          <button type="button" onclick="srcSyncAll()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition">مزامنة الشيتات الآن</button>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          <label class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-bold cursor-pointer transition text-center whitespace-nowrap">رفع ملف يدوياً (CSV / Excel)<input id="file" type="file" accept=".csv,.xlsx,.xls" class="hidden" onchange="upload(this)"></label>
+          <button type="button" onclick="srcSyncAll()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition text-center whitespace-nowrap">مزامنة الشيتات الآن</button>
         </div>
       </div>
 
@@ -689,6 +695,14 @@ const WA_LINK = 'https://wa.me/201016503763?text=' + encodeURIComponent('أهل�
 const AR = {'Sales Revenue':'مبيعات وإيرادات','Cost of Goods Sold':'تكلفة البضاعة (COGS)','Operating Expenses':'مصاريف تشغيلية','Salaries & Wages':'رواتب وأجور','Marketing':'تسويق','Taxes & Fees':'ضرائب ورسوم','Other':'أخرى','Rent & Utilities':'إيجار ومرافق','Bank Fees':'رسوم بنكية','Loans & Installments':'قروض وأقساط','Other Income':'إيرادات أخرى','Meals & Hospitality':'ضيافة وأكل','Uncategorized':'غير مصنف'};
 /* إيرادات أخرى: حركات داخلة بتتصنف لوحدها وتدخل حساب الربح كسطر مستقل */
 const OTHER_INC_RE = /other income|إيرادات أخرى|إيرادات آخرى|إيرادات آخري|إيراد آخر|إيراد أخر|إيراد أخر|بيع هالك|بيع الهالك/i;
+/* المصاريف التشغيلية: كل حركة خارجة ما عدا الموردين والمسحوبات والضرايب والأصول الثابتة والتحويلات بين الحسابات وأقساط القروض */
+const OPEX_SKIP_RE = /مورد|مسحوب|سحب|ضريب|ضرائ|VAT|رصيد افتتاحي|أصول ثابتة|أصل ثابت|شراء أصول|معدات|تحويل|قرض|سداد|أقساط/i;
+function isOpEx(t){
+  const a = Number(t && t.amount);
+  if (!isFinite(a) || a >= 0) return false;
+  return !OPEX_SKIP_RE.test(String((t && t.category) || '').trim());
+}
+function opExAmount(t){ return isOpEx(t) ? -Number(t.amount) : 0; }
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits: 0});
 let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
@@ -1376,7 +1390,7 @@ async function loadInner(){
   let burnCalc = 0;
   try {
     const om = {};
-    (tx || []).forEach(t => { const cat = String(t.category || ''); if (/رواتب|إيجار|مصروف|تشغيل|أجور|مرتب/.test(cat)) { const k = String(t.tx_date || '').slice(0, 7); om[k] = (om[k] || 0) + Math.abs(Number(t.amount) || 0); } });
+    (tx || []).forEach(t => { const v = opExAmount(t); if (!v) return; const k = String(t.tx_date || '').slice(0, 7); om[k] = (om[k] || 0) + v; });
     const oKeys = Object.keys(om).sort().slice(-3);
     if (oKeys.length) burnCalc = oKeys.reduce((a, k) => a + om[k], 0) / oKeys.length;
   } catch (e) {}
@@ -1401,7 +1415,7 @@ async function loadInner(){
       sm[k].rev += q * u; sm[k].cst += q * c;
     });
     const opEx = {};
-    (tx || []).forEach(t => { const cat = String(t.category || ''); if (/رواتب|إيجار|مصروف|تشغيل|أجور|مرتب/.test(cat)) { const k = String(t.tx_date || '').slice(0, 7); opEx[k] = (opEx[k] || 0) + Math.abs(Number(t.amount) || 0); } });
+    (tx || []).forEach(t => { const v = opExAmount(t); if (!v) return; const k = String(t.tx_date || '').slice(0, 7); opEx[k] = (opEx[k] || 0) + v; });
     const sk = Object.keys(sm).sort();
     if (sk.length) { const netOf = k => (sm[k].rev - sm[k].cst) - (opEx[k] || 0); gpKey = sk[sk.length - 1]; gpLast = netOf(gpKey); gpTotal = sk.reduce((a, k) => a + netOf(k), 0); }
   } catch (e) {}
