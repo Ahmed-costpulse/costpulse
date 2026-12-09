@@ -378,7 +378,7 @@
         <div class="flex flex-wrap gap-2 items-center">
           <span class="text-[11px] font-bold text-slate-500">قالب جاهز لأي شيت:</span>
           <select id="tplSel" class="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white"><option value="1">1-حركات الفلوس</option><option value="2">2-المستحقات</option><option value="3">3-المخزون</option><option value="4" selected>4-المبيعات</option><option value="5">5-المشتريات</option><option value="6">6-الإنتاج (المخزون)</option></select>
-          <button type="button" onclick="tplDownload()" class="underline text-[11px] text-slate-600">تنزيل القالب</button>
+          <button type="button" onclick="tplDownload()" class="underline text-[11px] text-slate-600">تنزيل القالب</button><button type="button" onclick="tplDownloadXlsx()" class="underline text-[11px] text-slate-600">تنزيل xlsx</button>
         </div>
         </div></details>
         <div id="extraStatus" class="text-[11px] text-slate-600"></div>
@@ -2682,7 +2682,7 @@ function localAsk0(q){
   return L.join('\n');
 }
 
-const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,المبلغ,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "الجهة,المبلغ,تاريخ الاستحقاق,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,تكلفة الوحدة,سعر البيع,حد الطلب,ملاحظة\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"], "6": ["6-الإنتاج", "التاريخ,الصنف,الكمية,ملاحظة\n"]};
+const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "الجهة,المبلغ,تاريخ الاستحقاق,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,تكلفة الوحدة,سعر البيع,حد الطلب,ملاحظة\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"], "6": ["6-الإنتاج", "التاريخ,الصنف,الكمية,سعر الشراء,ملاحظة\n"]};
 
 /* ===== المبيعات والمشتريات: بيدخلها صاحب الحساب وبتتخزن على الجهاز ده بس ===== */
 const SPECS = {
@@ -2882,6 +2882,41 @@ async function fsInit(){
 function tplDownload(){
   const t = TPL[$('tplSel').value]; if (!t) return;
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + t[1].replace(/^\uFEFF/, '')], {type: 'text/csv;charset=utf-8'})); a.download = t[0] + '.csv'; document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---- نفس القالب بصيغة xlsx + قايمة منسدلة على عمود طريقة الدفع ---- */
+const TPL_PAY_LIST = ['نقدي', 'تحويل بنكي', 'شيك', 'محفظة', 'أجل'];
+const TPL_PAY_RE = /^(الدفع|طريقة الدفع|payment)$/i;
+function tplAoa(t){
+  const txt = String((t && t[1]) || '').replace(/^\uFEFF/, '').replace(/\r/g, '');
+  return txt.split('\n').map(l => l.trim()).filter(Boolean).map(l => l.split(',').map(c => c.trim()));
+}
+function tplXmlEsc(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function tplAddList(bytes, colLetter, first, last, list){
+  const zip = XLSX.CFB.read(bytes, {type: 'array'});
+  const path = zip.FullPaths.filter(p => /xl\/worksheets\/sheet1\.xml$/.test(p))[0];
+  if (!path) return bytes;
+  const ent = zip.FileIndex[zip.FullPaths.indexOf(path)];
+  let xml = new TextDecoder('utf-8').decode(ent.content);
+  const dv = '<dataValidations count="1"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorStyle="stop" errorTitle="طريقة الدفع" error="اختار قيمة من القايمة: ' + tplXmlEsc(list.join('، ')) + '." sqref="' + colLetter + first + ':' + colLetter + last + '"><formula1>' + tplXmlEsc('"' + list.join(',') + '"') + '</formula1></dataValidation></dataValidations>';
+  xml = xml.indexOf('</sheetData>') >= 0 ? xml.replace('</sheetData>', '</sheetData>' + dv) : xml.replace('</worksheet>', dv + '</worksheet>');
+  ent.content = new TextEncoder().encode(xml); ent.size = ent.content.length;
+  return new Uint8Array(XLSX.CFB.write(zip, {fileType: 'zip', type: 'array'}));
+}
+function tplDownloadXlsx(){
+  const t = TPL[$('tplSel').value]; if (!t) return;
+  if (typeof XLSX === 'undefined') { alert('مكتبة Excel مش اتحملت. حدّث الصفحة وجرّب تاني.'); return; }
+  const rows = tplAoa(t), head = rows[0] || [];
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = head.map(h => ({wch: Math.max(12, String(h).length + 4)}));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, String(t[0]).replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31));
+  let bytes = new Uint8Array(XLSX.write(wb, {bookType: 'xlsx', type: 'array'}));
+  const col = head.findIndex(h => TPL_PAY_RE.test(String(h)));
+  if (col >= 0) { try { bytes = tplAddList(bytes, XLSX.utils.encode_col(col), 2, 1000, TPL_PAY_LIST); } catch (e) {} }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download = t[0] + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
 }
 
 /* ---- بيانات العرض التجريبي للمنتجات (وهمية) ---- */
