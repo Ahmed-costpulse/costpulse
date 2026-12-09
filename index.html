@@ -236,10 +236,10 @@
     <div>
       <span class="section-tag mb-2">تهيئة الحساب</span>
       <h2 class="text-lg font-extrabold text-slate-900">إعداد الشركة</h2>
-      <p class="text-xs text-slate-500 mt-0.5">ابدأ بتسجيل اسم الشركة والرصيد النقدي الافتتاحي</p>
+      <p class="text-xs text-slate-500 mt-0.5">ابدأ باسم الشركة بس — الرصيد الافتتاحي بيتكتب في شيت حركة الفلوس</p>
     </div>
     <input id="cName" placeholder="اسم الشركة" class="w-full border border-slate-300 focus:border-indigo-500 outline-none rounded-xl px-3.5 py-2.5 text-sm">
-    <input id="cCash" type="number" placeholder="الرصيد النقدي الافتتاحي (ج.م)" class="w-full border border-slate-300 focus:border-indigo-500 outline-none rounded-xl px-3.5 py-2.5 text-sm tabular-nums">
+    
     <button onclick="createCompany()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-xl font-bold text-sm transition">إنشاء</button>
     <p id="setupMsg" class="text-xs text-rose-600"></p>
   </div>
@@ -566,7 +566,7 @@
         <div>
           <span class="section-tag mb-1">الأصول المخزنية</span>
           <h2 class="font-extrabold text-base text-slate-900">المخزون</h2>
-          <p class="text-xs text-slate-500 mt-0.5">الشيت ده بقى لحركات المخزون اللي مش شراء ولا بيع — الإنتاج اليومي أساساً: التاريخ، الصنف، الكمية. النظام يحسب: رصيد أول المدة + المشتريات + الإنتاج − المبيعات، ويقيّم بالكمية × تكلفة الوحدة. لو الشيت فيه عمود التاريخ بيتقرأ كحركات، ولو مفيش بيتقرأ رصيد حالي زي الأول.</p>
+          <p class="text-xs text-slate-500 mt-0.5">الشيت ده فيه عمود «النوع»: اختار «رصيد افتتاحي» في سطور بداية الشيت، و«إنتاج» في أي كمية أنتجتها. النظام يحسب: رصيد أول المدة + المشتريات + الإنتاج − المبيعات، ويقيّم بكمية × سعر الشراء. اكتب سعر الشراء في سطر الرصيد الافتتاحي وإلا قيمة الصنف تطلع صفر.</p>
         </div>
         <button onclick="invTemplate()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition">تحميل قالب المخزون</button>
       </div>
@@ -1373,7 +1373,7 @@ async function boot(){
 }
 async function createCompany(){
   if (DEMO) { demoNotice(); return; }
-  const name = $('cName').value.trim(), cash = Number($('cCash').value || 0);
+  const name = $('cName').value.trim(), cash = 0;
   if (!name) { $('setupMsg').textContent = 'اكتب اسم الشركة'; return; }
   const {error} = await sb.rpc('create_company', {p_name: name, p_opening_cash: cash});
   if (error) problem($('setupMsg'), error.message); else boot();
@@ -1794,7 +1794,8 @@ const MAPV = [
  ['qty','الكمية *',/(qty|quantity|الكمية|كمية|الرصيد|stock)/i],
  ['cost','تكلفة الوحدة *',/(unit\s*cost|cost|التكلفة|تكلفة|سعر الشراء|سعر التكلفة)/i],
  ['price','سعر البيع (اختياري)',/(price|سعر البيع|السعر|البيع)/i],
- ['min','حد الطلب (اختياري)',/(min|reorder|حد الطلب|الحد الأدنى|حد أدنى)/i]
+ ['min','حد الطلب (اختياري)',/(min|reorder|حد الطلب|الحد الأدنى|حد أدنى)/i],
+ ['type','النوع (رصيد افتتاحي / إنتاج)',/(النوع|نوع|type)/i]
 ];
 const KIND_NAMES = {tx: 'حركات فلوس', obl: 'مستحقات والتزامات', inv: 'مخزون', sales: 'مبيعات', purchases: 'مشتريات'};
 function guessKind(head){
@@ -2431,23 +2432,28 @@ async function executeWipeCompanyData(){
   $('msg').textContent = 'جاري مسح جميع بيانات الشركة وتصفير الواجهة...';
 
   try {
-    // 1. مسح كل بيانات الشركة من جداول Supabase
-    await sb.from('transactions').delete().eq('company_id', companyId);
-    await sb.from('obligations').delete().eq('company_id', companyId);
-    await sb.from('inventory_items').delete().eq('company_id', companyId);
-    await sb.from('data_sources').delete().eq('company_id', companyId);
-    await sb.from('fixed_assets').delete().eq('company_id', companyId);
-
-    // 2. تصفير الرصيد الافتتاحي وإعادة حساب مؤشرات الشركة لتكون صفر بالكامل
+    // 1. مسح كل بيانات الشركة — أولاً بدالة واحدة على السيرفر (أسرع وأشمل)، وإلا مسح جدول جدول
+    let wiped = false;
     try {
-      await sb.from('company_metrics').update({
-        opening_cash: 0,
-        cash_on_hand: 0,
-        burn_rate: 0,
-        runway_months: null
-      }).eq('company_id', companyId);
+      const r = await sb.rpc('wipe_company_data', {p_company: companyId});
+      if (!r.error) wiped = true;
     } catch (e) {}
-    try { await sb.rpc('recalc_metrics', {p_company: companyId}); } catch (e) {}
+    if (!wiped) {
+      const tables = ['transactions','obligations','inventory_items','data_sources','fixed_assets','stock_movements','stock_opening'];
+      for (const t of tables) {
+        const r = await sb.from(t).delete().eq('company_id', companyId);
+        if (r.error && !/does not exist|schema cache|Could not find/i.test(String(r.error.message || ''))) throw new Error(t + ': ' + r.error.message);
+      }
+      try {
+        await sb.from('company_metrics').update({
+          opening_cash: 0,
+          cash_on_hand: 0,
+          burn_rate: 0,
+          runway_months: null
+        }).eq('company_id', companyId);
+      } catch (e) {}
+      try { await sb.rpc('recalc_metrics', {p_company: companyId}); } catch (e) {}
+    }
 
     // 3. مسح أي تخزين محلي أو خرائط أعمدة محفوظة للشركة
     try {
@@ -2682,7 +2688,7 @@ function localAsk0(q){
   return L.join('\n');
 }
 
-const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "الجهة,المبلغ,تاريخ الاستحقاق,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,تكلفة الوحدة,سعر البيع,حد الطلب,ملاحظة\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"], "6": ["6-الإنتاج", "التاريخ,الصنف,الكمية,سعر الشراء,ملاحظة\n"]};
+const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "اسم العميل,رقم الفاتورة,تاريخ الفاتورة,تاريخ الاستحقاق,الإجمالي,المدفوع,المتبقي,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,سعر الشراء,النوع\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"], "6": ["6-الإنتاج", "التاريخ,الصنف,الكمية,سعر الشراء,ملاحظة\n"]};
 
 /* ===== المبيعات والمشتريات: بيدخلها صاحب الحساب وبتتخزن على الجهاز ده بس ===== */
 const SPECS = {
@@ -2887,18 +2893,29 @@ function tplDownload(){
 /* ---- نفس القالب بصيغة xlsx + قايمة منسدلة على عمود طريقة الدفع ---- */
 const TPL_PAY_LIST = ['نقدي', 'تحويل بنكي', 'شيك', 'محفظة', 'أجل'];
 const TPL_PAY_RE = /^(الدفع|طريقة الدفع|payment)$/i;
+const TPL_DD = {
+  '1': {'طريقة الدفع': TPL_PAY_LIST},
+  '2': {'النوع': ['لينا', 'علينا', 'ضريبة', 'التزام'], 'الحالة': ['مفتوح', 'مدفوع']},
+  '3': {'النوع': ['رصيد افتتاحي', 'إنتاج']},
+  '4': {'الدفع': TPL_PAY_LIST},
+  '5': {'الدفع': TPL_PAY_LIST}
+};
 function tplAoa(t){
   const txt = String((t && t[1]) || '').replace(/^\uFEFF/, '').replace(/\r/g, '');
   return txt.split('\n').map(l => l.trim()).filter(Boolean).map(l => l.split(',').map(c => c.trim()));
 }
 function tplXmlEsc(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-function tplAddList(bytes, colLetter, first, last, list){
+function tplAddLists(bytes, specs){
+  if (!specs || !specs.length) return bytes;
   const zip = XLSX.CFB.read(bytes, {type: 'array'});
   const path = zip.FullPaths.filter(p => /xl\/worksheets\/sheet1\.xml$/.test(p))[0];
   if (!path) return bytes;
   const ent = zip.FileIndex[zip.FullPaths.indexOf(path)];
   let xml = new TextDecoder('utf-8').decode(ent.content);
-  const dv = '<dataValidations count="1"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorStyle="stop" errorTitle="طريقة الدفع" error="اختار قيمة من القايمة: ' + tplXmlEsc(list.join('، ')) + '." sqref="' + colLetter + first + ':' + colLetter + last + '"><formula1>' + tplXmlEsc('"' + list.join(',') + '"') + '</formula1></dataValidation></dataValidations>';
+  const items = specs.map(function(s){
+    return '<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorStyle="stop" errorTitle="' + tplXmlEsc(s.title) + '" error="اختار قيمة من القايمة: ' + tplXmlEsc(s.list.join('، ')) + '." sqref="' + s.col + s.first + ':' + s.col + s.last + '"><formula1>' + tplXmlEsc('"' + s.list.join(',') + '"') + '</formula1></dataValidation>';
+  }).join('');
+  const dv = '<dataValidations count="' + specs.length + '">' + items + '</dataValidations>';
   xml = xml.indexOf('</sheetData>') >= 0 ? xml.replace('</sheetData>', '</sheetData>' + dv) : xml.replace('</worksheet>', dv + '</worksheet>');
   ent.content = new TextEncoder().encode(xml); ent.size = ent.content.length;
   return new Uint8Array(XLSX.CFB.write(zip, {fileType: 'zip', type: 'array'}));
@@ -2912,8 +2929,12 @@ function tplDownloadXlsx(){
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, String(t[0]).replace(/[\\\/\?\*\[\]:]/g, ' ').slice(0, 31));
   let bytes = new Uint8Array(XLSX.write(wb, {bookType: 'xlsx', type: 'array'}));
-  const col = head.findIndex(h => TPL_PAY_RE.test(String(h)));
-  if (col >= 0) { try { bytes = tplAddList(bytes, XLSX.utils.encode_col(col), 2, 1000, TPL_PAY_LIST); } catch (e) {} }
+  const dd = TPL_DD[$('tplSel').value] || {}, specs = [];
+  Object.keys(dd).forEach(function(nm){
+    const ix = head.findIndex(h => String(h).trim() === nm);
+    if (ix >= 0) specs.push({col: XLSX.utils.encode_col(ix), first: 2, last: 1000, list: dd[nm], title: nm});
+  });
+  if (specs.length) { try { bytes = tplAddLists(bytes, specs); } catch (e) {} }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   a.download = t[0] + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
