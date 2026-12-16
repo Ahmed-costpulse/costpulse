@@ -697,6 +697,7 @@ const AR = {'Sales Revenue':'مبيعات وإيرادات','Cost of Goods Sold'
 const OTHER_INC_RE = /other income|إيرادات أخرى|إيرادات آخرى|إيرادات آخري|إيراد آخر|إيراد أخر|إيراد أخر|بيع هالك|بيع الهالك/i;
 /* المصاريف التشغيلية: كل حركة خارجة ما عدا الموردين والمسحوبات والضرايب والأصول الثابتة والتحويلات بين الحسابات وأقساط القروض */
 const OPEX_SKIP_RE = /مورد|مسحوب|سحب|ضريب|ضرائ|VAT|رصيد افتتاحي|أصول ثابتة|أصل ثابت|شراء أصول|معدات|تحويل|قرض|سداد|أقساط/i;
+const COGS_RE = /cost of goods|تكلفة البضاعة|تكلفة المبيعات|^cogs$/i;
 function isOpEx(t){
   const a = Number(t && t.amount);
   if (!isFinite(a) || a >= 0) return false;
@@ -1394,11 +1395,11 @@ async function loadInner(){
     const oKeys = Object.keys(om).sort().slice(-3);
     if (oKeys.length) burnCalc = oKeys.reduce((a, k) => a + om[k], 0) / oKeys.length;
   } catch (e) {}
-  if (burnCalc > 0) burn = burnCalc;
+  if (burnCalc > 0 && !DEMO) burn = burnCalc;
   $('kCash').textContent = fmt(cash) + ' ج.م';
   $('kBurn').textContent = fmt(burn) + ' ج.م';
   let rMonths = (m && m.runway_months !== null && m.runway_months !== undefined) ? m.runway_months : null;
-  if (burnCalc > 0) rMonths = cash > 0 ? Math.round((cash / burnCalc) * 10) / 10 : 0;
+  if (burnCalc > 0 && !DEMO) rMonths = cash > 0 ? Math.round((cash / burnCalc) * 10) / 10 : 0;
   $('kRun').textContent = (rMonths === null || rMonths === undefined || burn <= 0) ? (cash <= 0 && (!tx || !tx.length) ? '-' : 'لا يوجد حرق') : rMonths + ' شهر';
   const monthly = {};
   (tx || []).forEach(t => { const k = t.tx_date.slice(0,7); monthly[k] = (monthly[k] || 0) + Number(t.amount); });
@@ -1414,10 +1415,10 @@ async function loadInner(){
       if (!sm[k]) sm[k] = {rev: 0, cst: 0};
       sm[k].rev += q * u; sm[k].cst += q * c;
     });
-    const opEx = {};
-    (tx || []).forEach(t => { const v = opExAmount(t); if (!v) return; const k = String(t.tx_date || '').slice(0, 7); opEx[k] = (opEx[k] || 0) + v; });
+    const opEx = {}, opExNoCogs = {};
+    (tx || []).forEach(t => { const v = opExAmount(t); if (!v) return; const k = String(t.tx_date || '').slice(0, 7); opEx[k] = (opEx[k] || 0) + v; if (!COGS_RE.test(String((t && t.category) || '').trim())) opExNoCogs[k] = (opExNoCogs[k] || 0) + v; });
     const sk = Object.keys(sm).sort();
-    if (sk.length) { const netOf = k => (sm[k].rev - sm[k].cst) - (opEx[k] || 0); gpKey = sk[sk.length - 1]; gpLast = netOf(gpKey); gpTotal = sk.reduce((a, k) => a + netOf(k), 0); }
+    if (sk.length) { const netOf = k => (sm[k].rev - sm[k].cst) - ((sm[k].cst > 0 ? (opExNoCogs[k] || 0) : (opEx[k] || 0))); gpKey = sk[sk.length - 1]; gpLast = netOf(gpKey); gpTotal = sk.reduce((a, k) => a + netOf(k), 0); }
   } catch (e) {}
   const hasGP = gpLast !== null && isFinite(gpLast);
   const oiByMonth = {};
@@ -2579,7 +2580,7 @@ function demoCardNotes(){
 }
 
 /* ===== أسئلة المنتجات والعملاء والموردين: بتتحسب جوه المتصفح من بيانات الحساب، ومش بتتبعت لأي خدمة ===== */
-const DEMO_PRODUCT_SALES = [['منتج جاهز (س)', 62000, 310, 46], ['علبة هدايا', 41000, 820, 41], ['كرتونة تغليف', 33000, 1100, 28], ['زجاجة 500 مل', 27000, 900, 33], ['شنطة ورق', 19000, 1500, 24], ['عبوة 1 لتر', 9800, 410, 30], ['ملصقات منتجات', 7000, 2300, 19], ['قطع غيار', 6300, 85, 17], ['بطاقة تعريف', 4900, 700, 12]];
+const DEMO_PRODUCT_SALES = [['منتج جاهز (س)', 62000, 310, 79], ['علبة هدايا', 41000, 820, 77], ['كرتونة تغليف', 33000, 1100, 71], ['زجاجة 500 مل', 27000, 900, 73], ['شنطة ورق', 19000, 1500, 70], ['عبوة 1 لتر', 9800, 410, 72], ['ملصقات منتجات', 7000, 2300, 68], ['قطع غيار', 6300, 85, 67], ['بطاقة تعريف', 4900, 700, 60.6735]];
 function partyName(d){ return String(d || '').replace(/^\s*(مبيعات|مبيعات نقدية|بيع|فاتورة مبيعات|شراء بضاعة|شراء|فاتورة مشتريات|فاتورة|توريد)\s*[-–:]\s*/, '').trim() || 'بدون اسم'; }
 function rankParties(kind){
   const by = {};
