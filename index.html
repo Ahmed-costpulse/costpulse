@@ -2336,8 +2336,8 @@ function renderSrcStatus(){
 async function autoSync(){
   if (DEMO) return;
   if (!companyId || !srcRows.length || document.visibilityState !== 'visible' || !$('mapper').classList.contains('hidden')) return;
-  if (Date.now() - lastAuto < 150000) return;
-  if (!srcRows.some(x => x.enabled && (!x.last_sync || Date.now() - new Date(x.last_sync).getTime() > 240000))) return;
+  if (Date.now() - lastAuto < 600000) return;
+  if (!srcRows.some(x => x.enabled && (!x.last_sync || Date.now() - new Date(x.last_sync).getTime() > 540000))) return;
   lastAuto = Date.now(); $('syncBar').textContent = 'جاري التحديث من الشيتات...';
   try { await callSync({action: 'sync_all'}); await load(); } catch (e) { renderSrcStatus(); }
 }
@@ -2354,14 +2354,31 @@ async function srcDel(id){
   loadSources().catch(e => problem($('srcMsg'), e.message));
 }
 async function srcSyncAll(){
+  const btns = Array.prototype.slice.call(document.querySelectorAll('button[onclick="srcSyncAll()"]'));
+  const msg = $('srcMsg'), bar = $('syncBar');
+  const setBtns = (on, t) => btns.forEach(function(b){ b.disabled = on; b.textContent = t; });
   if (DEMO) { $('srcMsg').className = 'text-xs text-emerald-700 font-bold'; $('srcMsg').textContent = 'تم التزامن (عرض تجريبي): كل الأرقام اتحدّثت.'; await load(); const m = $('demoSyncMsg'); if (m) { m.textContent = '✓ اتحدّثت البيانات الآن'; setTimeout(() => { m.textContent = ''; }, 4000); } return; }
-  const msg = $('srcMsg');
-  msg.className = 'text-xs text-slate-500'; msg.textContent = 'جاري التزامن...';
-  try { await callSync({action: 'sync_all'}); msg.textContent = 'تم التزامن.'; await load(); } catch (e) { problem(msg, e.message); }
+  if (msg) { msg.className = 'text-xs text-slate-500'; msg.textContent = 'جاري التزامن...'; }
+  setBtns(true, 'جاري المزامنة…');
+  if (bar) bar.textContent = 'جاري التحديث من الشيتات...';
+  const t0 = Date.now();
+  const slow = setTimeout(function(){ if (bar) bar.textContent = 'الشيت بطيء في الرد — لسه بنستنى، والشاشة هتتحدّث أول ما يخلص.'; }, 6000);
+  try {
+    await callSync({action: 'sync_all'});
+    await load();
+    if (msg) msg.textContent = 'تم التزامن.';
+    if (bar) bar.textContent = 'اتحدّث الآن (' + Math.max(1, Math.round((Date.now() - t0) / 1000)) + ' ث)';
+  } catch (e) {
+    problem(msg, e.message);
+    if (bar) bar.textContent = 'التحديث فشل — ' + e.message;
+  } finally {
+    clearTimeout(slow);
+    setBtns(false, 'مزامنة الآن');
+  }
 }
 
 function quietRefresh(){ if (document.visibilityState === 'visible' && companyId && $('mapper').classList.contains('hidden')) load(); }
-setInterval(quietRefresh, 120000);
+setInterval(quietRefresh, 600000);
 document.addEventListener('visibilitychange', quietRefresh);
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
 
