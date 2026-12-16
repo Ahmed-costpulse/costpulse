@@ -378,7 +378,7 @@
         <div class="flex flex-wrap gap-2 items-center">
           <span class="text-[11px] font-bold text-slate-500">قالب جاهز لأي شيت:</span>
           <select id="tplSel" class="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white"><option value="1">1-حركات الفلوس</option><option value="2">2-المستحقات</option><option value="3">3-المخزون</option><option value="4" selected>4-المبيعات</option><option value="5">5-المشتريات</option><option value="6">6-الإنتاج (المخزون)</option></select>
-          <button type="button" onclick="tplDownload()" class="underline text-[11px] text-slate-600">تنزيل القالب</button><button type="button" onclick="tplDownloadXlsx()" class="underline text-[11px] text-slate-600">تنزيل xlsx</button>
+          <button type="button" onclick="tplDownloadXlsx()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-[11px] font-bold">تنزيل القالب (xlsx)</button>
         </div>
         </div></details>
         <div id="extraStatus" class="text-[11px] text-slate-600"></div>
@@ -707,6 +707,7 @@ function opExAmount(t){ return isOpEx(t) ? -Number(t.amount) : 0; }
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits: 0});
 let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
+let lastGpByMonth = {}, loadSeq = 0;
 let companyId = null, companyName = '', chart = null, allTx = [], chartIE = null, chartCat = null;
 let selectedCatLabel = '', catDetailsOpen = false, lastCatEntries = [], lastCatSum = 0, lastCatMonth = 'all', authTabMode = 'login';
 Chart.defaults.font.family = 'Cairo, system-ui, sans-serif';
@@ -1380,8 +1381,9 @@ async function createCompany(){
   if (error) problem($('setupMsg'), error.message); else boot();
 }
 
-async function load(){ try { await loadInner(); } catch (e) { problem($('msg'), e.message); } }
+async function load(){ const t = ++loadSeq; try { await loadInner(); } catch (e) { problem($('msg'), e.message); } return t; }
 async function loadInner(){
+  if (!DEMO) { ['kCash','kBurn','kRun','kProfit','hCash','hBurn','hRun','hProfit','oNet','hNet','invVal','hInv'].forEach(function(id){ var el = $(id); if (el) el.textContent = '—'; }); }
   const {data: co} = await sb.from('companies').select('name').eq('id', companyId).single();
   companyName = co ? co.name : '';
   $('title').textContent = 'نظرة عامة على السيولة - ' + companyName;
@@ -1418,7 +1420,7 @@ async function loadInner(){
     const opEx = {}, opExNoCogs = {};
     (tx || []).forEach(t => { const v = opExAmount(t); if (!v) return; const k = String(t.tx_date || '').slice(0, 7); opEx[k] = (opEx[k] || 0) + v; if (!COGS_RE.test(String((t && t.category) || '').trim())) opExNoCogs[k] = (opExNoCogs[k] || 0) + v; });
     const sk = Object.keys(sm).sort();
-    if (sk.length) { const netOf = k => (sm[k].rev - sm[k].cst) - ((sm[k].cst > 0 ? (opExNoCogs[k] || 0) : (opEx[k] || 0))); gpKey = sk[sk.length - 1]; gpLast = netOf(gpKey); gpTotal = sk.reduce((a, k) => a + netOf(k), 0); }
+    if (sk.length) { const netOf = k => (sm[k].rev - sm[k].cst) - ((sm[k].cst > 0 ? (opExNoCogs[k] || 0) : (opEx[k] || 0))); gpKey = sk[sk.length - 1]; gpLast = netOf(gpKey); gpTotal = sk.reduce((a, k) => a + netOf(k), 0); lastGpByMonth = {}; sk.forEach(k => { lastGpByMonth[k] = netOf(k); }); }
   } catch (e) {}
   const hasGP = gpLast !== null && isFinite(gpLast);
   const oiByMonth = {};
@@ -1814,8 +1816,9 @@ function normInv(r, m){
 }
 let invItems = [], invAll = false, invDetailsOpen = false;
 function invTemplate(){
-  const csv = '\uFEFFالصنف,الكمية,تكلفة الوحدة,سعر البيع,حد الطلب\n';
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'})); a.download = 'inventory-template.csv'; document.body.appendChild(a); a.click(); a.remove();
+  const sel = $('tplSel'); if (!sel) return;
+  const prev = sel.value; sel.value = '3';
+  try { tplDownloadXlsx(); } finally { sel.value = prev; }
 }
 function invShowAll(){ invAll = true; renderInventory(); }
 async function loadInventory(){
@@ -1885,9 +1888,9 @@ const MAPO = [
 function normKind(v, def){
   const t = String(v === undefined || v === null ? '' : v).trim(); if (!t) return def;
   if (/tax|ضريب|ضرائب/i.test(t)) return 'tax';
-  if (/pay|علينا|مورد|موردين|دائن/i.test(t)) return 'payable';
-  if (/receiv|لينا|لنا|عميل|عملاء|محصل/i.test(t)) return 'receivable';
-  if (/upcoming|التزام|قسط|ايجار|إيجار|راتب|مصروف/i.test(t)) return 'upcoming';
+  if (/pay|عليك|علينا|مورد|موردين|دائن/i.test(t)) return 'payable';
+  if (/receiv|ليك|لينا|لنا|عميل|عملاء|محصل/i.test(t)) return 'receivable';
+  if (/upcoming|قادم|التزام|مستحق|قسط|ايجار|إيجار|راتب|مصروف|صيانة/i.test(t)) return 'upcoming';
   return def;
 }
 function normObl(r, m, order, def){
@@ -1897,7 +1900,7 @@ function normObl(r, m, order, def){
   let hasA = isFinite(a), hasT = isFinite(t), hasP = isFinite(p);
   const anyNum = hasA || hasT || hasP;
   if (hasA) a = Math.abs(a); if (hasT) t = Math.abs(t); if (hasP) p = Math.abs(p);
-  const st = /paid|settled|مدفوع|مسدد|اتسدد|اتحصل|محصل|تم/i.test(str(g(m.status))) ? 'paid' : 'open';
+  const st = /paid|settled|مدفوع|مسدد|متسدد|اتسدد|اتحصل|محصل|تم/i.test(str(g(m.status))) ? 'paid' : 'open';
   if (!hasA && hasT) { a = Math.max(0, t - (hasP ? p : 0)); hasA = true; }
   if (!hasT && hasA) { t = hasP ? a + p : a; hasT = true; }
   if (!hasP) { p = st === 'paid' ? (hasA ? a : (hasT ? t : 0)) : 0; hasP = true; }
@@ -2629,7 +2632,8 @@ function profitAsk(){
     L.push('أعلى هامش: ' + best[0] + ' (' + best[3] + '%)، وأضعف هامش: ' + worst[0] + ' (' + worst[3] + '%).');
   }
   if (d) {
-    const pr = d.ms.map(m => ({m, v: allTx.filter(t => t.tx_date.startsWith(m)).reduce((a, t) => a + Number(t.amount), 0), r: d.rev[m] || 0}));
+    const gpKeys = Object.keys(lastGpByMonth || {}).sort();
+    const pr = gpKeys.length ? gpKeys.map(m => ({m: m, v: lastGpByMonth[m], r: d.rev[m] || 0})) : d.ms.map(m => ({m, v: allTx.filter(t => t.tx_date.startsWith(m)).reduce((a, t) => a + Number(t.amount), 0), r: d.rev[m] || 0}));
     const best = pr.slice().sort((a, b) => b.v - a.v)[0];
     const cur = pr[pr.length - 1];
     L.push((demo ? 'على مستوى الشركة: ' : 'أعلى شهر صافي في بياناتك: ') + 'شهر ' + best.m + ' بصافي ' + fmt(best.v) + ' ج.م' + (cur.r > 0 ? (best.m === cur.m ? '، وهو الشهر الحالي' : '، والشهر الحالي ' + cur.m) + ' وهامشه ' + Math.round(cur.v / cur.r * 100) + '%.' : '.'));
@@ -2689,7 +2693,7 @@ function localAsk0(q){
   return L.join('\n');
 }
 
-const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "اسم العميل,رقم الفاتورة,تاريخ الفاتورة,تاريخ الاستحقاق,الإجمالي,المدفوع,المتبقي,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,سعر الشراء,النوع\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"], "6": ["6-الإنتاج", "التاريخ,الصنف,الكمية,سعر الشراء,ملاحظة\n"]};
+const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "اسم العميل,رقم الفاتورة,تاريخ الفاتورة,تاريخ الاستحقاق,الإجمالي,المدفوع,المتبقي,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,سعر الشراء,سعر البيع,حد الطلب,النوع\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"], "6": ["6-الإنتاج", "التاريخ,الصنف,الكمية,سعر الشراء,ملاحظة\n"]};
 
 /* ===== المبيعات والمشتريات: بيدخلها صاحب الحساب وبتتخزن على الجهاز ده بس ===== */
 const SPECS = {
@@ -2886,10 +2890,7 @@ async function fsInit(){
   }
   fsEnsureTimer();
 }
-function tplDownload(){
-  const t = TPL[$('tplSel').value]; if (!t) return;
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + t[1].replace(/^\uFEFF/, '')], {type: 'text/csv;charset=utf-8'})); a.download = t[0] + '.csv'; document.body.appendChild(a); a.click(); a.remove();
-}
+function tplDownload(){ return tplDownloadXlsx(); }
 
 /* ---- نفس القالب بصيغة xlsx + قايمة منسدلة على عمود طريقة الدفع ---- */
 const TPL_PAY_LIST = ['نقدي', 'تحويل بنكي', 'شيك', 'محفظة', 'أجل'];
@@ -3102,7 +3103,7 @@ function setDemoUi(on){
 function enterDemo(){
   DEMO = true; sb = makeDemoClient(); companyId = 'demo';
   setDemoUi(true); show('app');
-  load().then(() => { updateHero(); if (!txDetailsOpen) toggleTxDetails(); if (!oblDetailsOpen) toggleOblDetails(); if (!invDetailsOpen) toggleInvDetails(); if (!catDetailsOpen) toggleCatDetails(); });
+  load().then((t) => { if (t !== loadSeq) return; updateHero(); if (!txDetailsOpen) toggleTxDetails(); if (!oblDetailsOpen) toggleOblDetails(); if (!invDetailsOpen) toggleInvDetails(); if (!catDetailsOpen) toggleCatDetails(); });
 }
 function showLogin(){
   DEMO = false; sb = realSb; companyId = null; setDemoUi(false);
