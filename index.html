@@ -321,6 +321,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
       <div id="syncBar" class="flex-1 text-xs rounded-xl px-3.5 py-2.5 bg-white border border-slate-200 text-slate-600"></div>
     </div>
+    <div id="manualSrcBox" class="hidden space-y-2"></div>
     <p id="msg" class="text-sm font-bold"></p>
 
     <!-- Unified Data Sources & Manual Upload Card -->
@@ -698,6 +699,7 @@ const OTHER_INC_RE = /other income|إيرادات أخرى|إيرادات آخر
 /* المصاريف التشغيلية: كل حركة خارجة ما عدا الموردين والمسحوبات والضرايب والأصول الثابتة والتحويلات بين الحسابات وأقساط القروض */
 const OPEX_SKIP_RE = /مورد|مسحوب|سحب|ضريب|ضرائ|VAT|رصيد افتتاحي|أصول ثابتة|أصل ثابت|شراء أصول|معدات|تحويل|قرض|سداد|أقساط/i;
 const COGS_RE = /cost of goods|تكلفة البضاعة|تكلفة المبيعات|^cogs$/i;
+const FIN_RE = /loan|installment|financ|قرض|قروض|قسط|أقساط|اقساط|تمويل|سداد/i;
 function isOpEx(t){
   const a = Number(t && t.amount);
   if (!isFinite(a) || a >= 0) return false;
@@ -707,7 +709,7 @@ function opExAmount(t){ return isOpEx(t) ? -Number(t.amount) : 0; }
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits: 0});
 let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
-let lastGpByMonth = {}, loadSeq = 0;
+let lastGpByMonth = {}, loadSeq = 0, kpiCleared = false;
 let companyId = null, companyName = '', chart = null, allTx = [], chartIE = null, chartCat = null;
 let selectedCatLabel = '', catDetailsOpen = false, lastCatEntries = [], lastCatSum = 0, lastCatMonth = 'all', authTabMode = 'login';
 Chart.defaults.font.family = 'Cairo, system-ui, sans-serif';
@@ -1383,7 +1385,7 @@ async function createCompany(){
 
 async function load(){ const t = ++loadSeq; try { await loadInner(); } catch (e) { problem($('msg'), e.message); } return t; }
 async function loadInner(){
-  if (!DEMO) { ['kCash','kBurn','kRun','kProfit','hCash','hBurn','hRun','hProfit','oNet','hNet','invVal','hInv'].forEach(function(id){ var el = $(id); if (el) el.textContent = '—'; }); }
+  if (!DEMO && !kpiCleared) { kpiCleared = true; ['kCash','kBurn','kRun','kProfit','hCash','hBurn','hRun','hProfit','oNet','hNet','invVal','hInv'].forEach(function(id){ var el = $(id); if (el) el.textContent = '—'; }); }
   const {data: co} = await sb.from('companies').select('name').eq('id', companyId).single();
   companyName = co ? co.name : '';
   $('title').textContent = 'نظرة عامة على السيولة - ' + companyName;
@@ -1393,7 +1395,7 @@ async function loadInner(){
   let burnCalc = 0;
   try {
     const om = {};
-    (tx || []).forEach(t => { const v = opExAmount(t); if (!v) return; const k = String(t.tx_date || '').slice(0, 7); om[k] = (om[k] || 0) + v; });
+    (tx || []).forEach(t => { const cat = String((t && t.category) || '').trim(); if (COGS_RE.test(cat) || FIN_RE.test(cat)) return; const v = opExAmount(t); if (!v) return; const k = String(t.tx_date || '').slice(0, 7); om[k] = (om[k] || 0) + v; });
     const oKeys = Object.keys(om).sort().slice(-3);
     if (oKeys.length) burnCalc = oKeys.reduce((a, k) => a + om[k], 0) / oKeys.length;
   } catch (e) {}
@@ -1438,7 +1440,7 @@ async function loadInner(){
   const pLbl = $('kProfitLbl'); if (pLbl) pLbl.textContent = hasGP ? 'صافي الربح (آخر شهر)' : 'صافي حركة الكاش';
   const hLbl = $('hProfitLbl'); if (hLbl) hLbl.textContent = hasGP ? 'صافي ربح آخر شهر' : 'صافي حركة الكاش';
   const kp = $('kProfit'); kp.textContent = pKey ? (pVal > 0 ? '+' : '') + fmt(pVal) + ' ج.م' : '-'; kp.className = 'text-2xl font-extrabold mt-1.5 ' + (pKey ? (pVal >= 0 ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-900');
-  $('kProfitSub').textContent = pKey ? 'شهر ' + pKey + ' | الإجمالي كله: ' + (pTotal > 0 ? '+' : '') + fmt(pTotal) + (hasGP ? ' (مبيعات - تكلفة - مصاريف' + (oiLast > 0 ? ' + إيرادات أخرى ' + fmt(oiLast) : '') + ')' : '') : 'ارفع شيت المبيعات لحساب الربح';
+  $('kProfitSub').textContent = pKey ? 'شهر ' + pKey + ' | ' + (hasGP ? 'إجمالي شهور المبيعات: ' : 'الإجمالي كله: ') + (pTotal > 0 ? '+' : '') + fmt(pTotal) + (hasGP ? ' (مبيعات - تكلفة - مصاريف' + (oiLast > 0 ? ' + إيرادات أخرى ' + fmt(oiLast) : '') + ')' : '') : 'ارفع شيت المبيعات لحساب الربح';
   if (chart) chart.destroy();
   chart = new Chart($('chart'), {type:'line', data:{labels: keys, datasets:[{data: vals, borderColor:'#4f46e5', backgroundColor:'rgba(79,70,229,.08)', borderWidth:3, fill:true, tension:.35}]},
     options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}}}}});
@@ -2012,10 +2014,12 @@ async function mapUpload(){
       if (res.out.length > 5000) throw new Error('Max 5000 rows');
       const r = await sb.rpc('replace_inventory', {p_company: companyId, p_rows: res.out}); if (r.error) throw new Error(r.error.message); data = r.data;
       text = 'تم تحديث المخزون: اتمسح ' + data.deleted + ' واتضاف ' + data.inserted + ' صنف';
+      try { await markManual('inv'); } catch (e) {}
     } else if (oblMode) {
       if (res.out.length > 2000) throw new Error('Max 2000 rows');
       const r = await sb.rpc('replace_obligations', {p_company: companyId, p_rows: res.out}); if (r.error) throw new Error(r.error.message); data = r.data;
       text = 'تم تحديث المستحقات: اتمسح ' + data.deleted + ' واتضاف ' + data.inserted;
+      try { await markManual('obl'); } catch (e) {}
     } else {
       if (res.out.length > 5000) throw new Error('Max 5000 rows');
       const replace = modeNow() === 'replace', seen = {}, occ = {}, rows = [];
@@ -2029,6 +2033,7 @@ async function mapUpload(){
       const ds = rows.map(x => x.d).sort(), from = ds[0], to = ds[ds.length - 1];
       const r = await sb.rpc('replace_period', {p_company: companyId, p_from: from, p_to: to, p_rows: rows, p_replace: replace}); if (r.error) throw new Error(r.error.message); data = r.data;
       text = 'تم التحديث: اتمسح ' + data.deleted + '، واتضاف أو اتحدّث ' + data.inserted + ' حركة';
+      try { await markManual('tx'); } catch (e) {}
     }
     msg.className = 'text-sm font-bold text-emerald-600'; msg.textContent = text;
     try { const mm = curMap(); mm._order = $('dateOrder').value; localStorage.setItem(mapKey, JSON.stringify(mm)); } catch (e) {}
@@ -2162,6 +2167,47 @@ async function slotLinkSave(kind){
   }
 }
 let srcRows = [], lastAuto = 0;
+function manualKey(){ return 'tdq_manual:' + (companyId || ''); }
+function getManual(){ try { return JSON.parse(localStorage.getItem(manualKey()) || '{}') || {}; } catch (e) { return {}; } }
+function setManual(o){ try { localStorage.setItem(manualKey(), JSON.stringify(o || {})); } catch (e) {} }
+async function markManual(kind){
+  if (!kind) return;
+  const m = getManual(); m[kind] = new Date().toISOString(); setManual(m);
+  const s = (srcRows || []).find(r => r.kind === kind);
+  if (s && s.enabled) { try { const r = await sb.from('data_sources').update({enabled: false}).eq('id', s.id); if (!r.error) s.enabled = false; } catch (e) {} }
+  renderManualLine();
+}
+async function resumeSource(kind){
+  const m = getManual(); delete m[kind]; setManual(m); lastAuto = 0;
+  const s = (srcRows || []).find(r => r.kind === kind);
+  if (!s) { renderManualLine(); return; }
+  try {
+    const r = await sb.from('data_sources').update({enabled: true}).eq('id', s.id); if (r.error) throw new Error(r.error.message);
+    s.enabled = true; await callSync({action: 'sync_all'}); await load();
+  } catch (e) { problem($('srcMsg'), e.message); renderManualLine(); }
+}
+function renderManualLine(){
+  const box = $('manualSrcBox'); if (!box) return;
+  const m = getManual(), keys = Object.keys(m).filter(k => m[k]);
+  box.textContent = '';
+  if (!keys.length) { box.classList.add('hidden'); return; }
+  box.classList.remove('hidden');
+  keys.forEach(k => {
+    const has = (srcRows || []).some(r => r.kind === k);
+    const row = document.createElement('div');
+    row.className = 'text-[11px] font-bold rounded-xl px-3.5 py-2.5 bg-indigo-50 border border-indigo-200 text-indigo-900 flex flex-wrap items-center justify-between gap-2';
+    const t = document.createElement('span');
+    t.textContent = (KIND_LABEL[k] || k) + ' دلوقتي جاي من الملف اللي رفعته بتاريخ ' + new Date(m[k]).toLocaleString('ar-EG') + (has ? ' — مزامنة الشيت موقوفة.' : ' — مفيش شيت مربوط.');
+    row.appendChild(t);
+    if (has) {
+      const b = document.createElement('button'); b.type = 'button';
+      b.className = 'bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap';
+      b.textContent = 'رجّع مزامنة الشيت'; b.onclick = function(){ resumeSource(k); };
+      row.appendChild(b);
+    }
+    box.appendChild(row);
+  });
+}
 function ago(iso){ const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000); return m < 1 ? 'الآن' : (m < 60 ? 'منذ ' + m + ' دقيقة' : (m < 1440 ? 'منذ ' + Math.floor(m / 60) + ' ساعة' : 'منذ ' + Math.floor(m / 1440) + ' يوم')); }
 function srcState(x){ if (x.last_status && x.last_status.indexOf('error:') === 0) return 'err'; if (!x.last_sync) return 'new'; return Date.now() - new Date(x.last_sync).getTime() > 15 * 60000 ? 'stale' : 'ok'; }
 function renderSrcListOnly(){
@@ -2194,6 +2240,7 @@ function renderSrcStatus(){
   bar.className = 'flex-1 text-xs rounded-xl px-3.5 py-2.5 font-bold ' + (bad ? 'bg-rose-50 text-rose-800 border border-rose-200' : (stale ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'));
   bar.textContent = (bad ? 'فيه شيت فيه مشكلة في التحديث، افتح "مصادر البيانات". ' : '') + (newest ? 'آخر تحديث تلقائي: ' + ago(new Date(newest).toISOString()) : 'لسه ما حصلش تحديث') + (stale && !bad ? ' - التحديث التلقائي متأخر (الجدولة ممكن تكون مش شغالة).' : '');
   $('srcSummary').textContent = '- ' + srcRows.length + ' مربوطة، ' + (newest ? ago(new Date(newest).toISOString()) : 'لسه');
+  renderManualLine();
 }
 async function autoSync(){
   if (DEMO) return;
@@ -2284,7 +2331,7 @@ function updateExecutiveInsights(){
   if (!openObl.length) {
     alerts.push({lvl:'info', title:'المستحقات والالتزامات غير مسجلة بعد', desc:'أضف الذمم والضرائب لحساب صافي السيولة الحقيقي بدقة.'});
   }
-  if (lastMonthKey && totalNetProfit !== lastMonthNet) {
+  if (lastMonthKey && totalNetProfit !== lastMonthNet && ((lastMonthNet > 0) !== (totalNetProfit > 0))) {
     const diff = totalNetProfit - lastMonthNet;
     alerts.push({lvl:'info', title:'فارق بين ربح آخر شهر والإجمالي التراكمي', desc:'صافي ربح ' + lastMonthKey + ' (' + (lastMonthNet > 0 ? '+' : '') + fmt(lastMonthNet) + ' ج.م) يختلف عن الإجمالي التراكمي (' + (totalNetProfit > 0 ? '+' : '') + fmt(totalNetProfit) + ' ج.م) بمقدار ' + (diff > 0 ? '+' : '') + fmt(diff) + ' ج.م.'});
   }
@@ -2742,7 +2789,9 @@ function commitExtra(kind, res){
   ex[kind] = res.out; const ok = setExtra(ex);
   m.className = 'text-[11px] font-bold ' + (ok ? 'text-emerald-700' : 'text-amber-700');
   m.textContent = ok ? ('اتحفظ ' + KIND_AR[kind] + ': ' + res.out.length + ' سطر. اسأل المساعد دلوقتي.') : 'المتصفح رفض الحفظ (المساحة ممتلئة).';
-  showExtraStatus(); return ok;
+  showExtraStatus();
+  if (ok) { try { markManual(kind === 'sales' ? 'sales' : 'purchases'); } catch (e) {} }
+  return ok;
 }
 function saveExtra(kind){ const box = $(kind === 'sales' ? 'extraSalesTxt' : (kind === 'purchases' ? 'extraPurTxt' : 'extraOffersTxt')); commitExtra(kind, parseTable(parseCsvText(box.value), kind)); }
 function loadExtraFile(kind, inp){
@@ -3065,6 +3114,19 @@ function localAsk(q){
   const low = /(اقل|أقل|اضعف|أضعف|راكد|مش بتتباع|ما بتتباعش)/.test(q) && prodW;
   const top = prodW && /(اكتر|أكتر|اكثر|أكثر|افضل|أفضل|اعلى|أعلى|بتتباع|مبيعا|مبيعاً)/.test(q);
   const prof = /(مكسب|مكسباني|اربح|أربح|ربحية)/.test(q) && !/(ليه|زود|زيادة)/.test(q);
+  if (/(مصروف|مصاريف|مصروفات|بند)/.test(q) && /(اكبر|أكبر|اكتر|أكتر|اكثر|أكثر|اعلى|أعلى|اهم|أهم)/.test(q)) {
+    const d0 = catSpend();
+    if (d0) {
+      const rows0 = Object.keys(d0.c).map(k => ({k: k, v: d0.c[k]})).sort((a, b) => b.v - a.v);
+      if (rows0.length) {
+        const sum0 = rows0.reduce((a, x) => a + x.v, 0), L0 = [];
+        L0.push('أكبر بند مصروفات في شهر ' + d0.cur + ': ' + rows0[0].k + ' بمبلغ ' + fmt(rows0[0].v) + ' ج.م، يعني ' + Math.round(rows0[0].v / sum0 * 100) + '% من إجمالي المصروفات ' + fmt(sum0) + ' ج.م.');
+        rows0.slice(1, 4).forEach((x, i) => L0.push((i + 2) + '. ' + x.k + ': ' + fmt(x.v) + ' ج.م (' + Math.round(x.v / sum0 * 100) + '%).'));
+        L0.push('حدود الإجابة: الترتيب من تصنيفات شيت حركات الفلوس زي ما هي مسجلة.');
+        return L0.join('\n');
+      }
+    }
+  }
   const cust = /(شركات|شركة|عملاء|عميل|زباين|زبون)/.test(q) && /(افضل|أفضل|اكتر|أكتر|اكثر|أكثر|اعلى|أعلى|كبار|كبير)/.test(q);
   if (low) { const a = productAnswer('low'); return a !== undefined ? a : noSalesMsg(); }
   if (top) { const a = productAnswer('prod'); return a !== undefined ? a : noSalesMsg(); }
@@ -3101,7 +3163,7 @@ function setDemoUi(on){
   document.querySelectorAll('#demoWaBtn, .demoWa').forEach(a => { a.href = WA_LINK; });
 }
 function enterDemo(){
-  DEMO = true; sb = makeDemoClient(); companyId = 'demo';
+  kpiCleared = false; DEMO = true; sb = makeDemoClient(); companyId = 'demo';
   setDemoUi(true); show('app');
   load().then((t) => { if (t !== loadSeq) return; updateHero(); if (!txDetailsOpen) toggleTxDetails(); if (!oblDetailsOpen) toggleOblDetails(); if (!invDetailsOpen) toggleInvDetails(); if (!catDetailsOpen) toggleCatDetails(); });
 }
