@@ -256,7 +256,7 @@
     </div>
   </div>
 </div>
-  <header class="bg-white/95 backdrop-blur border-b border-slate-200/90 px-4 md:px-8 py-3.5 flex flex-wrap justify-between items-center gap-3 sticky top-0 z-20">
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200/90 px-4 md:px-8 py-3.5 flex flex-wrap justify-between items-center gap-3 md:sticky md:top-0 z-20">
     <div class="flex items-center gap-3">
       <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-extrabold flex items-center justify-center text-sm shrink-0">TD</div>
       <div>
@@ -325,7 +325,7 @@
     <p id="msg" class="text-sm font-bold"></p>
 
     <!-- Unified Data Sources & Manual Upload Card -->
-    <div class="pro-card p-5 space-y-4 border-t-4 border-t-indigo-600">
+    <div id="sourcesCard" class="pro-card p-5 space-y-4 border-t-4 border-t-indigo-600">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
         <div>
           <span class="section-tag mb-1">إدخال وتحديث البيانات</span>
@@ -378,7 +378,7 @@
         <div class="text-[11px] text-amber-700 leading-relaxed"><b>تنبيه خصوصية:</b> أي شخص معاه لينك المشاركة يقدر يفتح الشيت، فلو لينك اتسرب اقفل المشاركة من Google Sheets أو OneDrive. اللينك بيتخزن عندنا ومحدش من برّه شركتك بيشوفه.</div>
         <div class="flex flex-wrap gap-2 items-center">
           <span class="text-[11px] font-bold text-slate-500">قالب جاهز لأي شيت:</span>
-          <select id="tplSel" class="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white"><option value="1">1-حركات الفلوس</option><option value="2">2-المستحقات</option><option value="3">3-المخزون</option><option value="4" selected>4-المبيعات</option><option value="5">5-المشتريات</option><option value="6">6-الإنتاج (المخزون)</option></select>
+          <select id="tplSel" class="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white"><option value="1">1-حركات الفلوس</option><option value="2">2-المستحقات</option><option value="3">3-المخزون</option><option value="4" selected>4-المبيعات</option><option value="5">5-المشتريات</option></select>
           <button type="button" onclick="tplDownloadXlsx()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-[11px] font-bold">تنزيل القالب (xlsx)</button>
         </div>
         </div></details>
@@ -409,7 +409,7 @@
     </div>
 
     <!-- Executive Alerts & Recommendations (Directly under Net Profit) -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div id="execGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <details id="execAlertsCard" open class="pro-card p-5 border-t-4 border-t-amber-500 bg-gradient-to-b from-amber-50/35 to-white">
         <summary class="list-none cursor-pointer select-none">
           <div class="flex items-start justify-between gap-2">
@@ -567,7 +567,7 @@
         <div>
           <span class="section-tag mb-1">الأصول المخزنية</span>
           <h2 class="font-extrabold text-base text-slate-900">المخزون</h2>
-          <p class="text-xs text-slate-500 mt-0.5">الشيت ده فيه عمود «النوع»: اختار «رصيد افتتاحي» في سطور بداية الشيت، و«إنتاج» في أي كمية أنتجتها. النظام يحسب: رصيد أول المدة + المشتريات + الإنتاج − المبيعات، ويقيّم بكمية × سعر الشراء. اكتب سعر الشراء في سطر الرصيد الافتتاحي وإلا قيمة الصنف تطلع صفر.</p>
+          <p class="text-xs text-slate-500 mt-0.5">الكمية في الشيت هي الرصيد اللي عندك دلوقتي — بعد المشتريات والإنتاج والمبيعات. وسعر الشراء هو تكلفة الوحدة. النظام بيقيّم المخزون بكمية × سعر الشراء، ولو الكمية وصلت لحد الطلب بيطلعلك تنبيه.</p>
         </div>
         <button onclick="invTemplate()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition">تحميل قالب المخزون</button>
       </div>
@@ -890,9 +890,10 @@ async function verifySeatAndDevicePolicy(email, targetCompanyId){
       reason: 'دخول ناجح بدور ' + member.role
     });
 
+    window.curRole = member.role;
     return {ok: true, companyId: compId};
   } catch (e) {
-    return {ok: true};
+    return {ok: false, message: 'تعذّر التحقق من صلاحية الجهاز (' + (e && e.message ? e.message : 'خطأ') + '). جرّب تحديث الصفحة.'};
   }
 }
 
@@ -912,7 +913,7 @@ function drawIE(){
   const last = keys[keys.length - 1], note = $('ieNote');
   if (last) {
     const i = inc[last] || 0, e = exp[last] || 0, n = i - e;
-    note.textContent = 'شهر ' + last + ': دخل ' + fmt(i) + ' وخرج ' + fmt(e) + '، يعني ' + (n >= 0 ? 'ربح ' : 'خسارة ') + fmt(Math.abs(n)) + ' ج.م';
+    note.textContent = 'شهر ' + last + ': دخل ' + fmt(i) + ' وخرج ' + fmt(e) + '، يعني صافي حركة كاش ' + (n >= 0 ? '+' : '−') + fmt(Math.abs(n)) + ' ج.م (مش صافي ربح — الربح بيتحسب من شيت المبيعات)';
     note.className = 'text-sm font-bold mt-3.5 tabular-nums ' + (n >= 0 ? 'text-emerald-600' : 'text-rose-600');
   } else note.textContent = 'ارفع ملف عشان يظهر الرسم';
   const sel = $('catMonth'), cur = sel.value; sel.textContent = '';
@@ -1045,17 +1046,22 @@ function problem(el, raw){
 }
 (function(){ const ul = $('helpList'); FIXES.slice(0, 15).forEach(f => { const li = document.createElement('li'); const a = document.createElement('div'); a.className = 'font-bold'; a.textContent = f[1]; const b = document.createElement('div'); b.className = 'text-slate-600'; b.textContent = f[3]; li.append(a, b); ul.appendChild(li); }); })();
 
+function keepAnswerVisible(el){
+  if (!el) return;
+  if (!window.matchMedia('(max-width: 767px)').matches) return;
+  setTimeout(function(){ try { el.scrollIntoView({block: 'center', behavior: 'smooth'}); } catch (e) { el.scrollIntoView(); } }, 60);
+}
 async function ask(){
   if (DEMO) { demoAsk($('q').value); return; }
   const q = $('q').value.trim(), out = $('answer'); if (!q) return;
-  const la = localAsk(q); if (la) { out.className = 'text-sm leading-relaxed whitespace-pre-wrap'; out.textContent = la; return; }
+  const la = localAsk(q); if (la) { out.className = 'text-sm leading-relaxed whitespace-pre-wrap'; out.textContent = la; keepAnswerVisible(out); return; }
   out.textContent = 'جاري التفكير...'; $('askBtn').disabled = true;
   try {
     const {data:{session}} = await sb.auth.getSession();
     const r = await fetch(SB_URL + '/functions/v1/ask-ai', {method:'POST', headers:{Authorization:'Bearer ' + session.access_token, apikey: SB_KEY, 'Content-Type':'application/json'}, body: JSON.stringify({company_id: companyId, question: q})});
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || j.message || 'خطأ');
-    out.className = 'text-sm leading-relaxed whitespace-pre-wrap'; out.textContent = j.answer;
+    out.className = 'text-sm leading-relaxed whitespace-pre-wrap'; out.textContent = j.answer; keepAnswerVisible(out);
   } catch (e) { problem(out, e.message); }
   $('askBtn').disabled = false;
 }
@@ -1597,8 +1603,8 @@ function oblStatusBadge(paidRow){
 }
 function oblActionButtons(o, paidRow){
   const wrap = document.createElement('span'); wrap.className = 'obl-acts';
-  if (!paidRow) { const paid = document.createElement('button'); paid.className = 'text-xs bg-emerald-600 text-white px-2 py-1 rounded-lg ml-1'; paid.textContent = o.kind === 'receivable' ? 'اتحصّل' : 'اتسدد'; paid.onclick = () => oblPaid(o.id); wrap.appendChild(paid); }
-  const del = document.createElement('button'); del.className = 'text-xs bg-slate-200 px-2 py-1 rounded-lg'; del.textContent = 'حذف'; del.onclick = () => oblDel(o.id); wrap.appendChild(del);
+  if (!paidRow) { const paid = document.createElement('button'); paid.className = 'text-xs bg-emerald-600 text-white px-3 py-2 rounded-lg ml-1'; paid.textContent = o.kind === 'receivable' ? 'اتحصّل' : 'اتسدد'; paid.onclick = () => oblPaid(o.id); wrap.appendChild(paid); }
+  const del = document.createElement('button'); del.className = 'text-xs bg-slate-200 px-3 py-2 rounded-lg'; del.textContent = 'حذف'; del.onclick = () => oblDel(o.id); wrap.appendChild(del);
   return wrap;
 }
 function oblDateText(o, paidRow){
@@ -1673,6 +1679,7 @@ async function oblPaid(id){
 }
 async function oblDel(id){
   if (DEMO) { demoNotice(); return; }
+  if (!confirm('متأكد إنك عايز تحذف البند ده؟ مفيش رجوع.')) return;
   const r = await sb.from('obligations').delete().eq('id', id); if (r.error) { problem($('oblMsg'), r.error.message); return; } loadObl().catch(e => problem($('oblMsg'), e.message));
 }
 
@@ -1800,7 +1807,7 @@ const MAPV = [
  ['cost','تكلفة الوحدة *',/(unit\s*cost|cost|التكلفة|تكلفة|سعر الشراء|سعر التكلفة)/i],
  ['price','سعر البيع (اختياري)',/(price|سعر البيع|السعر|البيع)/i],
  ['min','حد الطلب (اختياري)',/(min|reorder|حد الطلب|الحد الأدنى|حد أدنى)/i],
- ['type','النوع (رصيد افتتاحي / إنتاج)',/(النوع|نوع|type)/i]
+ ['type','النوع',/(النوع|نوع|type)/i]
 ];
 const KIND_NAMES = {tx: 'حركات فلوس', obl: 'مستحقات والتزامات', inv: 'مخزون', sales: 'مبيعات', purchases: 'مشتريات'};
 function guessKind(head){
@@ -2258,6 +2265,7 @@ async function loadSources(){
 }
 async function srcDel(id){
   if (DEMO) { demoNotice(); return; }
+  if (!confirm('متأكد إنك عايز تفصل الشيت ده؟')) return;
   const r = await sb.from('data_sources').delete().eq('id', id); if (r.error) { problem($('srcMsg'), r.error.message); return; }
   loadSources().catch(e => problem($('srcMsg'), e.message));
 }
@@ -2486,6 +2494,7 @@ async function executeWipeCompanyData(){
     // 1. مسح كل بيانات الشركة — أولاً بدالة واحدة على السيرفر (أسرع وأشمل)، وإلا مسح جدول جدول
     let wiped = false;
     try {
+      if (window.curRole && window.curRole !== 'gm') { problem($('msg'), 'مسح بيانات الشركة للمدير العام بس.'); return; }
       const r = await sb.rpc('wipe_company_data', {p_company: companyId});
       if (!r.error) wiped = true;
     } catch (e) {}
@@ -2740,7 +2749,7 @@ function localAsk0(q){
   return L.join('\n');
 }
 
-const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "اسم العميل,رقم الفاتورة,تاريخ الفاتورة,تاريخ الاستحقاق,الإجمالي,المدفوع,المتبقي,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,سعر الشراء,سعر البيع,حد الطلب,النوع\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"], "6": ["6-الإنتاج", "التاريخ,الصنف,الكمية,سعر الشراء,ملاحظة\n"]};
+const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "اسم العميل,رقم الفاتورة,تاريخ الفاتورة,تاريخ الاستحقاق,الإجمالي,المدفوع,المتبقي,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,سعر الشراء,سعر البيع,حد الطلب\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"]};
 
 /* ===== المبيعات والمشتريات: بيدخلها صاحب الحساب وبتتخزن على الجهاز ده بس ===== */
 const SPECS = {
@@ -2947,7 +2956,6 @@ const TPL_PAY_RE = /^(الدفع|طريقة الدفع|payment)$/i;
 const TPL_DD = {
   '1': {'طريقة الدفع': TPL_PAY_LIST},
   '2': {'النوع': ['لينا', 'علينا', 'ضريبة', 'التزام'], 'الحالة': ['مفتوح', 'مدفوع']},
-  '3': {'النوع': ['رصيد افتتاحي', 'إنتاج']},
   '4': {'الدفع': TPL_PAY_LIST},
   '5': {'الدفع': TPL_PAY_LIST}
 };
@@ -3120,8 +3128,8 @@ function localAsk(q){
       const rows0 = Object.keys(d0.c).map(k => ({k: k, v: d0.c[k]})).sort((a, b) => b.v - a.v);
       if (rows0.length) {
         const sum0 = rows0.reduce((a, x) => a + x.v, 0), L0 = [];
-        L0.push('أكبر بند مصروفات في شهر ' + d0.cur + ': ' + rows0[0].k + ' بمبلغ ' + fmt(rows0[0].v) + ' ج.م، يعني ' + Math.round(rows0[0].v / sum0 * 100) + '% من إجمالي المصروفات ' + fmt(sum0) + ' ج.م.');
-        rows0.slice(1, 4).forEach((x, i) => L0.push((i + 2) + '. ' + x.k + ': ' + fmt(x.v) + ' ج.م (' + Math.round(x.v / sum0 * 100) + '%).'));
+        L0.push('أكبر بنود المصروفات في شهر ' + d0.cur + ' (إجمالي المصروفات ' + fmt(sum0) + ' ج.م):');
+        rows0.slice(0, 4).forEach((x, i) => L0.push((i + 1) + '. ' + x.k + ': ' + fmt(x.v) + ' ج.م (' + Math.round(x.v / sum0 * 100) + '%).'));
         L0.push('حدود الإجابة: الترتيب من تصنيفات شيت حركات الفلوس زي ما هي مسجلة.');
         return L0.join('\n');
       }
@@ -3152,19 +3160,27 @@ function demoAsk(q){
   setTimeout(() => { out.textContent = '(إجابة تجريبية) ' + ans; }, 700);
 }
 renderSlotBox();
+function orderForWidth(){
+  const card = $('sourcesCard'), grid = $('execGrid'); if (!card || !grid) return;
+  const parent = card.parentNode; if (!parent || parent !== grid.parentNode) return;
+  const phone = window.matchMedia('(max-width: 767px)').matches;
+  if (phone) { if (card.previousElementSibling !== grid) parent.insertBefore(card, grid.nextElementSibling); }
+  else { if (card.nextElementSibling !== grid) parent.insertBefore(card, grid); }
+}
+window.addEventListener('resize', function(){ clearTimeout(window.__ordT); window.__ordT = setTimeout(orderForWidth, 150); });
 function setDemoUi(on){
   document.querySelectorAll('.demoOnly').forEach(e => e.classList.toggle('hidden', !on));
   const ch = $('demoAskChips'); if (ch) ch.classList.toggle('hidden', !on);
   const xp = $('extraPanel'); if (xp) { xp.classList.toggle('hidden', on); if (!on) fillExtraBoxes(); }
   $('demoBanner').classList.toggle('hidden', !on);
-  const wipe = $('wipeBtn'); if (wipe) wipe.classList.toggle('hidden', on);
+  const wipe = $('wipeBtn'); if (wipe) wipe.classList.toggle('hidden', on || (window.curRole && window.curRole !== 'gm'));
   const out = document.querySelector('button[onclick="signOut()"]'); if (out) out.classList.toggle('hidden', on);
   const wb = $('demoBadge'); if (wb) wb.classList.toggle('hidden', !on);
   document.querySelectorAll('#demoWaBtn, .demoWa').forEach(a => { a.href = WA_LINK; });
 }
 function enterDemo(){
   kpiCleared = false; DEMO = true; sb = makeDemoClient(); companyId = 'demo';
-  setDemoUi(true); show('app');
+  setDemoUi(true); show('app'); orderForWidth();
   load().then((t) => { if (t !== loadSeq) return; updateHero(); if (!txDetailsOpen) toggleTxDetails(); if (!oblDetailsOpen) toggleOblDetails(); if (!invDetailsOpen) toggleInvDetails(); if (!catDetailsOpen) toggleCatDetails(); });
 }
 function showLogin(){
