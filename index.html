@@ -718,7 +718,7 @@ const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits: 0});
 let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
 let lastGpByMonth = {}, loadSeq = 0, kpiCleared = false;
 let companyId = null, companyName = '', chart = null, allTx = [], chartIE = null, chartCat = null;
-let memberships = [], switchingCompany = false;
+let memberships = [], switchingCompany = false, accountLimit = 1;
 let selectedCatLabel = '', catDetailsOpen = false, lastCatEntries = [], lastCatSum = 0, lastCatMonth = 'all', authTabMode = 'login';
 Chart.defaults.font.family = 'Cairo, system-ui, sans-serif';
 const COLORS = ['#4f46e5','#f59e0b','#10b981','#ef4444','#8b5cf6','#06b6d4','#ec4899','#64748b'];
@@ -1002,6 +1002,7 @@ async function addBusiness(){
     const {data:{session}} = await sb.auth.getSession();
     const mem = await loadMemberships(session && session.user && session.user.email);
     memberships = mem.list;
+    accountLimit = await fetchAccountLimit();
     const created = memberships.find(function(m){ return m.companyId === r.data; }) || memberships[memberships.length - 1];
     if (created) { resetCompanyState(); applyCompany(created); await load(); switchStatus('اتعمل «' + created.name + '» واتبدّلت عليه'); }
     const up = $('companyUpgradeLink'); if (up) up.classList.add('hidden');
@@ -1011,6 +1012,14 @@ async function addBusiness(){
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = '+ إضافة نشاط'; }
   }
+}
+
+async function fetchAccountLimit(){
+  try {
+    const r = await sb.rpc('account_max_businesses');
+    const n = Number(r && !r.error ? r.data : 1);
+    return isFinite(n) && n >= 1 ? Math.round(n) : 1;
+  } catch (e) { return 1; }
 }
 
 function renderCompanySwitcher(){
@@ -1023,6 +1032,8 @@ function renderCompanySwitcher(){
   sel.style.display = many ? '' : 'none';
   sel.innerHTML = '';
   const up = $('companyUpgradeLink'); if (up && !up.getAttribute('href')) up.href = WA_LINK;
+  const addBtn = $('companyAddBtn');
+  if (addBtn) addBtn.style.display = (inApp && memberships.length < accountLimit) ? '' : 'none';
   if (!many) return;
   memberships.forEach(function(m){
     const o = document.createElement('option');
@@ -1587,6 +1598,7 @@ async function boot(){
   }
 
   memberships = mem.list;
+  accountLimit = await fetchAccountLimit();
   const wanted = savedCompanyId();
   const target = memberships.find(function(m){ return m.companyId === wanted; }) || memberships[0];
   const guard = await guardCompany(target, {switching: false});
