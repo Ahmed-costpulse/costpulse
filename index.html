@@ -264,6 +264,13 @@
           <h1 id="title" class="text-lg md:text-xl font-extrabold text-slate-900 leading-snug"></h1>
           <span id="demoBadge" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">بيانات تجريبية (معاينة)</span>
         </div>
+        <div id="companySwitchWrap" class="items-center gap-1.5 mt-1 flex-wrap" style="display:none">
+          <span id="companySwitchLabel" class="text-[11px] font-bold text-slate-400">الشركة:</span>
+          <select id="companySwitch" onchange="switchCompany(this.value)" aria-label="اختيار الشركة" class="text-[11px] font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 outline-none focus:border-indigo-500"></select>
+          <button id="companyAddBtn" type="button" onclick="addBusiness()" class="text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg px-2 py-1">+ إضافة نشاط</button>
+          <a id="companyUpgradeLink" href="" target="_blank" rel="noopener" class="hidden text-[11px] font-bold text-amber-900 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg px-2 py-1">ترقية لخطة Pro</a>
+        </div>
+        <p id="companySwitchMsg" class="text-[11px] font-bold text-emerald-700 mt-0.5"></p>
         <p class="text-xs text-slate-500">لوحة التحكم المالية التنفيذية</p>
       </div>
     </div>
@@ -711,6 +718,7 @@ const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits: 0});
 let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
 let lastGpByMonth = {}, loadSeq = 0, kpiCleared = false;
 let companyId = null, companyName = '', chart = null, allTx = [], chartIE = null, chartCat = null;
+let memberships = [], switchingCompany = false;
 let selectedCatLabel = '', catDetailsOpen = false, lastCatEntries = [], lastCatSum = 0, lastCatMonth = 'all', authTabMode = 'login';
 Chart.defaults.font.family = 'Cairo, system-ui, sans-serif';
 const COLORS = ['#4f46e5','#f59e0b','#10b981','#ef4444','#8b5cf6','#06b6d4','#ec4899','#64748b'];
@@ -894,6 +902,194 @@ async function verifySeatAndDevicePolicy(email, targetCompanyId){
     return {ok: true, companyId: compId};
   } catch (e) {
     return {ok: false, message: 'تعذّر التحقق من صلاحية الجهاز (' + (e && e.message ? e.message : 'خطأ') + '). جرّب تحديث الصفحة.'};
+  }
+}
+
+
+/* ===== تعدد الشركات: عضوية الإيميل في أكتر من شركة + التبديل بينهم ===== */
+const ROLE_AR = {gm: 'مدير عام', cfo: 'مدير مالي'};
+
+async function loadMemberships(email){
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanEmail) return {list: [], tableMissing: false};
+  const {data, error} = await sb
+    .from('company_users')
+    .select('id, company_id, email, full_name, role, status, companies(id, name, max_seats, max_company_devices, is_active)')
+    .ilike('email', cleanEmail);
+  if (error && /does not exist|schema cache/i.test(String(error.message || ''))) return {list: [], tableMissing: true};
+  const rows = data || [];
+  const usable = rows.filter(function(m){ return m.company_id && m.companies && m.companies.is_active !== false && m.status === 'active' && ROLE_AR[m.role]; });
+  const byCompany = {};
+  usable.forEach(function(m){
+    const prev = byCompany[m.company_id];
+    if (!prev || (prev.role !== 'gm' && m.role === 'gm')) byCompany[m.company_id] = m;
+  });
+  const list = Object.keys(byCompany).map(function(k){
+    const m = byCompany[k];
+    return {cuId: m.id, companyId: m.company_id, email: cleanEmail, status: m.status, role: m.role, name: (m.companies && m.companies.name) || '', company: m.companies || {}};
+  }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name), 'ar'); });
+  return {list: list, tableMissing: false};
+}
+
+async function guardCompany(m, opts){
+  const switching = !!(opts && opts.switching);
+  const deviceId = getOrCreateDeviceId();
+  const email = (m && m.email) || '';
+  const comp = (m && m.company) || {};
+  const compId = m && m.companyId;
+  if (!compId) return {ok: false, message: 'مش قادر أحدد الشركة. حدّث الصفحة وجرّب تاني.'};
+  if (comp.is_active === false || m.status !== 'active' || !ROLE_AR[m.role]) {
+    if (!switching) {
+      await writeAccessLog({companyId: compId, email: email, deviceId: deviceId, outcome: 'blocked_account', reason: 'حالة الشركة أو الدور غير مصرح به (' + m.role + ' / ' + m.status + ')'});
+    }
+    return {ok: false, message: 'الوصول لشركة «' + (m.name || '') + '» متوقف، أو دورك فيها خارج صلاحيات المدير العام والمدير المالي.'};
+  }
+  const {data: compDevices, error: dErr} = await sb
+    .from('user_devices')
+    .select('id, company_user_id, device_id, is_approved')
+    .eq('company_id', compId);
+  if (dErr && /does not exist|schema cache/i.test(String(dErr.message || ''))) return {ok: true};
+  const list = compDevices || [];
+  const existing = list.find(function(d){ return d.device_id === deviceId; });
+  const maxAllowed = Number(comp.max_company_devices || 2);
+  const activeCount = list.filter(function(d){ return d.is_approved; }).length;
+  if (existing) {
+    if (!existing.is_approved) {
+      return {ok: false, message: 'الجهاز ده موقوف في شركة «' + (m.name || '') + '». تواصل مع إدارة Tadaffuq لإعادة تفعيله.'};
+    }
+    try { await sb.from('user_devices').update({company_user_id: m.cuId, last_seen_at: new Date().toISOString()}).eq('id', existing.id); } catch (e) {}
+  } else if (switching) {
+    // التبديل ميقفلش صاحب الحساب بره وميسيبش جهازه مجهول: بنسجّل الجهاز، ولو الشركة على الحد الأقصى بننبّه الإدارة بدل ما نمنع الدخول
+    await sb.from('user_devices').insert({company_id: compId, company_user_id: m.cuId, device_id: deviceId, device_label: getDeviceLabel(), is_approved: true});
+    if (activeCount >= maxAllowed) {
+      await writeAccessLog({companyId: compId, email: email, deviceId: deviceId, outcome: 'allowed', reason: 'تبديل شركة — الشركة كانت على الحد الأقصى للأجهزة (' + activeCount + '/' + maxAllowed + ')'});
+      await sendAdminPageAlert({companyId: compId, companyName: (m.name || '-'), email: email, alertType: 'device_limit_exceeded_on_switch', title: 'دخول لشركة من جهاز إضافي عند التبديل — ' + (m.name || ''), details: 'الحساب ' + email + ' بدّل على الشركة من جهاز (' + getDeviceLabel() + ') وهي على ' + activeCount + '/' + maxAllowed + ' أجهزة معتمدة.'});
+      return {ok: true};
+    }
+  } else {
+    if (activeCount >= maxAllowed) {
+      await writeAccessLog({companyId: compId, email: email, deviceId: deviceId, outcome: 'blocked_device', reason: 'محاولة دخول من جهاز ثالث للشركة (' + (m.name || '') + ') بعد استنفاد الجهازين المسموحين'});
+      await sendAdminPageAlert({companyId: compId, companyName: (m.name || '-'), email: email, alertType: 'device_limit_exceeded', title: 'محاولة دخول من جهاز إضافي (أكثر من جهازين) — ' + (m.name || ''), details: 'الحساب ' + email + ' حاول الدخول من جهاز جديد (' + getDeviceLabel() + ') رغم وجود ' + activeCount + '/' + maxAllowed + ' أجهزة معتمدة.'});
+      return {ok: false, message: 'تم الوصول للحد الأقصى المسموح به للشركة (' + maxAllowed + ' أجهزة فقط). تم إرسال تنبيه لإدارة Tadaffuq.'};
+    }
+    await sb.from('user_devices').insert({company_id: compId, company_user_id: m.cuId, device_id: deviceId, device_label: getDeviceLabel(), is_approved: true});
+  }
+  await writeAccessLog({companyId: compId, email: email, deviceId: deviceId, outcome: 'allowed', reason: 'دخول ناجح بدور ' + ROLE_AR[m.role] + (switching ? ' (تبديل شركة)' : '')});
+  return {ok: true};
+}
+
+function savedCompanyId(){ try { return localStorage.getItem('tadaffuq_company_id') || ''; } catch (e) { return ''; } }
+
+function showUpgradeNotice(){
+  const up = $('companyUpgradeLink');
+  if (up) { up.href = WA_LINK; up.classList.remove('hidden'); }
+  switchStatus('وصلت للحد الأقصى لعدد الأنشطة في حسابك. إضافة نشاط تاني محتاجة خطة Pro — كلّمنا على واتساب.', 'error');
+}
+
+async function addBusiness(){
+  if (DEMO) { demoNotice(); return; }
+  const name = String(prompt('اسم النشاط (الشركة) الجديد:') || '').trim();
+  if (!name) return;
+  const btn = $('companyAddBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'بنضيف...'; }
+  try {
+    const r = await sb.rpc('create_company', {p_name: name, p_opening_cash: 0});
+    if (r.error) {
+      if (/BUSINESS_LIMIT_REACHED/.test(String(r.error.message || ''))) { showUpgradeNotice(); return; }
+      switchStatus('مش قادر أضيف النشاط — ' + (r.error.message || 'خطأ'), 'error');
+      return;
+    }
+    const {data:{session}} = await sb.auth.getSession();
+    const mem = await loadMemberships(session && session.user && session.user.email);
+    memberships = mem.list;
+    const created = memberships.find(function(m){ return m.companyId === r.data; }) || memberships[memberships.length - 1];
+    if (created) { resetCompanyState(); applyCompany(created); await load(); switchStatus('اتعمل «' + created.name + '» واتبدّلت عليه'); }
+    const up = $('companyUpgradeLink'); if (up) up.classList.add('hidden');
+    renderCompanySwitcher();
+  } catch (e) {
+    switchStatus('مش قادر أضيف النشاط — ' + (e && e.message ? e.message : 'خطأ'), 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '+ إضافة نشاط'; }
+  }
+}
+
+function renderCompanySwitcher(){
+  const wrap = $('companySwitchWrap'), sel = $('companySwitch'), lbl = $('companySwitchLabel');
+  if (!wrap || !sel) return;
+  const inApp = (typeof DEMO === 'undefined' || !DEMO);
+  wrap.style.display = inApp ? 'flex' : 'none';
+  const many = inApp && memberships.length > 1;
+  if (lbl) lbl.style.display = many ? '' : 'none';
+  sel.style.display = many ? '' : 'none';
+  sel.innerHTML = '';
+  const up = $('companyUpgradeLink'); if (up && !up.getAttribute('href')) up.href = WA_LINK;
+  if (!many) return;
+  memberships.forEach(function(m){
+    const o = document.createElement('option');
+    o.value = m.companyId;
+    o.textContent = m.name + ' — ' + (ROLE_AR[m.role] || m.role);
+    if (m.companyId === companyId) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+
+function switchStatus(text, tone){
+  const el = $('companySwitchMsg');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'text-[11px] font-bold mt-0.5 ' + (tone === 'error' ? 'text-rose-600' : 'text-emerald-700');
+}
+
+function applyCompany(m){
+  companyId = m.companyId;
+  companyName = m.name || '';
+  window.curRole = m.role;
+  try { localStorage.setItem('tadaffuq_company_id', companyId); } catch (e) {}
+  const t = $('title'); if (t) t.textContent = 'نظرة عامة على السيولة - ' + companyName;
+  try { setDemoUi(false); } catch (e) {}
+  renderCompanySwitcher();
+}
+
+function resetCompanyState(){
+  try { if (chart) { chart.destroy(); chart = null; } } catch (e) {}
+  try { if (chartIE) { chartIE.destroy(); chartIE = null; } } catch (e) {}
+  try { if (chartCat) { chartCat.destroy(); chartCat = null; } } catch (e) {}
+  allTx = []; obl = []; invItems = []; srcRows = []; dbSales = []; dbPurchases = [];
+  lastGpByMonth = {}; curCash = 0; curBurn = 0; curRunway = null;
+  lastMonthKey = ''; lastMonthNet = 0; totalNetProfit = 0; kpiCleared = false;
+  selectedCatLabel = ''; lastCatEntries = []; lastCatSum = 0; lastCatMonth = 'all';
+  invAll = false; invDetailsOpen = false; lastAuto = 0;
+}
+
+async function switchCompany(id){
+  if (DEMO) { demoNotice(); return; }
+  if (switchingCompany) return;
+  const sel = $('companySwitch');
+  const target = memberships.find(function(m){ return m.companyId === id; });
+  if (!target || id === companyId) { renderCompanySwitcher(); return; }
+  const previous = companyId;
+  switchingCompany = true;
+  if (sel) sel.disabled = true;
+  switchStatus('بنبدّل على «' + target.name + '»...');
+  try {
+    const guard = await guardCompany(target, {switching: true});
+    if (!guard.ok) {
+      if (sel) sel.value = previous;
+      switchStatus(guard.message, 'error');
+      return;
+    }
+    resetCompanyState();
+    applyCompany(target);
+    await load();
+    switchStatus('اتبدّلت على «' + companyName + '»');
+    setTimeout(function(){ const el = $('companySwitchMsg'); if (el && el.textContent.indexOf('اتبدّلت على') === 0) el.textContent = ''; }, 5000);
+  } catch (e) {
+    if (sel) sel.value = previous;
+    switchStatus('التبديل فشل — ' + (e && e.message ? e.message : 'خطأ'), 'error');
+  } finally {
+    switchingCompany = false;
+    if (sel) sel.disabled = false;
+    renderCompanySwitcher();
   }
 }
 
@@ -1347,10 +1543,12 @@ async function signUp(){
 async function signOut(){
   companyId = null;
   companyName = '';
+  memberships = [];
   allTx = [];
   obl = [];
   invItems = [];
   srcRows = [];
+  renderCompanySwitcher();
   await sb.auth.signOut();
   $('pass').value = '';
   setAuthTab('login');
@@ -1362,12 +1560,36 @@ async function boot(){
   if (RECOVERY) return showRecovery();
   const {data:{session}} = await sb.auth.getSession();
   if (!session) return enterDemo();
-  const {data} = await sb.from('company_members').select('company_id').limit(1);
-  if (!data || !data.length) return show('setup');
-  const candidateCompanyId = data[0].company_id;
+  const email = session.user && session.user.email;
 
-  // التحقق من حصر الحسابين (المدير العام والمدير المالي) وحد الجهازين للشركة
-  const guard = await verifySeatAndDevicePolicy(session.user && session.user.email, candidateCompanyId);
+  // كل الشركات اللي الإيميل ده له مقعد فيها (مش أول صف بس)
+  const mem = await loadMemberships(email);
+  if (!mem.list.length) {
+    const {data} = await sb.from('company_members').select('company_id').limit(1);
+    if (!data || !data.length) return show('setup');
+    const candidateCompanyId = data[0].company_id;
+    const guard = await verifySeatAndDevicePolicy(email, candidateCompanyId);
+    if (!guard.ok) {
+      await sb.auth.signOut();
+      setAuthTab('login');
+      show('auth');
+      renderAuthNotice($('authMsg'), guard.message, 'error');
+      return;
+    }
+    // نسخة قديمة بدون company_users — نكمل كشركة واحدة زي الأول
+    memberships = [];
+    companyId = guard.companyId || candidateCompanyId;
+    try { localStorage.setItem('tadaffuq_company_id', companyId); } catch (e) {}
+    renderCompanySwitcher();
+    show('app');
+    load();
+    return;
+  }
+
+  memberships = mem.list;
+  const wanted = savedCompanyId();
+  const target = memberships.find(function(m){ return m.companyId === wanted; }) || memberships[0];
+  const guard = await guardCompany(target, {switching: false});
   if (!guard.ok) {
     await sb.auth.signOut();
     setAuthTab('login');
@@ -1375,9 +1597,7 @@ async function boot(){
     renderAuthNotice($('authMsg'), guard.message, 'error');
     return;
   }
-
-  companyId = guard.companyId || candidateCompanyId;
-  try { localStorage.setItem('tadaffuq_company_id', companyId); } catch (e) {}
+  applyCompany(target);
   show('app');
   load();
 }
@@ -1386,7 +1606,10 @@ async function createCompany(){
   const name = $('cName').value.trim(), cash = 0;
   if (!name) { $('setupMsg').textContent = 'اكتب اسم الشركة'; return; }
   const {error} = await sb.rpc('create_company', {p_name: name, p_opening_cash: cash});
-  if (error) problem($('setupMsg'), error.message); else boot();
+  if (error) {
+    if (/BUSINESS_LIMIT_REACHED/.test(String(error.message || ''))) { $('setupMsg').textContent = 'وصلت للحد الأقصى لعدد الأنشطة في حسابك. محتاج خطة Pro لإضافة نشاط تاني.'; return; }
+    problem($('setupMsg'), error.message);
+  } else boot();
 }
 
 async function load(){ const t = ++loadSeq; try { await loadInner(); } catch (e) { problem($('msg'), e.message); } return t; }
@@ -3287,10 +3510,11 @@ function setDemoUi(on){
   const wipe = $('wipeBtn'); if (wipe) wipe.classList.toggle('hidden', on || (window.curRole && window.curRole !== 'gm'));
   const out = document.querySelector('button[onclick="signOut()"]'); if (out) out.classList.toggle('hidden', on);
   const wb = $('demoBadge'); if (wb) wb.classList.toggle('hidden', !on);
+  if (on) { const cw = $('companySwitchWrap'); if (cw) cw.style.display = 'none'; }
   document.querySelectorAll('#demoWaBtn, .demoWa').forEach(a => { a.href = WA_LINK; });
 }
 function enterDemo(){
-  kpiCleared = false; DEMO = true; sb = makeDemoClient(); companyId = 'demo';
+  kpiCleared = false; DEMO = true; sb = makeDemoClient(); companyId = 'demo'; memberships = [];
   setDemoUi(true); show('app'); orderForWidth();
   load().then((t) => { if (t !== loadSeq) return; updateHero(); if (!txDetailsOpen) toggleTxDetails(); if (!oblDetailsOpen) toggleOblDetails(); if (!invDetailsOpen) toggleInvDetails(); if (!catDetailsOpen) toggleCatDetails(); });
 }
