@@ -3635,7 +3635,10 @@ function renderMySub(sub, pay, owner){
   var cycle = sub.billing_cycle === 'annual' ? 'سنوي' : 'شهري';
   var status = SUB_STATUS_AR[sub.status] || sub.status || '—';
   var left = sub.current_period_end ? Math.round((new Date(sub.current_period_end) - new Date()) / 864e5) : null;
+  var endFuture = sub.current_period_end ? (new Date(sub.current_period_end) - new Date()) > 0 : false;
+  if (sub.status === 'canceled' && sub.cancel_at_period_end && endFuture) { status = 'نشط · هيتوقف في نهاية الفترة'; }
   var statusCls = sub.status === 'active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : (sub.status === 'canceled' && sub.cancel_at_period_end && endFuture) ? 'bg-amber-50 text-amber-800 border-amber-200'
                 : sub.status === 'trialing' ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
                 : 'bg-rose-50 text-rose-700 border-rose-200';
 
