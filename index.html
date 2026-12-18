@@ -275,6 +275,7 @@
       </div>
     </div>
     <div class="flex items-center gap-2 flex-wrap">
+      <button id="mySubBtn" type="button" onclick="openMySub()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3.5 py-2 rounded-xl text-xs font-bold transition">اشتراكي</button>
       <button id="wipeBtn" type="button" onclick="openWipeConfirm()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200/90 px-3.5 py-2 rounded-xl text-xs font-bold transition">مسح بيانات الشركة</button>
       <button onclick="signOut()" class="text-xs font-bold text-slate-500 hover:text-slate-800 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition">خروج</button>
     </div>
@@ -323,6 +324,21 @@
         <span class="px-3 py-1 rounded-full bg-white/10 border border-white/15">🤖 مساعد مالي تسأله بالعربي</span>
       </div>
     </div>
+
+    <!-- ===== اشتراكي: الباقة والحدود والتحويل اليدوي ===== -->
+    <section id="mySubCard" style="scroll-margin-top:96px" class="hidden pro-card p-5 md:p-6 space-y-4 border-t-4 border-t-emerald-600">
+      <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3.5">
+        <div>
+          <span class="section-tag mb-1">الاشتراك</span>
+          <h2 class="font-extrabold text-base text-slate-900">اشتراكك في تدفق</h2>
+          <p class="text-xs text-slate-500 mt-0.5">الباقة اللي عليها حسابك، وحدودها، وإزاي تجدد.</p>
+        </div>
+        <button type="button" onclick="closeMySub()" class="text-xs font-bold text-slate-500 hover:text-slate-800 px-2.5 py-2 rounded-xl hover:bg-slate-100 transition">إغلاق</button>
+      </div>
+      <div id="mySubBody" class="space-y-4">
+        <p class="text-sm font-bold text-slate-500">جاري التحميل…</p>
+      </div>
+    </section>
 
     <!-- Sync Status & Feedback -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -3533,6 +3549,147 @@ function enterDemo(){
 function showLogin(){
   DEMO = false; sb = realSb; companyId = null; setDemoUi(false);
   setAuthTab('login'); show('auth');
+}
+
+/* ===== اشتراكي: باقة الحساب + التحويل اليدوي ===== */
+let mySubLoaded = false, mySubBusy = false;
+const PLAN_AR = {normal: 'عادي', pro: 'Pro'};
+const SUB_STATUS_AR = {active: 'نشط', trialing: 'تجربة', past_due: 'متأخر', canceled: 'ملغي'};
+const PROOF_AR = {whatsapp: 'واتساب', email: 'إيميل', in_app: 'من جوه المنصة', other: 'حسب تعليمات إدارة تدفق'};
+const OWNER_DASH_URL = 'https://ahmed-costpulse.github.io/tadaffuq-super-admin/';
+function mySubDemoData(){
+  var end = new Date(Date.now() + 8 * 864e5).toISOString();
+  return {
+    sub: {company_name: 'شركة النور للتجارة', plan_code: 'pro', billing_cycle: 'monthly', amount_egp: 800,
+          status: 'active', current_period_end: end, trial_ends_at: null, cancel_at_period_end: false,
+          max_businesses: 3, max_devices: 6, max_devices_total: 6},
+    pay: {instapay_address: '01016503763', wallet_number: '01016503763', proof_channel: 'whatsapp',
+          proof_target: '01016503763', note: null}
+  };
+}
+function mySubDate(d){ return d ? new Date(d).toLocaleDateString('ar-EG-u-nu-latn', {day: 'numeric', month: 'long', year: 'numeric'}) : '—'; }
+function mySubWa(v){ var d = String(v || '').replace(/\D/g, ''); if (!d) return ''; if (d.indexOf('00') === 0) return d.slice(2); if (d[0] === '0') return '20' + d.slice(1); return d; }
+function mySubCopy(v){
+  var done = function(){};
+  if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(v).then(done).catch(function(){}); }
+  else { var ta = document.createElement('textarea'); ta.value = v; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); }
+}
+function openMySub(){
+  var s = $('mySubCard'); if (!s) return;
+  s.classList.remove('hidden');
+  if (!mySubLoaded) loadMySub();
+  s.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function closeMySub(){ var s = $('mySubCard'); if (s) s.classList.add('hidden'); }
+async function loadMySub(){
+  if (mySubBusy) return; mySubBusy = true;
+  var body = $('mySubBody');
+  try {
+    if (DEMO) { var d = mySubDemoData(); renderMySub(d.sub, d.pay, false); mySubLoaded = true; return; }
+    var sres = await sb.rpc('get_my_subscription');
+    var pres = await sb.rpc('get_payment_instructions');
+    var row = sres && sres.data ? (Array.isArray(sres.data) ? (sres.data[0] || null) : sres.data) : null;
+    var pay = pres && pres.data ? (Array.isArray(pres.data) ? (pres.data[0] || null) : pres.data) : null;
+    var owner = false;
+    try {
+      var ses = await sb.auth.getSession();
+      var email = ses && ses.data && ses.data.session && ses.data.session.user ? String(ses.data.session.user.email || '').toLowerCase() : '';
+      if (email) { var pa = await sb.from('platform_admins').select('email').eq('email', email).maybeSingle(); owner = !!(pa && pa.data); }
+    } catch (e) {}
+    renderMySub(row, pay, owner);
+    mySubLoaded = true;
+  } catch (e) {
+    if (body) body.innerHTML = '<p class="text-sm font-bold text-rose-600">تعذر تحميل بيانات الاشتراك. جرّب تحديث الصفحة.</p>';
+  } finally { mySubBusy = false; }
+}
+function mySubRow(label, value, copy){
+  return '<div class="flex items-center justify-between gap-3 py-2 border-b border-dashed border-slate-200 last:border-0">' +
+    '<span class="text-xs font-bold text-slate-500">' + label + '</span>' +
+    '<span class="flex items-center gap-2"><b class="text-sm font-extrabold text-slate-900 tabular-nums" dir="ltr">' + value + '</b>' +
+    (copy ? '<button type="button" onclick="mySubCopy(\'' + copy + '\')" class="text-[11px] font-bold text-slate-600 bg-white border border-slate-300 rounded-lg px-2 py-1 hover:bg-slate-50">نسخ</button>' : '') +
+    '</span></div>';
+}
+function renderMySub(sub, pay, owner){
+  var body = $('mySubBody'); if (!body) return;
+  var p = pay || {};
+  var html = '';
+
+  if (!sub) {
+    html += '<div class="rounded-2xl border border-amber-300 bg-amber-50 p-4 space-y-2">' +
+      '<p class="text-sm font-extrabold text-amber-900">مفيش اشتراك مسجل على حسابك لحد دلوقتي</p>' +
+      '<p class="text-xs font-bold text-amber-800 leading-relaxed">كلّم إدارة تدفق وهي بتفعّل اشتراكك بعد استلام الدفعة. مش بيتفعل تلقائي، ومفيش خصم من أي كارت.</p>' +
+      '<a href="' + WA_LINK + '" target="_blank" rel="noopener" class="inline-block bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-extrabold transition">كلّم إدارة تدفق على واتساب</a>' +
+      '</div>';
+    if (owner) {
+      html += '<div class="rounded-2xl border border-indigo-200 bg-indigo-50 p-4 space-y-2">' +
+        '<p class="text-xs font-extrabold text-indigo-900">إنت صاحب المنصة، والحساب ده مش عليه اشتراك.</p>' +
+        '<p class="text-xs font-bold text-indigo-800">تقدر تسجّل الاشتراكات وبيانات التحصيل من لوحة صاحب المنصة.</p>' +
+        '<a href="' + OWNER_DASH_URL + '" target="_blank" rel="noopener" class="inline-block bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-extrabold transition">افتح لوحة صاحب المنصة</a>' +
+        '</div>';
+    }
+    body.innerHTML = html;
+    return;
+  }
+
+  var plan = PLAN_AR[String(sub.plan_code || '').toLowerCase()] || sub.plan_code || '—';
+  var cycle = sub.billing_cycle === 'annual' ? 'سنوي' : 'شهري';
+  var status = SUB_STATUS_AR[sub.status] || sub.status || '—';
+  var left = sub.current_period_end ? Math.round((new Date(sub.current_period_end) - new Date()) / 864e5) : null;
+  var statusCls = sub.status === 'active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : sub.status === 'trialing' ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                : 'bg-rose-50 text-rose-700 border-rose-200';
+
+  html += '<div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 flex flex-wrap items-center justify-between gap-3">' +
+      '<div>' +
+        '<div class="text-xs font-bold text-indigo-700">باقة ' + plan + ' · ' + cycle + '</div>' +
+        '<div class="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">' + fmt(sub.amount_egp || 0) + ' <span class="text-xs font-bold text-slate-500">ج.م / ' + (sub.billing_cycle === 'annual' ? 'سنة' : 'شهر') + '</span></div>' +
+        '<div class="text-[11px] font-bold text-slate-500 mt-1">الباقة دي محددة من إدارة تدفق، ومش بتتغير من هنا.</div>' +
+      '</div>' +
+      '<span class="text-[11px] font-extrabold px-3 py-1 rounded-full border ' + statusCls + '">' + status + '</span>' +
+    '</div>';
+
+  html += '<div class="grid grid-cols-2 gap-3">' +
+      '<div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><div class="text-[11px] font-bold text-slate-500">' + (sub.status === 'trialing' ? 'نهاية التجربة' : 'التجديد') + '</div><div class="text-sm font-extrabold text-slate-900 mt-1">' + mySubDate(sub.status === 'trialing' ? sub.trial_ends_at : sub.current_period_end) + '</div></div>' +
+      '<div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><div class="text-[11px] font-bold text-slate-500">الباقي</div><div class="text-sm font-extrabold text-slate-900 mt-1">' + (left === null ? '—' : (left >= 0 ? left + ' يوم' : 'فات ' + Math.abs(left) + ' يوم')) + '</div></div>' +
+      '<div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><div class="text-[11px] font-bold text-slate-500">الأنشطة</div><div class="text-sm font-extrabold text-slate-900 mt-1">' + (sub.max_businesses == null ? '—' : sub.max_businesses) + '</div></div>' +
+      '<div class="rounded-xl bg-slate-50 border border-slate-200 p-3"><div class="text-[11px] font-bold text-slate-500">أجهزة على الاشتراك</div><div class="text-sm font-extrabold text-slate-900 mt-1">' + (sub.max_devices_total == null ? '—' : sub.max_devices_total) + '</div></div>' +
+    '</div>';
+
+  if (sub.status === 'past_due') html += '<div class="rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs font-bold text-rose-800">اشتراكك متأخر. حوّل المبلغ وابعت الإثبات تحت، والاشتراك بيتفعل بعد التأكيد.</div>';
+  if (sub.cancel_at_period_end) html += '<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs font-bold text-amber-800">اشتراكك هيتوقف في نهاية الفترة الحالية، ومش هيتجدد تلقائي.</div>';
+
+  var proofName = PROOF_AR[String(p.proof_channel || '')] || '';
+  var proofLine = p.proof_target ? (proofName ? proofName + ' · ' : '') + p.proof_target : proofName;
+  var wa = String(p.proof_channel || '') === 'whatsapp' ? mySubWa(p.proof_target) : '';
+  var same = p.instapay_address && p.wallet_number && p.instapay_address === p.wallet_number;
+
+  html += '<div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-1">' +
+      '<div class="flex items-center justify-between gap-2 mb-1"><h3 class="text-sm font-extrabold text-slate-900">التحويل اليدوي</h3><span class="text-[11px] font-bold text-slate-500">مفيش خصم تلقائي</span></div>' +
+      '<p class="text-[11px] font-bold text-slate-500 leading-relaxed mb-1">حوّل المبلغ على انستا باي أو فودافون كاش، وابعت صورة التحويل على واتساب.</p>' +
+      mySubRow('المبلغ المطلوب', fmt(sub.amount_egp || 0) + ' ج.م') +
+      (p.instapay_address ? mySubRow('انستا باي', p.instapay_address, p.instapay_address) : mySubRow('انستا باي', '<span class="text-amber-700 text-xs">لسه محتاج يتحدد</span>')) +
+      (p.wallet_number ? mySubRow('فودافون كاش', p.wallet_number, p.wallet_number) : mySubRow('فودافون كاش', '<span class="text-amber-700 text-xs">لسه محتاج يتحدد</span>')) +
+      (same ? '<div class="text-[11px] font-bold text-slate-400 pt-1">نفس الرقم للاتنين.</div>' : '') +
+      mySubRow('إثبات الدفع', proofLine || '<span class="text-amber-700 text-xs">لسه محتاج يتحدد</span>') +
+      '<ol class="list-decimal pr-5 text-xs font-bold text-slate-600 space-y-1 mt-2">' +
+        '<li>حوّل ' + fmt(sub.amount_egp || 0) + ' ج.م على انستا باي أو فودافون كاش على الرقم اللي فوق.</li>' +
+        '<li>صوّر إيصال التحويل، وسجّل رقم العملية لو ظاهر.</li>' +
+        '<li>ابعت الصورة ' + (proofName ? 'على ' + proofName : 'لإدارة تدفق') + ' مع اسم شركتك ورقم العملية.</li>' +
+      '</ol>' +
+      (wa ? '<a href="https://wa.me/' + wa + '" target="_blank" rel="noopener" class="mt-3 block text-center bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold transition">ابعت الإثبات على واتساب</a>' : '') +
+      '<div class="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-bold text-amber-900 leading-relaxed">اشتراكك بيتفعل بعد ما إدارة تدفق تتأكد من التحويل. مش بيتفعل تلقائي، ومفيش خصم من أي كارت.</div>' +
+      (p.note ? '<div class="text-[11px] font-bold text-slate-500 mt-2">' + p.note + '</div>' : '') +
+    '</div>';
+
+  if (owner) {
+    html += '<div class="rounded-2xl border border-indigo-200 bg-indigo-50 p-3 space-y-1">' +
+      '<p class="text-xs font-extrabold text-indigo-900">إنت صاحب المنصة.</p>' +
+      '<p class="text-[11px] font-bold text-indigo-800">تعديل الباقة وحدودها وبيانات التحصيل بيتعمل من لوحة صاحب المنصة، مش من هنا.</p>' +
+      '<a href="' + OWNER_DASH_URL + '" target="_blank" rel="noopener" class="inline-block mt-1 bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition">افتح لوحة صاحب المنصة</a>' +
+      '</div>';
+  }
+
+  body.innerHTML = html;
 }
 
 boot();
