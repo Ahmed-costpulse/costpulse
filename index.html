@@ -17,6 +17,8 @@
 <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
+  .curBtn { color: #c7d2fe; }
+  .curBtn.isOn { background: #fff; color: #4338ca; }
   :root {
     --bg-canvas: #f1f5f9;
     --bg-card: #ffffff;
@@ -247,15 +249,39 @@
 
 <!-- Dashboard -->
 <div id="app" class="hidden">
-<div id="demoBanner" class="hidden bg-gradient-to-l from-indigo-700 to-violet-700 text-white px-4 md:px-8 py-3">
+<div id="demoBanner" class="hidden sticky top-0 z-40 bg-gradient-to-l from-indigo-700 to-violet-700 text-white px-4 md:px-8 py-3 shadow-lg">
   <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-    <div class="text-sm font-bold leading-snug">ده عرض تجريبي ببيانات وهمية. دوّر في المنصة براحتك، مفيش حاجة هنا بتتحفظ.</div>
+    <div class="text-sm font-bold leading-snug">ده عرض تجريبي ببيانات وهمية لشركة سعودية افتراضية — مش بيانات عميل حقيقي، ومفيش أي حاجة هنا بتتحفظ.</div>
     <div class="flex items-center gap-2 flex-wrap">
+      <div class="flex items-center gap-1 bg-indigo-900/40 border border-white/25 rounded-xl p-1" data-nocur>
+        <button type="button" data-curbtn="EGP" data-nocur onclick="setDemoCur('EGP')" class="curBtn px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition">ج.م</button>
+        <button type="button" data-curbtn="SAR" data-nocur onclick="setDemoCur('SAR')" class="curBtn px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition">ر.س</button>
+        <button type="button" data-curbtn="USD" data-nocur onclick="setDemoCur('USD')" class="curBtn px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition">$</button>
+      </div>
       <a href="" id="demoWaBtn" target="_blank" rel="noopener" class="bg-white text-indigo-700 hover:bg-indigo-50 px-4 py-2 rounded-xl text-xs font-extrabold transition">اطلب تفعيل حسابك</a>
       <button type="button" onclick="showLogin()" class="bg-indigo-900/50 hover:bg-indigo-900/80 border border-white/30 text-white px-4 py-2 rounded-xl text-xs font-bold transition">دخول</button>
     </div>
   </div>
 </div>
+  <div id="demoIntro" class="hidden bg-gradient-to-b from-indigo-50/70 to-white border-b border-indigo-100/80">
+    <div class="max-w-6xl mx-auto px-4 md:px-8 py-7 md:py-9">
+      <h2 class="text-xl md:text-2xl font-extrabold text-slate-900 leading-snug">شوف فلوس شركتك في شاشة واحدة</h2>
+      <p class="mt-2 text-sm md:text-[15px] text-slate-600 leading-relaxed max-w-3xl">تدفق بتجمع الكاش اللي في إيدك، والحرق الشهري، والربح، والمستحقات، والمخزون في لوحة واحدة — بدل ما تفتح خمس شيتات وتعصر دماغك.</p>
+      <p class="mt-1.5 text-sm md:text-[15px] text-slate-600 leading-relaxed max-w-3xl">اللي تحت ده عرض كامل شغال ببيانات شركة وهمية. دوس وجرّب أي حاجة، مفيش تسجيل ومفيش حاجة بتتحفظ.</p>
+      <div class="mt-4 flex items-center gap-3 flex-wrap">
+        <button type="button" onclick="demoTryIt()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-sm font-extrabold transition shadow-sm">جرّب العرض</button>
+        <a href="" class="demoWa text-xs font-bold text-indigo-700 hover:text-indigo-800 underline underline-offset-4" target="_blank" rel="noopener">أو اطلب تفعيل حسابك</a>
+      </div>
+      <details class="mt-4 rounded-xl border border-slate-200 bg-white/70 px-4 py-3">
+        <summary class="text-sm font-extrabold text-slate-800 cursor-pointer">إزاي بتشتغل؟</summary>
+        <ul class="mt-2.5 space-y-1.5 text-xs text-slate-600 leading-relaxed list-disc ps-5">
+          <li>بتربط شيت Google Sheets أو بترفع ملف Excel/CSV فيه حركاتك، والمنصة بتقرأ الأرقام وتصنّفها لوحدها.</li>
+          <li>كل الحسابات بتتم جوه المتصفح على أرقامك انت — مفيش أحد بيشوفها.</li>
+          <li>تقدر تتابع أكتر من نشاط تحت حساب واحد، وكل نشاط لوحده، وتشوف اشتراكك وتاريخ تجديده من تاب «اشتراكي».</li>
+        </ul>
+      </details>
+    </div>
+  </div>
   <header class="bg-white/95 backdrop-blur border-b border-slate-200/90 px-4 md:px-8 py-3.5 flex flex-wrap justify-between items-center gap-3 md:sticky md:top-0 z-20">
     <div class="flex items-center gap-3">
       <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white font-extrabold flex items-center justify-center text-sm shrink-0">TD</div>
@@ -311,7 +337,7 @@
       <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">النقدية المتاحة</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hCash">-</span></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div id="hProfitLbl" class="text-[11px] text-indigo-200 font-bold">مجمل ربح آخر شهر</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hProfit">-</span></div><div id="hProfitSub" class="text-[10px] text-indigo-200 mt-1 leading-snug"></div></div>
-        <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">صافي وضعك بعد المستحقات</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hNet">-</span></div></div>
+        <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div id="hNetLbl" class="text-[11px] text-indigo-200 font-bold">صافي وضعك بعد المستحقات</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hNet">-</span></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">قيمة المخزون</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hInv">-</span></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">العمر النقدي (Runway)</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hRun">-</span></div><div class="demoOnly hidden text-[10px] text-indigo-200 mt-1 leading-snug">النقدية 250,000 ÷ 56,000 = حوالي 4.5 شهر لو الإيرادات وقفت</div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">معدل الحرق الشهري</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hBurn">-</span></div><div class="demoOnly hidden text-[10px] text-indigo-200 mt-1 leading-snug">التكاليف الثابتة: رواتب 38,000 + إيجار 18,000</div></div>
@@ -507,8 +533,8 @@
         <label class="block text-xs font-bold text-slate-700">النوع
           <select id="oKind" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"><option value="receivable">لينا فلوس عند حد (عميل)</option><option value="payable">علينا فلوس لحد (مورد أو غيره)</option><option value="tax">ضريبة عليا</option><option value="upcoming">التزام جاي (إيجار، قسط، راتب...)</option></select></label>
         <label class="block text-xs font-bold text-slate-700">الاسم أو البيان
-          <input id="oParty" maxlength="80" placeholder="مثلاً: شركة النور أو ضريبة القيمة المضافة" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
-        <label class="block text-xs font-bold text-slate-700">المبلغ (ج.م)
+          <input id="oParty" maxlength="80" placeholder="مثلاً: مؤسسة الفيصل أو ضريبة القيمة المضافة" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
+        <label class="block text-xs font-bold text-slate-700" data-nocur>المبلغ (<span class="curTok">ج.م</span>)
           <input id="oAmount" type="number" min="0" step="0.01" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white tabular-nums"></label>
         <label class="block text-xs font-bold text-slate-700">تاريخ الاستحقاق (اختياري)
           <input id="oDue" type="date" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
@@ -564,9 +590,9 @@
           <input id="faName" maxlength="80" placeholder="مثلاً: ماكينة تغليف" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
         <label class="block text-xs font-bold text-slate-700">تاريخ الشراء (اختياري)
           <input id="faDate" type="date" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
-        <label class="block text-xs font-bold text-slate-700">التكلفة (ج.م)
+        <label class="block text-xs font-bold text-slate-700" data-nocur>التكلفة (<span class="curTok">ج.م</span>)
           <input id="faCost" type="number" min="0" step="0.01" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white tabular-nums"></label>
-        <label class="block text-xs font-bold text-slate-700">مجمع الإهلاك (ج.م)
+        <label class="block text-xs font-bold text-slate-700" data-nocur>مجمع الإهلاك (<span class="curTok">ج.م</span>)
           <input id="faAcc" type="number" min="0" step="0.01" value="0" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white tabular-nums"></label>
         <label class="block text-xs font-bold text-slate-700 sm:col-span-2">ملاحظة (اختياري)
           <input id="faNote" maxlength="120" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
@@ -664,10 +690,10 @@
         <h2 class="font-extrabold text-base">المساعد المالي الذكي</h2>
         <span class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">تحليل فوري</span>
       </div>
-      <p class="text-xs text-slate-300 leading-relaxed">اسأل عن أرقامك، مثلاً: ليه الحرق عالي؟ أو أكبر بند مصروفات؟ (بيشوف الإجماليات الشهرية حسب التصنيف بس، مش أوصاف الحركات. الخدمة مجانية من Google، وممكن Google تستخدم الأسئلة لتحسين منتجاتها.) أسئلة المنتجات والعملاء والموردين بتتحسب جوه متصفحك من بياناتك ومش بتتبعت لأي خدمة.</p>
+      <p class="text-xs text-slate-300 leading-relaxed">اسأل عن أرقامك، مثلاً: ليه الحرق عالي؟ أو أكبر بند مصروفات؟ اللي بيتبعت للسؤال إجماليات المصروفات الشهرية حسب التصنيف بس — مفيش أسماء عملاء ولا موردين ولا أوصاف حركات، ومفيش أي حاجة بتتبعت من غير ما تسأل. أسئلة المنتجات والعملاء والموردين بتتحسب جوه متصفحك ومش بتتبعت لأي خدمة. وفي العرض التجريبي مفيش أي بيانات بتتبعت خالص.</p>
       <div id="demoAskChips" class="hidden flex flex-wrap gap-2">
         <button type="button" onclick="demoAsk('أكبر بند مصروفات؟')" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 transition">أكبر بند مصروفات؟</button>
-        <button type="button" onclick="demoAsk('ليه صافي الربح 68,000؟')" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 transition">ليه صافي الربح 68,000؟</button>
+        <button type="button" onclick="demoAsk('ليه الربح أقل من الشهر اللي فات؟')" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 transition">ليه الربح أقل من الشهر اللي فات؟</button>
         <button type="button" onclick="demoAsk('أقدر أسدد الالتزامات؟')" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 transition">أقدر أسدد الالتزامات؟</button>
         <button type="button" onclick="demoAsk('إزاي أزود الربح؟')" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 transition">إزاي أزود الربح؟</button>
         <button type="button" onclick="demoAsk('أكتر منتجات بتتباع؟')" class="text-[11px] font-bold px-3 py-1.5 rounded-full bg-white/10 border border-white/20 hover:bg-white/20 transition">أكتر منتجات بتتباع؟</button>
@@ -703,6 +729,18 @@
       <summary class="font-extrabold text-slate-900 cursor-pointer">مشكلة؟ أشهر المشاكل وحلولها</summary>
       <ul id="helpList" class="mt-3 space-y-3"></ul>
     </details>
+
+    <!-- CTA آخر الصفحة -->
+    <div class="rounded-2xl bg-gradient-to-l from-indigo-700 to-violet-700 text-white p-6 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="font-extrabold text-base">عايز الأرقام دي تبقى أرقام شركتك؟</div>
+        <div class="text-xs text-indigo-100 mt-1 font-bold">الاشتراك بيتفعل بعد ما نتأكد من التحويل، ومفيش أي خصم تلقائي.</div>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <a href="" class="demoWa bg-white text-indigo-700 hover:bg-indigo-50 px-4 py-2.5 rounded-xl text-xs font-extrabold transition" target="_blank" rel="noopener">اطلب تفعيل حسابك</a>
+        <a id="demoWaFoot" href="" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-extrabold transition" target="_blank" rel="noopener">كلّمنا على واتساب</a>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -731,6 +769,47 @@ function isOpEx(t){
 function opExAmount(t){ return isOpEx(t) ? -Number(t.amount) : 0; }
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString('en-US', {maximumFractionDigits: 0});
+/* ===== العملات: كل شركة بعملتها، ومفيش أي تحويل بين العملات ===== */
+let CUR = 'EGP';                       /* عملة الشركة الحالية */
+let DEMO_CUR = 'EGP';                  /* عملة العرض التجريبي */
+const CUR_SYM = {EGP: 'ج.م', SAR: 'ر.س', USD: '$'};
+const CUR_NAME = {EGP: 'جنيه مصري', SAR: 'ريال سعودي', USD: 'دولار أمريكي'};
+const curSym = () => CUR_SYM[CUR] || CUR_SYM.EGP;
+const money = n => fmt(n) + ' ' + curSym();
+/* بيحوّل أي نص فيه عملة للعملة الحالية، من غير ما يلمس الأرقام نفسها */
+function fmtCurText(t, target){
+  if (!t) return t;
+  if (t.indexOf('ج.م') < 0 && t.indexOf('ر.س') < 0 && t.indexOf('$') < 0) return t;
+  let s = String(t).replace(/\u200E/g, '');
+  s = s.replace(/([+-]?[\d,]+(?:\.\d+)?)\s*(?:ج\.م|ر\.س)/g, function(m, n){ return n + '\u0001'; });
+  s = s.replace(/([+-]?)\s*\$\s*([\d,]+(?:\.\d+)?)/g, function(m, sg, n){ return sg + n + '\u0001'; });
+  s = s.split('ج.م').join('\u0002').split('ر.س').join('\u0002').split('$').join('\u0002');
+  if (target === 'SAR') return s.split('\u0001').join(' ر.س').split('\u0002').join('ر.س');
+  if (target === 'USD') return s.replace(/([+-]?)([\d,]+(?:\.\d+)?)\u0001/g, function(m, sg, n){ return '\u200E' + sg + '$' + n; }).split('\u0002').join('$');
+  return s.split('\u0001').join(' ج.م').split('\u0002').join('ج.م');
+}
+let curObs = null, curPending = false;
+function curSchedule(){ if (curPending) return; curPending = true; (window.requestAnimationFrame || setTimeout)(function(){ curPending = false; curPass(); }); }
+function curPass(root){
+  const w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT, null); let n;
+  while ((n = w.nextNode())) {
+    if (!n.nodeValue) continue;
+    if (n.parentElement && n.parentElement.closest('[data-nocur],[script],style')) continue;
+    const nv = fmtCurText(n.nodeValue, CUR);
+    if (nv !== n.nodeValue) n.nodeValue = nv;
+  }
+}
+function curWatch(on){
+  if (on) { if (!curObs) { curObs = new MutationObserver(() => curSchedule()); curObs.observe(document.body, {subtree:true, childList:true, characterData:true}); } curPass(); }
+  else if (curObs) { curObs.disconnect(); curObs = null; }
+}
+function setCurrency(code, opts){
+  CUR = CUR_SYM[code] ? code : 'EGP';
+  document.querySelectorAll('.curTok').forEach(function(e){ e.textContent = curSym(); });
+  document.querySelectorAll('[data-curbtn]').forEach(function(b){ b.classList.toggle('isOn', b.getAttribute('data-curbtn') === CUR); });
+  curPass();
+  if (opts && opts.repaint && typeof window.onCurrencyChange === 'function') window.onCurrencyChange();
+}
 let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
 let lastGpByMonth = {}, loadSeq = 0, kpiCleared = false;
 let companyId = null, companyName = '', chart = null, allTx = [], chartIE = null, chartCat = null;
@@ -1643,9 +1722,19 @@ async function createCompany(){
 async function load(){ const t = ++loadSeq; try { await loadInner(); } catch (e) { problem($('msg'), e.message); } return t; }
 async function loadInner(){
   if (!DEMO && !kpiCleared) { kpiCleared = true; ['kCash','kBurn','kRun','kProfit','hCash','hBurn','hRun','hProfit','oNet','hNet','invVal','hInv'].forEach(function(id){ var el = $(id); if (el) el.textContent = '—'; }); }
-  const {data: co} = await sb.from('companies').select('name').eq('id', companyId).single();
+  let co = null;
+  try {
+    const r1 = await sb.from('companies').select('name, currency').eq('id', companyId).single();
+    if (r1.error) throw r1.error;
+    co = r1.data;
+  } catch (e) {
+    /* لو عمود العملة لسه مش موجود في القاعدة، بنكمل بالجنيه المصري */
+    const r2 = await sb.from('companies').select('name').eq('id', companyId).single();
+    co = r2.data;
+  }
   companyName = co ? co.name : '';
-  $('title').textContent = 'نظرة عامة على السيولة - ' + companyName;
+  $('title').textContent = DEMO ? companyName : 'نظرة عامة على السيولة - ' + companyName;
+  if (!DEMO && co && co.currency) setCurrency(co.currency);
   const {data: m} = await sb.from('company_metrics').select('*').eq('company_id', companyId).single();
   const {data: tx} = await sb.from('transactions').select('tx_date,description,category,amount').eq('company_id', companyId).order('tx_date', {ascending: true}).limit(5000);
   await loadSalesRows();
@@ -1696,9 +1785,19 @@ async function loadInner(){
   const pKey = hasGP ? gpKey : (last || ''), pVal = (hasGP ? gpLast : net) + oiLast, pTotal = (hasGP ? gpTotal : total) + oiTotal;
   curBurn = burn; curRunway = rMonths; lastMonthKey = pKey; lastMonthNet = pVal; totalNetProfit = pTotal;
   const pLbl = $('kProfitLbl'); if (pLbl) pLbl.textContent = hasGP ? 'صافي الربح (آخر شهر)' : 'صافي حركة الكاش';
+  /* في العرض التجريبي: رقم ربح واحد واسم واحد في كل الكروت، ومن غير رقم تاني جنبه */
+  if (DEMO) {
+    if (pLbl) pLbl.textContent = 'صافي ربح آخر شهر';
+    const hl0 = $('hProfitLbl'); if (hl0) hl0.textContent = 'صافي ربح آخر شهر';
+    const nl0 = $('hNetLbl'); if (nl0) nl0.textContent = 'الكاش + المستحقات − الالتزامات';
+  }
   const hLbl = $('hProfitLbl'); if (hLbl) hLbl.textContent = hasGP ? 'صافي ربح آخر شهر' : 'صافي حركة الكاش';
   const kp = $('kProfit'); kp.textContent = pKey ? (pVal > 0 ? '+' : '') + fmt(pVal) + ' ج.م' : '-'; kp.className = 'text-2xl font-extrabold mt-1.5 ' + (pKey ? (pVal >= 0 ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-900');
-  $('kProfitSub').textContent = pKey ? 'شهر ' + pKey + ' | ' + (hasGP ? 'إجمالي شهور المبيعات: ' : 'الإجمالي كله: ') + (pTotal > 0 ? '+' : '') + fmt(pTotal) + (hasGP ? ' (مبيعات - تكلفة - مصاريف' + (oiLast > 0 ? ' + إيرادات أخرى ' + fmt(oiLast) : '') + ')' : '') : 'ارفع شيت المبيعات لحساب الربح';
+  $('kProfitSub').textContent = pKey
+    ? (DEMO
+        ? 'شهر ' + pKey + ' · بعد تكلفة البضاعة والمصاريف' + (oiLast > 0 ? ' وإيرادات أخرى ' + fmt(oiLast) : '')
+        : 'شهر ' + pKey + ' | ' + (hasGP ? 'إجمالي شهور المبيعات: ' : 'الإجمالي كله: ') + (pTotal > 0 ? '+' : '') + fmt(pTotal) + (hasGP ? ' (مبيعات - تكلفة - مصاريف' + (oiLast > 0 ? ' + إيرادات أخرى ' + fmt(oiLast) : '') + ')' : ''))
+    : 'ارفع شيت المبيعات لحساب الربح';
   if (chart) chart.destroy();
   chart = new Chart($('chart'), {type:'line', data:{labels: keys, datasets:[{data: vals, borderColor:'#4f46e5', backgroundColor:'rgba(79,70,229,.08)', borderWidth:3, fill:true, tension:.35}]},
     options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}}}}});
@@ -2638,8 +2737,8 @@ function updateHero(){
   const cp = (src, dst) => { const a = $(src), b = $(dst); if (a && b) b.textContent = a.textContent; };
   cp('kCash','hCash'); cp('kProfit','hProfit'); cp('oNet','hNet'); cp('invVal','hInv'); cp('kRun','hRun'); cp('kBurn','hBurn'); cp('kProfitSub','hProfitSub');
   ['hProfit','hNet'].forEach(id => { const e = $(id), t = e.textContent.trim(); e.className = t.length > 1 && t.charAt(0) === '-' ? 'text-rose-300' : (t.length > 1 ? 'text-emerald-300' : ''); });
-  $('heroTitle').textContent = DEMO ? 'فلوس شركتك كلها في مكان واحد، وإنت قاعد في بيتك' : (companyName || 'شركتك');
-  $('heroSub').textContent = DEMO ? 'السيولة والمصاريف والمستحقات والمخزون والتنبيهات، بأرقام النهارده. اضغط على أي كارت وشوف التفاصيل.' : 'ملخص السيولة والأرباح والمستحقات والمخزون لشركتك.';
+  $('heroTitle').textContent = DEMO ? 'نظرة سريعة على ' + (companyName || 'الشركة') : (companyName || 'شركتك');
+  $('heroSub').textContent = DEMO ? 'دي أرقام العرض التجريبي نفسها محسوبة من حركات الشركة الوهمية. اضغط على أي كارت وشوف التفاصيل.' : 'ملخص السيولة والأرباح والمستحقات والمخزون لشركتك.';
   $('heroSyncInfo').textContent = DEMO ? '' : ($('syncBar') ? $('syncBar').textContent : '');
 }
 function updateExecutiveInsights(){
@@ -2691,7 +2790,7 @@ function updateExecutiveInsights(){
   if (!openObl.length) {
     alerts.push({lvl:'info', title:'المستحقات والالتزامات غير مسجلة بعد', desc:'أضف الذمم والضرائب لحساب صافي السيولة الحقيقي بدقة.'});
   }
-  if (lastMonthKey && totalNetProfit !== lastMonthNet && ((lastMonthNet > 0) !== (totalNetProfit > 0))) {
+  if (!DEMO && lastMonthKey && totalNetProfit !== lastMonthNet && ((lastMonthNet > 0) !== (totalNetProfit > 0))) {
     const diff = totalNetProfit - lastMonthNet;
     alerts.push({lvl:'info', title:'فارق بين ربح آخر شهر والإجمالي التراكمي', desc:'صافي ربح ' + lastMonthKey + ' (' + (lastMonthNet > 0 ? '+' : '') + fmt(lastMonthNet) + ' ج.م) يختلف عن الإجمالي التراكمي (' + (totalNetProfit > 0 ? '+' : '') + fmt(totalNetProfit) + ' ج.م) بمقدار ' + (diff > 0 ? '+' : '') + fmt(diff) + ' ج.م.'});
   }
@@ -2897,30 +2996,37 @@ function demoNotice(){
   m.className = 'text-sm font-bold text-amber-700';
   m.textContent = 'ده عرض تجريبي، الحفظ والرفع متاحين بعد تفعيل حسابك. اضغط "اطلب تفعيل حسابك" فوق.';
 }
+const DEMO_SETS = {
+  EGP: {company: 'شركة النور للتجارة', custs: ['شركة النور للتجارة','مجموعة الأهرام','معرض النيل','متجر الأمل','مصنع الدلتا','شركة الواحة'], sup1: 'مورد الدلتا', sup2: 'مورد القاهرة', tax: 'مصلحة الضرائب'},
+  SAR: {company: 'مؤسسة الأفق التجارية', custs: ['مؤسسة الفيصل للتجارة','مجموعة رواد الخليج','معرض الرياض','متجر جدة','مصنع الدمام','شركة الخبر'], sup1: 'مورد الدمام', sup2: 'مورد الرياض', tax: 'هيئة الزكاة والضريبة والجمارك'},
+  USD: {company: 'النخيل الدولية للتجارة', custs: ['النخيل الدولية','الشرق للتوريدات','معرض المدينة','متجر الساحل','مصنع الأمل','شركة الميناء'], sup1: 'مورد الميناء', sup2: 'مورد الساحل', tax: 'مصلحة الضرائب'}
+};
+const demoSet = () => DEMO_SETS[DEMO_CUR] || DEMO_SETS.EGP;
 function buildDemoData(){
+  const N = demoSet();
   const now = new Date(), tdy = now.getDate();
   const mk = (back) => { const d = new Date(now.getFullYear(), now.getMonth() - back, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
   const day = (back, want) => pad(back === 0 ? Math.max(1, Math.min(want, tdy, 28)) : Math.min(want, 28));
   const tx = [];
   const add = (back, want, desc, cat, amt) => tx.push({tx_date: mk(back) + '-' + day(back, want), description: desc, category: cat, amount: amt});
   const growth = [0.45, 0.55, 0.62, 0.70, 0.78, 0.86, 0.93];
-  const custs = ['شركة النور للتجارة','مجموعة الأهرام','معرض النيل','متجر الأمل','مصنع الدلتا','شركة الواحة'];
+  const custs = N.custs;
   for (let back = 7; back >= 1; back--) {
     const f = growth[7 - back], r = (v) => Math.round(v * f / 100) * 100;
     add(back, 3, 'مبيعات - ' + custs[back % 6], 'Sales Revenue', r(120000));
     add(back, 12, 'مبيعات - ' + custs[(back + 2) % 6], 'Sales Revenue', r(90000));
-    add(back, 5, 'شراء بضاعة - مورد الدلتا', 'Cost of Goods Sold', -r(54000));
+    add(back, 5, 'شراء بضاعة - ' + N.sup1, 'Cost of Goods Sold', -r(54000));
     add(back, 1, 'رواتب الشهر', 'Salaries & Wages', -38000);
     add(back, 2, 'إيجار المقر', 'Rent & Utilities', -18000);
     add(back, 8, 'حملة إعلانات', 'Marketing', -r(12000));
     add(back, 9, 'مصاريف تشغيل متنوعة', 'Operating Expenses', -r(20000));
     add(back, 20, 'قسط قرض التمويل', 'Loans & Installments', -10000);
   }
-  add(0, 3, 'مبيعات - شركة النور للتجارة', 'Sales Revenue', 90000);
-  add(0, 11, 'مبيعات - معرض النيل', 'Sales Revenue', 70000);
-  add(0, 18, 'مبيعات - متجر الأمل', 'Sales Revenue', 50000);
-  add(0, 4, 'شراء بضاعة - مورد الدلتا', 'Cost of Goods Sold', -30000);
-  add(0, 14, 'شراء بضاعة - مورد القاهرة', 'Cost of Goods Sold', -24000);
+  add(0, 3, 'مبيعات - ' + custs[0], 'Sales Revenue', 90000);
+  add(0, 11, 'مبيعات - ' + custs[2], 'Sales Revenue', 70000);
+  add(0, 18, 'مبيعات - ' + custs[3], 'Sales Revenue', 50000);
+  add(0, 4, 'شراء بضاعة - ' + N.sup1, 'Cost of Goods Sold', -30000);
+  add(0, 14, 'شراء بضاعة - ' + N.sup2, 'Cost of Goods Sold', -24000);
   add(0, 1, 'رواتب الشهر', 'Salaries & Wages', -38000);
   add(0, 2, 'إيجار المقر', 'Rent & Utilities', -18000);
   add(0, 8, 'حملة إعلانات', 'Marketing', -12000);
@@ -2930,13 +3036,13 @@ function buildDemoData(){
   let n = 1;
   const O = (kind, party, note, amount, off, status) => ({id: 'demo' + (n++), kind: kind, party: party, note: note, amount: amount, due_date: iso(off), status: status || 'open'});
   const obls = [
-    O('receivable', 'شركة النور للتجارة', 'فاتورة متأخرة', 60000, -12),
-    O('receivable', 'مجموعة الأهرام', 'دفعة من العقد', 125000, 10),
-    O('receivable', 'شركة الواحة', 'فاتورة اتحصّلت', 60000, -40, 'paid'),
-    O('receivable', 'معرض النيل', 'دفعة مقدّمة اتحصّلت', 45000, -25, 'paid'),
-    O('payable', 'مورد الدلتا', 'فاتورة بضاعة', 30000, 15),
-    O('payable', 'مورد القاهرة', 'فاتورة بضاعة', 15000, 5),
-    O('tax', 'مصلحة الضرائب', 'ضريبة القيمة المضافة', 12000, 6),
+    O('receivable', custs[0], 'فاتورة متأخرة', 60000, -12),
+    O('receivable', custs[1], 'دفعة من العقد', 125000, 10),
+    O('receivable', custs[5], 'فاتورة اتحصّلت', 60000, -40, 'paid'),
+    O('receivable', custs[2], 'دفعة مقدّمة اتحصّلت', 45000, -25, 'paid'),
+    O('payable', N.sup1, 'فاتورة بضاعة', 30000, 15),
+    O('payable', N.sup2, 'فاتورة بضاعة', 15000, 5),
+    O('tax', N.tax, DEMO_CUR === 'SAR' ? 'ضريبة القيمة المضافة ١٥٪' : 'ضريبة القيمة المضافة', 12000, 6),
     O('upcoming', 'مالك المقر', 'قسط الصيانة', 8500, 14)
   ];
   const bases = ['كرتونة تغليف','علبة هدايا','شنطة ورق','ملصقات منتجات','زجاجة 500 مل','غطاء بلاستيك','شريط لاصق','مواد خام (أ)','مواد خام (ب)','عبوة 1 لتر','كيس شحن','حشو تغليف','بطاقة تعريف','منتج جاهز (س)','منتج جاهز (ص)','قطع غيار'];
@@ -2963,7 +3069,7 @@ function buildDemoData(){
     {id: 'fa3', company_id: 'demo', name: 'أجهزة كمبيوتر للمكتب', purchase_date: iso(-150), cost: 60000, accumulated_depreciation: 25000, note: '3 أجهزة + شبكة', created_at: new Date().toISOString()}
   ];
   return {
-    companies: [{name: 'شركة تدفق (عرض تجريبي)'}],
+    companies: [{name: demoSet().company + ' (عرض تجريبي)', currency: DEMO_CUR}],
     company_metrics: [{company_id: 'demo', cash_on_hand: cash, burn_rate: 56000, runway_months: 4.5, opening_cash: cash - total}],
     transactions: tx.sort((a, b) => a.tx_date < b.tx_date ? -1 : 1),
     obligations: obls, inventory_items: items, data_sources: src, fixed_assets: fa
@@ -3354,7 +3460,7 @@ function tplDownloadXlsx(){
 /* ---- بيانات العرض التجريبي للمنتجات (وهمية) ---- */
 function buildDemoSales(){
   const now = new Date(), tdy = now.getDate(), mk = (b) => { const d = new Date(now.getFullYear(), now.getMonth() - b, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const custs = ['شركة النور للتجارة', 'مجموعة الأهرام', 'معرض النيل', 'متجر الأمل', 'مصنع الدلتا', 'شركة الواحة'];
+  const custs = demoSet().custs;
   const prevQ = [0.85, 1.0, 1.0, 1.05, 1.0, 1.0, 1.25, 1.5, 1.25], prevU = [1, 1, 1, 1, 1, 1, 0.9, 1, 0.9];
   const out = [];
   DEMO_PRODUCT_SALES.forEach((p, i) => {
@@ -3515,7 +3621,7 @@ function demoAsk(q){
     [/مصروف|بند|اكبر|أكبر/, 'أكبر بند مصروفات الشهر ده هو تكلفة البضاعة: 54,000 ج.م، يعني 38% من إجمالي المصروفات (142,000 ج.م). بعده الرواتب 38,000 (27%) وبعدها الإيجار 18,000 (13%).'],
     [/ربح|68/, 'صافي الربح 68,000 ج.م هو الإيرادات (210,000) ناقص المصروفات (142,000). هامش الربح حوالي 32.4%.'],
     [/التزام|سدد|مستحق|ضريب/, 'أيوه تقدر. النقدية 250,000 ج.م، والمطلوب منك 65,500 (موردين 45,000 + ضرائب 12,000 + التزام جاي 8,500). هيفضل معاك 184,500 قبل ما تحصّل 185,000 مستحقة ليك، منها 60,000 متأخرة.'],
-    [/ربح|زود|زيادة|تحسين|وفر/, 'أسرع حاجتين: (1) حصّل الـ 60,000 ج.م المتأخرة عند شركة النور. (2) لو قلّلت تكلفة البضاعة 5% هتوفر حوالي 2,700 ج.م في الشهر من غير ما تأثر على المبيعات.']
+    [/ربح|زود|زيادة|تحسين|وفر/, 'أسرع حاجتين: (1) حصّل الـ 60,000 ج.م المتأخرة عند مؤسسة الفيصل. (2) لو قلّلت تكلفة البضاعة 5% هتوفر حوالي 2,700 ج.م في الشهر من غير ما تأثر على المبيعات.']
   ];
   let ans = localAsk(q); if (!ans) for (const [re, t] of A) { if (re.test(q)) { ans = t; break; } }
   if (!ans) ans = 'ده عرض تجريبي، والمساعد بيرد على أسئلة جاهزة. جرّب واحد من الأسئلة اللي فوق. في حسابك الفعلي بيجاوب على أي سؤال عن أرقام شركتك.';
@@ -3530,6 +3636,16 @@ function orderForWidth(){
   else { if (card.nextElementSibling !== grid) parent.insertBefore(card, grid); }
 }
 window.addEventListener('resize', function(){ clearTimeout(window.__ordT); window.__ordT = setTimeout(orderForWidth, 150); });
+function setDemoCur(code){
+  DEMO_CUR = CUR_SYM[code] ? code : 'EGP';
+  CUR = DEMO_CUR;
+  setCurrency(DEMO_CUR);
+  enterDemo();
+}
+function demoTryIt(){
+  const h = document.querySelector('#app > header');
+  if (h) h.scrollIntoView({behavior:'smooth', block:'start'});
+}
 function setDemoUi(on){
   document.querySelectorAll('.demoOnly').forEach(e => e.classList.toggle('hidden', !on));
   const ch = $('demoAskChips'); if (ch) ch.classList.toggle('hidden', !on);
@@ -3538,11 +3654,16 @@ function setDemoUi(on){
   const wipe = $('wipeBtn'); if (wipe) wipe.classList.toggle('hidden', on || (window.curRole && window.curRole !== 'gm'));
   const out = document.querySelector('button[onclick="signOut()"]'); if (out) out.classList.toggle('hidden', on);
   const wb = $('demoBadge'); if (wb) wb.classList.toggle('hidden', !on);
+  const intro = $('demoIntro'); if (intro) intro.classList.toggle('hidden', !on);
+  const hd = document.querySelector('#app > header');
+  if (hd) { hd.classList.toggle('md:sticky', !on); hd.classList.toggle('md:top-0', !on); }
+  document.querySelectorAll('.curTok').forEach(e => { e.textContent = curSym(); });
+  curWatch(true);   /* المراقب شغال في الوضعين: أي إعادة رسم بتتحول لعملة الشركة على طول */
   if (on) { const cw = $('companySwitchWrap'); if (cw) cw.style.display = 'none'; }
-  document.querySelectorAll('#demoWaBtn, .demoWa').forEach(a => { a.href = WA_LINK; });
+  document.querySelectorAll('#demoWaBtn, .demoWa, #demoWaFoot').forEach(a => { a.href = WA_LINK; });
 }
 function enterDemo(){
-  kpiCleared = false; DEMO = true; sb = makeDemoClient(); companyId = 'demo'; memberships = [];
+  kpiCleared = false; DEMO = true; CUR = DEMO_CUR; sb = makeDemoClient(); companyId = 'demo'; memberships = [];
   setDemoUi(true); show('app'); orderForWidth();
   load().then((t) => { if (t !== loadSeq) return; updateHero(); if (!txDetailsOpen) toggleTxDetails(); if (!oblDetailsOpen) toggleOblDetails(); if (!invDetailsOpen) toggleInvDetails(); if (!catDetailsOpen) toggleCatDetails(); });
 }
@@ -3553,6 +3674,24 @@ function showLogin(){
 
 /* ===== اشتراكي: باقة الحساب + التحويل اليدوي ===== */
 let mySubLoaded = false, mySubBusy = false;
+let PLAN_PRICES = null;   /* {normal:{EGP:{m,y},...}, pro:{...}} من جدول plan_prices */
+async function loadPlanPrices(){
+  if (PLAN_PRICES) return PLAN_PRICES;
+  try {
+    const r = await sb.from('plan_prices').select('plan_code, currency, price_monthly, price_annual');
+    if (r.error) throw r.error;
+    const out = {normal: {}, pro: {}};
+    (r.data || []).forEach(x => { (out[x.plan_code] = out[x.plan_code] || {})[x.currency] = {m: Number(x.price_monthly), y: Number(x.price_annual)}; });
+    PLAN_PRICES = out;
+  } catch (e) { PLAN_PRICES = {normal: {}, pro: {}}; }
+  return PLAN_PRICES;
+}
+/* سعر الباقة بعملة الشركة، ولو مش موجود بنرجع للمبلغ المسجل على الاشتراك */
+function subPrice(sub){
+  const p = PLAN_PRICES && PLAN_PRICES[sub.plan_code] && PLAN_PRICES[sub.plan_code][CUR];
+  if (p) return sub.billing_cycle === 'annual' ? p.y : p.m;
+  return Number(sub.amount_egp || 0);
+}
 const PLAN_AR = {normal: 'عادي', pro: 'Pro'};
 const SUB_STATUS_AR = {active: 'نشط', trialing: 'تجربة', past_due: 'متأخر', canceled: 'ملغي'};
 const PROOF_AR = {whatsapp: 'واتساب', email: 'إيميل', in_app: 'من جوه المنصة', other: 'حسب تعليمات إدارة تدفق'};
@@ -3560,7 +3699,8 @@ const OWNER_DASH_URL = 'https://ahmed-costpulse.github.io/tadaffuq-super-admin/'
 function mySubDemoData(){
   var end = new Date(Date.now() + 8 * 864e5).toISOString();
   return {
-    sub: {company_name: 'شركة النور للتجارة', plan_code: 'pro', billing_cycle: 'monthly', amount_egp: 800,
+    sub: {company_name: demoSet().company, plan_code: 'pro', billing_cycle: 'monthly',
+          amount_egp: ({EGP: 800, SAR: 79, USD: 21})[DEMO_CUR] || 800,
           status: 'active', current_period_end: end, trial_ends_at: null, cancel_at_period_end: false,
           max_businesses: 3, max_devices: 6, max_devices_total: 6},
     pay: {instapay_address: '01016503763', wallet_number: '01016503763', proof_channel: 'whatsapp',
@@ -3586,6 +3726,7 @@ async function loadMySub(){
   var body = $('mySubBody');
   try {
     if (DEMO) { var d = mySubDemoData(); renderMySub(d.sub, d.pay, false); mySubLoaded = true; return; }
+    await loadPlanPrices();
     var sres = await sb.rpc('get_my_subscription');
     var pres = await sb.rpc('get_payment_instructions');
     var row = sres && sres.data ? (Array.isArray(sres.data) ? (sres.data[0] || null) : sres.data) : null;
@@ -3645,7 +3786,7 @@ function renderMySub(sub, pay, owner){
   html += '<div class="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-4 flex flex-wrap items-center justify-between gap-3">' +
       '<div>' +
         '<div class="text-xs font-bold text-indigo-700">باقة ' + plan + ' · ' + cycle + '</div>' +
-        '<div class="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">' + fmt(sub.amount_egp || 0) + ' <span class="text-xs font-bold text-slate-500">ج.م / ' + (sub.billing_cycle === 'annual' ? 'سنة' : 'شهر') + '</span></div>' +
+        '<div class="text-2xl font-extrabold text-slate-900 tabular-nums mt-1">' + fmt(subPrice(sub)) + ' <span class="text-xs font-bold text-slate-500"><span class="curTok">' + curSym() + '</span> / ' + (sub.billing_cycle === 'annual' ? 'سنة' : 'شهر') + '</span></div>' +
         '<div class="text-[11px] font-bold text-slate-500 mt-1">الباقة دي محددة من إدارة تدفق، ومش بتتغير من هنا.</div>' +
       '</div>' +
       '<span class="text-[11px] font-extrabold px-3 py-1 rounded-full border ' + statusCls + '">' + status + '</span>' +
@@ -3669,13 +3810,13 @@ function renderMySub(sub, pay, owner){
   html += '<div class="rounded-2xl border border-slate-200 bg-white p-4 space-y-1">' +
       '<div class="flex items-center justify-between gap-2 mb-1"><h3 class="text-sm font-extrabold text-slate-900">التحويل اليدوي</h3><span class="text-[11px] font-bold text-slate-500">مفيش خصم تلقائي</span></div>' +
       '<p class="text-[11px] font-bold text-slate-500 leading-relaxed mb-1">حوّل المبلغ على انستا باي أو فودافون كاش، وابعت صورة التحويل على واتساب.</p>' +
-      mySubRow('المبلغ المطلوب', fmt(sub.amount_egp || 0) + ' ج.م') +
+      mySubRow('المبلغ المطلوب', fmt(subPrice(sub)) + ' ' + curSym()) +
       (p.instapay_address ? mySubRow('انستا باي', p.instapay_address, p.instapay_address) : mySubRow('انستا باي', '<span class="text-amber-700 text-xs">لسه محتاج يتحدد</span>')) +
       (p.wallet_number ? mySubRow('فودافون كاش', p.wallet_number, p.wallet_number) : mySubRow('فودافون كاش', '<span class="text-amber-700 text-xs">لسه محتاج يتحدد</span>')) +
       (same ? '<div class="text-[11px] font-bold text-slate-400 pt-1">نفس الرقم للاتنين.</div>' : '') +
       mySubRow('إثبات الدفع', proofLine || '<span class="text-amber-700 text-xs">لسه محتاج يتحدد</span>') +
       '<ol class="list-decimal pr-5 text-xs font-bold text-slate-600 space-y-1 mt-2">' +
-        '<li>حوّل ' + fmt(sub.amount_egp || 0) + ' ج.م على انستا باي أو فودافون كاش على الرقم اللي فوق.</li>' +
+        '<li>حوّل ' + fmt(subPrice(sub)) + ' ' + curSym() + ' على انستا باي أو فودافون كاش على الرقم اللي فوق.</li>' +
         '<li>صوّر إيصال التحويل، وسجّل رقم العملية لو ظاهر.</li>' +
         '<li>ابعت الصورة ' + (proofName ? 'على ' + proofName : 'لإدارة تدفق') + ' مع اسم شركتك ورقم العملية.</li>' +
       '</ol>' +
