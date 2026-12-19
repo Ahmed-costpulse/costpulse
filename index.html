@@ -636,7 +636,7 @@
           <input id="invSearch" oninput="renderInventory()" placeholder="ابحث عن صنف" class="sm:col-span-2 border border-slate-300 rounded-xl px-3.5 py-2 text-sm">
           <select id="invFilter" onchange="renderInventory()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"><option value="all">كل الأصناف</option><option value="low">تحت حد الطلب</option><option value="zero">خلصانة (كمية صفر)</option></select>
         </div>
-        <div class="overflow-x-auto"><table class="w-full text-right text-xs tabular-nums"><thead class="bg-slate-50 text-slate-600"><tr><th class="p-2.5 rounded-r-lg">الصنف</th><th class="p-2.5">الكمية</th><th class="p-2.5">حد الطلب</th><th class="p-2.5">القيمة</th><th class="p-2.5 rounded-l-lg">الحالة</th></tr></thead><tbody id="invBody" class="divide-y divide-slate-100"></tbody></table></div>
+        <div class="overflow-x-auto"><table class="w-full text-right text-xs tabular-nums"><thead class="bg-slate-50 text-slate-600"><tr><th class="p-2.5 rounded-r-lg">الصنف</th><th class="p-2.5">الكمية</th><th class="p-2.5">حد الطلب</th><th class="p-2.5">القيمة</th><th class="p-2.5">النوع</th><th class="p-2.5 rounded-l-lg">الحالة</th></tr></thead><tbody id="invBody" class="divide-y divide-slate-100"></tbody></table></div>
         <button id="invMore" onclick="invShowAll()" class="hidden bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl text-xs font-bold">عرض الكل</button>
       </div>
     </div>
@@ -1872,7 +1872,7 @@ function normRow(r, m, order){
     if (!isNaN(d) || !isNaN(c)) amount = (isNaN(c) ? 0 : Math.abs(c)) - (isNaN(d) ? 0 : Math.abs(d));
   }
   const tv = String(g(m.type) === undefined ? '' : g(m.type)).trim();
-  const type = /expense|مصروف|مدين|سحب|خارج|صادر/i.test(tv) ? 'Expense' : (/income|إيراد|ايراد|دائن|إيداع|ايداع|داخل|وارد/i.test(tv) ? 'Income' : '');
+  const type = /expense|مصروف|مدين|سحب|خارج|صادر/i.test(tv) ? 'Expense' : (/income|إيراد|ايراد|دائن|إيداع|ايداع|داخل|وارد|دخل/i.test(tv) ? 'Income' : '');
   if (!date || !desc || !isFinite(amount)) return null;
   return {date: date, desc: desc, amount: Math.round(amount * 100) / 100, type: type, cat: (REV_AR[String(g(m.cat) === undefined ? '' : g(m.cat)).trim()] || String(g(m.cat) === undefined ? '' : g(m.cat)).trim()) || autoCat(desc, type === 'Income' ? true : (type === 'Expense' ? false : amount > 0)), ref: String(g(m.ref) === undefined ? '' : g(m.ref)).trim()};
 }
@@ -2173,12 +2173,20 @@ function guessKind(head){
   if (has(/(التاريخ|date)/i) && has(/(البيان|الوصف|description|desc|المبلغ|amount)/i)) return 'tx';
   return '';
 }
+function invTypeOf(v){
+  const s = String(v === undefined || v === null ? '' : v).trim();
+  if (!s) return null;
+  if (/^(إنتاجي|انتاجي|منتج|تام|finished|fg)$/i.test(s)) return 'finished';
+  if (/^(خام|خامات|مواد خام|raw|rm)$/i.test(s)) return 'raw';
+  return null;
+}
 function normInv(r, m){
   const g = i => (i < 0 ? '' : r[i]), str = v => String(v === undefined || v === null ? '' : v).trim();
   const i = str(g(m.item)).slice(0, 80), q = toNum(g(m.qty)), c = toNum(g(m.cost));
   if (!i || !isFinite(q) || !isFinite(c) || q < 0 || c < 0) return null;
   const p = m.price >= 0 ? toNum(g(m.price)) : NaN, mn = m.min >= 0 ? toNum(g(m.min)) : NaN;
-  return {i: i, q: q, c: c, p: isFinite(p) ? p : null, m: isFinite(mn) ? mn : null};
+  const t = m.type >= 0 ? invTypeOf(g(m.type)) : null;
+  return {i: i, q: q, c: c, p: isFinite(p) ? p : null, m: isFinite(mn) ? mn : null, t: t};
 }
 let invItems = [], invAll = false, invDetailsOpen = false;
 function invTemplate(){
@@ -2203,7 +2211,7 @@ function renderInventory(){
     ['invVal', 'invCnt', 'invLow', 'invDays'].forEach(i => { $(i).textContent = '-'; }); $('invDaysSub').textContent = ''; $('invCntSub').textContent = '';
     if (invDetailsOpen) {
       const body = $('invBody'); body.textContent = ''; $('invMore').classList.add('hidden');
-      const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 5; td.className = 'p-4 text-center text-slate-400'; td.textContent = 'مفيش مخزون لسه. نزّل القالب، املاه، وارفعه.'; tr.appendChild(td); body.appendChild(tr);
+      const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.className = 'p-4 text-center text-slate-400'; td.textContent = 'مفيش مخزون لسه. نزّل القالب، املاه، وارفعه.'; tr.appendChild(td); body.appendChild(tr);
     }
     updateExecutiveInsights();
     return;
@@ -2211,7 +2219,14 @@ function renderInventory(){
   const val = x => Number(x.qty) * Number(x.unit_cost), total = invItems.reduce((a, x) => a + val(x), 0);
   const isLow = x => x.min_qty !== null && x.min_qty !== undefined && Number(x.qty) <= Number(x.min_qty);
   const low = invItems.filter(isLow), zero = invItems.filter(x => Number(x.qty) === 0);
-  $('invVal').textContent = fmt(total) + ' ج.م'; $('invCnt').textContent = invItems.length; $('invCntSub').textContent = zero.length ? zero.length + ' خلصانة' : ''; $('invLow').textContent = low.length;
+  $('invVal').textContent = fmt(total) + ' ج.م'; $('invCnt').textContent = invItems.length;
+  const tsum = {finished: 0, raw: 0, none: 0};
+  invItems.forEach(x => { const kk = x.item_type === 'finished' ? 'finished' : (x.item_type === 'raw' ? 'raw' : 'none'); tsum[kk] += val(x); });
+  const tparts = [];
+  if (tsum.finished) tparts.push('إنتاجي ' + fmt(tsum.finished));
+  if (tsum.raw) tparts.push('خام ' + fmt(tsum.raw));
+  if (tsum.none) tparts.push('غير محدد ' + fmt(tsum.none));
+  $('invCntSub').textContent = [zero.length ? zero.length + ' خلصانة' : '', tparts.join(' · ')].filter(Boolean).join(' · '); $('invLow').textContent = low.length;
   const by = {}; allTx.forEach(t => { if (t.category === 'Cost of Goods Sold' && Number(t.amount) < 0) { const k = t.tx_date.slice(0, 7); by[k] = (by[k] || 0) - Number(t.amount); } });
   const ks = Object.keys(by).sort().slice(-3), cogs = ks.length ? ks.reduce((a, k) => a + by[k], 0) / ks.length : 0;
   if (cogs > 0) { $('invDays').textContent = Math.round(total / (cogs / 30)) + ' يوم'; $('invDaysSub').textContent = 'تقدير من متوسط مشتريات البضاعة في كشف الحساب (آخر 3 شهور)'; }
@@ -2225,10 +2240,10 @@ function renderInventory(){
     const cap = invAll ? list.length : 15;
     list.slice(0, cap).forEach(x => {
       const lowX = isLow(x), tr = document.createElement('tr');
-      [x.item, Number(x.qty), x.min_qty === null || x.min_qty === undefined ? '-' : Number(x.min_qty), fmt(val(x)), Number(x.qty) === 0 ? 'خلصان' : (lowX ? 'تحت حد الطلب' : 'تمام')].forEach((v, i) => { const td = document.createElement('td'); td.className = 'p-2.5' + (i === 4 && (lowX || Number(x.qty) === 0) ? ' text-amber-700 font-bold' : ''); td.textContent = v; tr.appendChild(td); });
+      [x.item, Number(x.qty), x.min_qty === null || x.min_qty === undefined ? '-' : Number(x.min_qty), fmt(val(x)), (x.item_type === 'finished' ? 'إنتاجي' : (x.item_type === 'raw' ? 'خام' : '—')), Number(x.qty) === 0 ? 'خلصان' : (lowX ? 'تحت حد الطلب' : 'تمام')].forEach((v, i) => { const td = document.createElement('td'); td.className = 'p-2.5' + (i === 4 && (lowX || Number(x.qty) === 0) ? ' text-amber-700 font-bold' : ''); td.textContent = v; tr.appendChild(td); });
       body.appendChild(tr);
     });
-    if (!list.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 5; td.className = 'p-4 text-center text-slate-400'; td.textContent = 'مفيش أصناف مطابقة.'; tr.appendChild(td); body.appendChild(tr); }
+    if (!list.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.className = 'p-4 text-center text-slate-400'; td.textContent = 'مفيش أصناف مطابقة.'; tr.appendChild(td); body.appendChild(tr); }
     $('invMore').classList.toggle('hidden', invAll || list.length <= cap); $('invMore').textContent = 'عرض الكل (' + list.length + ')';
   }
   updateExecutiveInsights();
@@ -2318,19 +2333,19 @@ function openMapper(){
   $('mapper').classList.remove('hidden'); renderPreview(); $('mapper').scrollIntoView({behavior: 'smooth'});
 }
 function curMap(){ const m = {}; fieldsNow().forEach(([k]) => { m[k] = Number($('map_' + k).value); }); return m; }
-const OBL_KIND_OK = ['لينا', 'علينا', 'ضريبة', 'التزام', 'receivable', 'payable', 'tax', 'upcoming'];
+const OBL_KIND_OK = ['عميل', 'مورد', 'لينا', 'علينا', 'ضريبة', 'التزام', 'receivable', 'payable', 'tax', 'upcoming'];
 const OBL_ST_OK = ['مفتوح', 'مدفوع', 'open', 'paid'];
-const TX_TYPE_OK = ['إيداع', 'ايداع', 'داخل', 'وارد', 'إيراد', 'ايراد', 'دائن', 'income', 'مصروف', 'مدين', 'سحب', 'خارج', 'صادر', 'expense'];
+const TX_TYPE_OK = ['دخل', 'إيداع', 'ايداع', 'داخل', 'وارد', 'إيراد', 'ايراد', 'دائن', 'income', 'مصروف', 'مدين', 'سحب', 'خارج', 'صادر', 'expense'];
 function validateRow(kind, r, m){
   const g = k => (m[k] === undefined || m[k] < 0) ? '' : String(r[m[k]] === undefined || r[m[k]] === null ? '' : r[m[k]]).trim();
   const err = [];
   if (kind === 'obl') {
-    const kv = g('kind'); if (kv && OBL_KIND_OK.indexOf(kv.toLowerCase()) < 0) err.push({field: 'النوع', value: kv, allowed: 'لينا، علينا، ضريبة، التزام'});
+    const kv = g('kind'); if (kv && OBL_KIND_OK.indexOf(kv.toLowerCase()) < 0) err.push({field: 'النوع', value: kv, allowed: 'عميل، مورد، ضريبة، التزام'});
     const sv = g('status'); if (sv && OBL_ST_OK.indexOf(sv.toLowerCase()) < 0) err.push({field: 'الحالة', value: sv, allowed: 'مفتوح، مدفوع'});
   } else if (kind === 'sales' || kind === 'purchases') {
     const pv = g('pay'); if (pv && TPL_PAY_LIST.indexOf(pv) < 0) err.push({field: 'الدفع', value: pv, allowed: TPL_PAY_LIST.join('، ')});
   } else if (kind === 'tx') {
-    const tv = g('type'); if (tv && TX_TYPE_OK.indexOf(tv.toLowerCase()) < 0) err.push({field: 'النوع', value: tv, allowed: 'إيداع أو مصروف'});
+    const tv = g('type'); if (tv && TX_TYPE_OK.indexOf(tv.toLowerCase()) < 0) err.push({field: 'النوع', value: tv, allowed: 'دخل أو مصروف'});
   }
   return {err: err};
 }
@@ -2447,6 +2462,8 @@ async function mapUpload(){
     if (kindNow() === 'inv') {
       if (res.out.length > 5000) throw new Error('Max 5000 rows');
       const r = await sb.rpc('replace_inventory', {p_company: companyId, p_rows: res.out}); if (r.error) throw new Error(r.error.message); data = r.data;
+      const typed = res.out.filter(x => x.t);
+      for (const it of typed) { try { await sb.from('inventory_items').update({item_type: it.t}).eq('company_id', companyId).eq('item', it.i); } catch (e) {} }
       text = 'تم تحديث المخزون: اتمسح ' + data.deleted + ' واتضاف ' + data.inserted + ' صنف';
       try { await markManual('inv'); } catch (e) {}
     } else if (kindNow() === 'sales' || kindNow() === 'purchases') {
@@ -3049,6 +3066,7 @@ function buildDemoData(){
   const grades = ['صغير','وسط','كبير'];
   const items = [];
   for (let i = 0; i < 48; i++) items.push({id: 'i' + i, item: bases[i % 16] + ' - ' + grades[Math.floor(i / 16)], qty: 20 + (i * 7) % 60, unit_cost: 100 + (i * 37) % 400, min_qty: 0});
+  items.forEach((x, i) => { x.item_type = (i < 16 ? 'raw' : 'finished'); });
   const T0 = items.reduce((a, x) => a + x.qty * x.unit_cost, 0), k = 180000 / T0;
   items.forEach(x => { x.unit_cost = Math.max(10, Math.round(x.unit_cost * k)); x.min_qty = Math.floor(x.qty * 0.3); });
   const last = items[47]; last.qty = 1; last.unit_cost = 1; last.min_qty = 0;
@@ -3207,7 +3225,7 @@ function localAsk0(q){
   return L.join('\n');
 }
 
-const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "اسم العميل,رقم الفاتورة,تاريخ الفاتورة,تاريخ الاستحقاق,الإجمالي,المدفوع,المتبقي,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,سعر الشراء,سعر البيع,حد الطلب\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"]};
+const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "اسم العميل,رقم الفاتورة,تاريخ الفاتورة,تاريخ الاستحقاق,الإجمالي,المدفوع,المتبقي,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,سعر الشراء,سعر البيع,حد الطلب,النوع\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"]};
 
 /* ===== المبيعات والمشتريات: بيدخلها صاحب الحساب وبتتخزن على الجهاز ده بس ===== */
 const SPECS = {
@@ -3410,10 +3428,13 @@ function tplDownload(){ return tplDownloadXlsx(); }
 
 /* ---- نفس القالب بصيغة xlsx + قايمة منسدلة على عمود طريقة الدفع ---- */
 const TPL_PAY_LIST = ['نقدي', 'تحويل بنكي', 'شيك', 'محفظة', 'أجل'];
+const TPL_TX_TYPE_LIST = ['دخل', 'مصروف'];
+const TPL_INV_TYPE_LIST = ['إنتاجي', 'خام'];
 const TPL_PAY_RE = /^(الدفع|طريقة الدفع|payment)$/i;
 const TPL_DD = {
-  '1': {'طريقة الدفع': TPL_PAY_LIST},
-  '2': {'النوع': ['لينا', 'علينا', 'ضريبة', 'التزام'], 'الحالة': ['مفتوح', 'مدفوع']},
+  '1': {'طريقة الدفع': TPL_PAY_LIST, 'النوع': TPL_TX_TYPE_LIST},
+  '3': {'النوع': TPL_INV_TYPE_LIST},
+  '2': {'النوع': ['عميل', 'مورد', 'ضريبة', 'التزام'], 'الحالة': ['مفتوح', 'مدفوع']},
   '4': {'الدفع': TPL_PAY_LIST},
   '5': {'الدفع': TPL_PAY_LIST}
 };
