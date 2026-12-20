@@ -821,6 +821,7 @@ function setCurrency(code, opts){
 }
 let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
 let DS = null, capList = [];
+const ROW_CAP = 1000; // أقصى عدد صفوف بيرجعه الـAPI في الطلب الواحد
 let lastGpByMonth = {}, loadSeq = 0, kpiCleared = false;
 let companyId = null, companyName = '', chart = null, allTx = [], chartIE = null, chartCat = null;
 let memberships = [], switchingCompany = false, accountLimit = 1;
@@ -1748,8 +1749,8 @@ async function loadInner(){
   const {data: m} = await sb.from('company_metrics').select('*').eq('company_id', companyId).single();
   DS = null; capList = []; renderCapBanner();
   try { const dsr = await sb.rpc('dashboard_summary', {p_company: companyId}); if (!dsr.error && dsr.data) DS = dsr.data; } catch (e) { DS = null; }
-  const {data: txRaw} = await sb.from('transactions').select('tx_date,description,category,amount').eq('company_id', companyId).order('tx_date', {ascending: false}).limit(5000);
-  if ((txRaw || []).length >= 5000) capWarn('الحركات');
+  const {data: txRaw} = await sb.from('transactions').select('tx_date,description,category,amount').eq('company_id', companyId).order('tx_date', {ascending: false}).limit(ROW_CAP);
+  if ((txRaw || []).length >= ROW_CAP) capWarn('الحركات');
   const tx = (txRaw || []).slice().reverse();
   await loadSalesRows();
   const cash = DS ? Number(DS.cash || 0) : Number((m && m.cash_on_hand) || 0); let burn = DS ? Number(DS.burn || 0) : Number((m && m.burn_rate) || 0); curCash = cash;
@@ -1820,7 +1821,7 @@ async function loadInner(){
   const hLbl = $('hProfitLbl'); if (hLbl) hLbl.textContent = (hasGP || DS) ? 'صافي الربح لحد دلوقتي' : 'صافي حركة الكاش';
   const kp = $('kProfit'); kp.textContent = (pKey || DS) ? (cardProfit > 0 ? '+' : '') + fmt(cardProfit) + ' ج.م' : '-'; kp.className = 'text-2xl font-extrabold mt-1.5 ' + ((pKey || DS) ? (cardProfit >= 0 ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-900');
   $('kProfitSub').textContent = (DS && DS.months && DS.months.length)
-    ? ('من أول يوم لحد النهاردة · مجموع ' + DS.months.length + ' شهر · آخر شهر فيه مبيعات: ' + (pKey || '—') + ' (' + (pVal > 0 ? '+' : '') + fmt(pVal) + ' ج.م)')
+    ? ('من أول يوم لحد النهاردة · مجموع ' + monthsWord(DS.months.length) + ' · آخر شهر فيه مبيعات: ' + (pKey || '—') + ' (' + (pVal > 0 ? '+' : '') + fmt(pVal) + ' ج.م)')
     : (pKey
         ? (DEMO
             ? 'شهر ' + pKey + ' · بعد تكلفة البضاعة والمصاريف' + (oiLast > 0 ? ' وإيرادات أخرى ' + fmt(oiLast) : '')
@@ -1921,9 +1922,9 @@ const oblAmountText = (o, paidRow) => {
   return fmt(rem) + ' ج.م';
 };
 async function loadObl(){
-  const r = await sb.from('obligations').select('*').eq('company_id', companyId).in('status', ['open', 'paid']).order('due_date', {ascending: false, nullsFirst: false}).limit(1000);
+  const r = await sb.from('obligations').select('*').eq('company_id', companyId).in('status', ['open', 'paid']).order('due_date', {ascending: false, nullsFirst: false}).limit(ROW_CAP);
   if (r.error) throw new Error(r.error.message);
-  if ((r.data || []).length >= 1000) capWarn('المستحقات');
+  if ((r.data || []).length >= ROW_CAP) capWarn('المستحقات');
   obl = (r.data || []).slice().reverse(); $('oblMsg').className = 'text-xs'; $('oblMsg').textContent = ''; renderObl();
 }
 function renderObl(){
@@ -2227,7 +2228,7 @@ function invTemplate(){
 }
 function invShowAll(){ invAll = true; renderInventory(); }
 async function loadInventory(){
-  const r = await sb.from('inventory_items').select('*').eq('company_id', companyId).limit(5000); if (r.error) throw new Error(r.error.message); if ((r.data || []).length >= 5000) capWarn('المخزون');
+  const r = await sb.from('inventory_items').select('*').eq('company_id', companyId).limit(ROW_CAP); if (r.error) throw new Error(r.error.message); if ((r.data || []).length >= ROW_CAP) capWarn('المخزون');
   fillExtraBoxes(); fsInit(); odInit(); invItems = r.data || []; $('invMsg').className = 'text-xs'; $('invMsg').textContent = ''; renderInventory();
 }
 function toggleInvDetails(){
@@ -2394,7 +2395,8 @@ function validateRow(kind, r, m){
   const g = k => (m[k] === undefined || m[k] < 0) ? '' : String(r[m[k]] === undefined || r[m[k]] === null ? '' : r[m[k]]).trim();
   const err = [];
   const dOrd = ($('dateOrder') && $('dateOrder').value) || 'dmy';
-  ['d', 'due'].forEach(function(dk){ const raw = g(dk); if (raw && !toDate(raw, dOrd)) err.push({field: 'التاريخ', value: raw, allowed: 'التاريخ ده مش موجود في التقويم — اكتبه صح (يوم/شهر/سنة)'}); });
+  const dKeys = (kind === 'tx') ? ['date'] : ['d', 'due'];
+  dKeys.forEach(function(dk){ const raw = g(dk); if (raw && !toDate(raw, dOrd)) err.push({field: 'التاريخ', value: raw, allowed: 'التاريخ ده مش موجود في التقويم — اكتبه صح (يوم/شهر/سنة)'}); });
   if (kind === 'obl') {
     const kv = g('kind');
     const cashWord = /^(دخل|مصروف|إيداع|ايداع|سحب|وارد|صادر|إيراد|ايراد|income|expense)$/i.test(kv);
@@ -2526,8 +2528,16 @@ async function mapUpload(){
       if (res.out.length > 5000) throw new Error('Max 5000 rows');
       const r = await sb.rpc('replace_inventory', {p_company: companyId, p_rows: res.out}); if (r.error) throw new Error(r.error.message); data = r.data;
       const typed = res.out.filter(x => x.t);
-      for (const it of typed) { try { await sb.from('inventory_items').update({item_type: it.t}).eq('company_id', companyId).eq('item', it.i); } catch (e) {} }
+      const ITEM_TYPE_DB = {'إنتاجي': 'finished', 'خام': 'raw', 'finished': 'finished', 'raw': 'raw'};
+      const typeFail = [];
+      for (const it of typed) {
+        const dbType = ITEM_TYPE_DB[String(it.t).trim()];
+        if (!dbType) { typeFail.push(String(it.i) + ' (نوع مش معروف: ' + String(it.t) + ')'); continue; }
+        const up = await sb.from('inventory_items').update({item_type: dbType}).eq('company_id', companyId).eq('item', it.i);
+        if (up.error) typeFail.push(String(it.i) + ' (' + up.error.message + ')');
+      }
       text = 'تم تحديث المخزون: اتمسح ' + data.deleted + ' واتضاف ' + data.inserted + ' صنف';
+      if (typeFail.length) throw new Error('الأصناف اتحفظت، لكن نوع ' + typeFail.length + ' صنف مش اتحفظ: ' + typeFail.join('، ') + ' — جرّب ترفع الملف تاني.');
       try { await markManual('inv'); } catch (e) {}
     } else if (kindNow() === 'sales' || kindNow() === 'purchases') {
       const k = kindNow();
@@ -3570,10 +3580,11 @@ function renderCapBanner(){
   }
   if (!capList.length) { el.classList.add('hidden'); el.textContent = ''; return; }
   el.classList.remove('hidden');
-  el.textContent = 'البيانات أكبر من الحد اللي بيتحمّل للعرض (' + capList.join('، ') + '). الأرقام الأساسية — الكاش والربح والمستحقات والمخزون وصافي وضعك — محسوبة على كل البيانات من السيرفر، لكن القوايم والتفاصيل بتبيّن آخر الصفوف بس.';
+  el.textContent = 'البيانات أكبر من الحد اللي بيتحمّل للعرض (' + capList.join('، ') + '). القوايم والتفاصيل بتبيّن آخر ' + fmt(ROW_CAP) + ' صف بس، لكن الأرقام الأساسية — الكاش والربح والمستحقات والمخزون وصافي وضعك — محسوبة على كل البيانات من السيرفر.';
 }
 let MONTHS = [];
-function monthsCountText(n){ if (n === 1) return 'شهر واحد في الملف'; if (n === 2) return 'شهرين في الملف'; if (n >= 3 && n <= 10) return n + ' شهور في الملف'; return n + ' شهر في الملف'; }
+function monthsWord(n){ if (n === 1) return 'شهر واحد'; if (n === 2) return 'شهرين'; if (n >= 3 && n <= 10) return n + ' شهور'; return n + ' شهر'; }
+function monthsCountText(n){ return monthsWord(n) + ' في الملف'; }
 function renderMonthsCard(){
   const card = $('monthsCard'); if (!card) return;
   const ms = (DS && DS.months) || [];
@@ -3637,10 +3648,10 @@ function closeMonths(){
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { const v = $('monthsView'); if (v && !v.classList.contains('hidden')) closeMonths(); } });
 async function loadSalesRows(){
   try {
-    const r = await sb.from('sales').select('sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date').eq('company_id', companyId).order('sale_date', {ascending: false}).limit(5000);
-    if (!r.error && (r.data || []).length >= 5000) capWarn('المبيعات'); dbSales = r.error ? [] : (r.data || []).slice().reverse().map(x => ({d: x.sale_date || '', p: x.product || '', c: x.customer || '', q: Number(x.qty) || 0, u: Number(x.unit_price) || 0, k: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || '', due: x.due_date || ''}));
-    const q = await sb.from('purchases').select('purchase_date,supplier,product,qty,unit_cost,pay').eq('company_id', companyId).order('purchase_date', {ascending: false}).limit(5000);
-    if (!q.error && (q.data || []).length >= 5000) capWarn('المشتريات'); dbPurchases = q.error ? [] : (q.data || []).slice().reverse().map(x => ({d: x.purchase_date || '', s: x.supplier || '', p: x.product || '', q: Number(x.qty) || 0, u: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || ''}));
+    const r = await sb.from('sales').select('sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date').eq('company_id', companyId).order('sale_date', {ascending: false}).limit(ROW_CAP);
+    if (!r.error && (r.data || []).length >= ROW_CAP) capWarn('المبيعات'); dbSales = r.error ? [] : (r.data || []).slice().reverse().map(x => ({d: x.sale_date || '', p: x.product || '', c: x.customer || '', q: Number(x.qty) || 0, u: Number(x.unit_price) || 0, k: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || '', due: x.due_date || ''}));
+    const q = await sb.from('purchases').select('purchase_date,supplier,product,qty,unit_cost,pay').eq('company_id', companyId).order('purchase_date', {ascending: false}).limit(ROW_CAP);
+    if (!q.error && (q.data || []).length >= ROW_CAP) capWarn('المشتريات'); dbPurchases = q.error ? [] : (q.data || []).slice().reverse().map(x => ({d: x.purchase_date || '', s: x.supplier || '', p: x.product || '', q: Number(x.qty) || 0, u: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || ''}));
   } catch (e) { dbSales = dbSales || []; dbPurchases = dbPurchases || []; }
   try { showExtraStatus(); } catch (e) {}
 }
