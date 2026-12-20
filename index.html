@@ -307,6 +307,10 @@
     </div>
   </header>
 
+  <div id="branchBar" class="hidden sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 md:px-8 py-2 flex items-center gap-2 overflow-x-auto" id="branchChips"></div>
+  </div>
+
   <div class="p-4 md:p-8 space-y-6 max-w-6xl mx-auto">
     <!-- Wipe Confirmation Banner -->
     <div id="wipeConfirmBox" class="hidden rounded-2xl border border-rose-300 bg-rose-50 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -344,6 +348,15 @@
           </div>
           <div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="mProfit">-</span></div>
           <div id="mSub" class="text-[10px] text-indigo-200 mt-1 leading-snug"></div>
+        </div>
+        <div id="branchesCard" class="col-span-2 lg:col-span-1 rounded-2xl bg-white/10 border border-white/15 p-4 cursor-pointer select-none" onclick="openBranches()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openBranches();}">
+          <div class="flex items-start justify-between gap-1">
+            <div class="text-[11px] text-indigo-200 font-bold">الفروع</div>
+            <span class="text-[9px] font-extrabold text-white bg-white/15 rounded-full px-1.5 py-0.5 whitespace-nowrap">اضغط</span>
+          </div>
+          <div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="brCardVal">-</span></div>
+          <div id="brCardSub" class="text-[10px] text-indigo-200 mt-1 leading-snug"></div>
+          <div id="brCardBars" class="flex gap-1 mt-2 h-1.5"></div>
         </div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div id="hNetLbl" class="text-[11px] text-indigo-200 font-bold">صافي وضعك بعد المستحقات</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hNet">-</span></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">قيمة المخزون</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hInv">-</span></div></div>
@@ -628,7 +641,7 @@
         <div>
           <span class="section-tag mb-1">الأصول المخزنية</span>
           <h2 class="font-extrabold text-base text-slate-900">المخزون</h2>
-          <p class="text-xs text-slate-500 mt-0.5">الكمية في الشيت هي الرصيد اللي عندك دلوقتي — بعد المشتريات والإنتاج والمبيعات. وسعر الشراء هو تكلفة الوحدة. النظام بيقيّم المخزون بكمية × سعر الشراء، ولو الكمية وصلت لحد الطلب بيطلعلك تنبيه.</p>
+          <p class="text-xs text-slate-500 mt-0.5">الكمية في الشيت هي الرصيد اللي عندك دلوقتي — بعد المشتريات والإنتاج والمبيعات. وعمود «سعر الشراء / التكلفة» رقم واحد: سعر الشراء هو تكلفة الوحدة. النظام بيقيّم المخزون بكمية × سعر الشراء، ولو الكمية وصلت لحد الطلب بيطلعلك تنبيه.</p>
         </div>
         <button onclick="invTemplate()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition">تحميل قالب المخزون</button>
       </div>
@@ -859,6 +872,36 @@ async function fetchPaged(build, maxRows){
 }
 let lastGpByMonth = {}, loadSeq = 0, kpiCleared = false;
 let companyId = null, companyName = '', chart = null, allTx = [], chartIE = null, chartCat = null;
+/* ===== الفروع ===== */
+let branches = [], branchId = null, branchLimit = 1, brOverview = [], brBusy = false;
+/* ===== أداء الشاشة: الأرقام من السيرفر، والقوايم بصفحات ===== */
+let CARDS = null, LIST_CAP = 300, SAGG = null;
+async function loadCards(){
+  CARDS = null;
+  if (DEMO || !companyId) return;
+  try { const r = await sb.rpc('dashboard_cards', {p_company: companyId}); if (!r.error && r.data) CARDS = r.data; } catch (e) {}
+}
+async function loadSalesAgg(){
+  SAGG = null;
+  if (DEMO || !companyId) return;
+  try { const r = await sb.rpc('sales_agg', {p_company: companyId, p_branch: branchId || null}); if (!r.error && r.data) SAGG = r.data; } catch (e) {}
+}
+function moreRow(tbodyId, fn, cols){
+  var tb = $(tbodyId); if (!tb) return;
+  var tr = document.createElement('tr'), td = document.createElement('td');
+  td.colSpan = cols || 6; td.className = 'p-3 text-center';
+  var b = document.createElement('button'); b.type = 'button';
+  b.className = 'bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold';
+  b.textContent = 'شوف المزيد';
+  b.onclick = fn; td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+}
+function bs(q){
+  if (!branchId) return q;
+  var b = branches.find(function(x){ return x.id === branchId; });
+  if (b && b.is_main) return q.or('branch_id.eq.' + branchId + ',branch_id.is.null');
+  return q.eq('branch_id', branchId);
+}
+function curBranch(){ return branchId ? branches.find(function(b){ return b.id === branchId; }) : null; }
 let txDisplay = [], txTotal = 0, txShown = 0; // جدول الحركات: الصفوف المحمّلة، الإجمالي من السيرفر، المعروض دلوقتي
 let memberships = [], switchingCompany = false, accountLimit = 1;
 let selectedCatLabel = '', catDetailsOpen = false, lastCatEntries = [], lastCatSum = 0, lastCatMonth = 'all', authTabMode = 'login';
@@ -1208,6 +1251,7 @@ function resetCompanyState(){
   try { if (chartIE) { chartIE.destroy(); chartIE = null; } } catch (e) {}
   try { if (chartCat) { chartCat.destroy(); chartCat = null; } } catch (e) {}
   allTx = []; obl = []; invItems = []; srcRows = []; dbSales = []; dbPurchases = [];
+  branchId = null; branches = []; brOverview = [];
   lastGpByMonth = {}; curCash = 0; curBurn = 0; curRunway = null;
   lastMonthKey = ''; lastMonthNet = 0; totalNetProfit = 0; kpiCleared = false;
   selectedCatLabel = ''; lastCatEntries = []; lastCatSum = 0; lastCatMonth = 'all';
@@ -1782,6 +1826,7 @@ async function loadInner(){
   companyName = co ? co.name : '';
   $('title').textContent = DEMO ? companyName : 'نظرة عامة على السيولة - ' + companyName;
   if (!DEMO && co && co.currency) setCurrency(co.currency);
+  await loadBranches();
   const {data: m} = await sb.from('company_metrics').select('*').eq('company_id', companyId).single();
   DS = null; capList = []; renderCapBanner();
   try { const dsr = await sb.rpc('dashboard_summary', {p_company: companyId}); if (!dsr.error && dsr.data) DS = dsr.data; } catch (e) { DS = null; }
@@ -1791,6 +1836,7 @@ async function loadInner(){
   txShown = Math.min(txDisplay.length, ROW_CAP);
   /* الحسابات (الكاش/الحرق/الربح/الرسوم) بتفضل على نفس آخر 1000 حركة زي الأول بالظبط */
   const tx = txDisplay.slice().reverse();
+  await loadCards();
   await loadSalesRows();
   const cash = DS ? Number(DS.cash || 0) : Number((m && m.cash_on_hand) || 0); let burn = DS ? Number(DS.burn || 0) : Number((m && m.burn_rate) || 0); curCash = cash;
   let burnCalc = 0;
@@ -1876,6 +1922,7 @@ async function loadInner(){
   loadFixedAssets().catch(e => problem($('faMsg'), e.message));
   loadSources().catch(e => problem($('srcMsg'), e.message));
   renderLatestTx();
+  await applyBranchKpis();
 }
 
 const MAPF = [
@@ -1961,8 +2008,9 @@ const oblAmountText = (o, paidRow) => {
   return fmt(rem) + ' ج.م';
 };
 async function loadObl(){
-  const rows = await fetchPaged((a, b) => sb.from('obligations').select('*').eq('company_id', companyId).in('status', ['open', 'paid']).order('due_date', {ascending: false, nullsFirst: false}).order('id', {ascending: false}).range(a, b));
+  const rows = await fetchPaged((a, b) => bs(sb.from('obligations').select('*').eq('company_id', companyId)).in('status', ['open', 'paid']).order('due_date', {ascending: false, nullsFirst: false}).order('id', {ascending: false}).range(a, b), LIST_CAP);
   obl = (rows || []).slice().reverse(); $('oblMsg').className = 'text-xs'; $('oblMsg').textContent = ''; renderObl();
+  if (obl.length >= LIST_CAP) moreRow('oblRows', function(){ LIST_CAP += 300; loadObl(); }, 6);
 }
 function renderObl(){
   const openObl = obl.filter(o => !isPaidObl(o));
@@ -1988,7 +2036,13 @@ function oblSummary(){
   return {total: total, collected: collected, remaining: remaining > 0 ? remaining : 0, pct: total > 0 ? (collected / total) * 100 : 0, n: recs.length, nPaid: recs.filter(isPaidObl).length};
 }
 function renderOblSummary(){
-  const s = oblSummary(), set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  var s = oblSummary();
+  if (CARDS && CARDS.obl_total !== undefined && CARDS.obl_total !== null) {
+    var _t = Number(CARDS.obl_total) || 0, _p = Number(CARDS.obl_paid) || 0;
+    s = {total: _t, collected: _p, remaining: Number(CARDS.obl_remaining) || 0,
+         pct: _t ? (_p / _t * 100) : 0, n: Number(CARDS.obl_n) || 0, nPaid: Number(CARDS.obl_npaid) || 0};
+  }
+  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
   set('oblSumTotal', fmt(s.total) + ' ج.م');
   set('oblSumPaid', fmt(s.collected) + ' ج.م');
   set('oblSumDue', fmt(s.remaining) + ' ج.م');
@@ -2109,7 +2163,7 @@ function faNum(v){ const n = Number(v); return isFinite(n) ? n : 0; }
 function faBook(a){ return faNum(a.cost) - faNum(a.accumulated_depreciation); }
 function faDateText(d){ return d ? String(d).slice(0, 10) : 'من غير تاريخ'; }
 async function loadFixedAssets(){
-  fixedAssets = await fetchPaged((a, b) => sb.from('fixed_assets').select('*').eq('company_id', companyId).order('purchase_date', {ascending: false, nullsFirst: false}).order('id', {ascending: false}).range(a, b));
+  fixedAssets = await fetchPaged((a, b) => bs(sb.from('fixed_assets').select('*').eq('company_id', companyId)).order('purchase_date', {ascending: false, nullsFirst: false}).order('id', {ascending: false}).range(a, b), LIST_CAP);
   $('faMsg').className = 'text-xs'; $('faMsg').textContent = '';
   renderFixedAssets();
 }
@@ -2222,7 +2276,7 @@ async function faDel(id){
 const MAPV = [
  ['item','الصنف *',/(item|product|name|الصنف|المنتج|الاسم|البيان)/i],
  ['qty','الكمية *',/(qty|quantity|الكمية|كمية|الرصيد|stock)/i],
- ['cost','تكلفة الوحدة *',/(unit\s*cost|cost|التكلفة|تكلفة|سعر الشراء|سعر التكلفة)/i],
+ ['cost','سعر الشراء / التكلفة *',/(سعر الشراء\s*\/\s*التكلفة|unit\s*cost|cost|التكلفة|تكلفة|سعر الشراء|سعر التكلفة)/i],
  ['price','سعر البيع (اختياري)',/(price|سعر البيع|السعر|البيع)/i],
  ['min','حد الطلب (اختياري)',/(min|reorder|حد الطلب|الحد الأدنى|حد أدنى)/i],
  ['type','النوع',/(النوع|نوع|type)/i]
@@ -2265,9 +2319,10 @@ function invTemplate(){
 function invShowMore(){ invShown = (invShown || INV_PAGE) + INV_PAGE; renderInventory(); }
 async function loadInventory(){
   /* كل الأصناف بتتحمّل من السيرفر على دفعات 1000 — مفيش سقف، والترقيم في العرض بس */
-  const rows = await fetchPaged((a, b) => sb.from('inventory_items').select('id,item,qty,min_qty,unit_cost,item_type').eq('company_id', companyId).order('id', {ascending: true}).range(a, b));
+  const rows = await fetchPaged((a, b) => bs(sb.from('inventory_items').select('id,item,qty,min_qty,unit_cost,item_type').eq('company_id', companyId)).order('id', {ascending: true}).range(a, b), LIST_CAP);
   fillExtraBoxes(); fsInit(); odInit(); invItems = rows || []; invShown = INV_PAGE; invLastQ = ''; invLastF = '';
   $('invMsg').className = 'text-xs'; $('invMsg').textContent = ''; renderInventory();
+  if (invItems.length >= LIST_CAP) moreRow('invBody', function(){ LIST_CAP += 300; loadInventory(); }, 6);
 }
 function toggleInvDetails(){
   invDetailsOpen = !invDetailsOpen;
@@ -2289,14 +2344,16 @@ function renderInventory(){
   const val = x => Number(x.qty) * Number(x.unit_cost), total = DS ? Number(DS.inv_value || 0) : invItems.reduce((a, x) => a + val(x), 0);
   const isLow = x => x.min_qty !== null && x.min_qty !== undefined && Number(x.qty) <= Number(x.min_qty);
   const low = invItems.filter(isLow), zero = invItems.filter(x => Number(x.qty) === 0);
-  $('invVal').textContent = fmt(total) + ' ج.م'; $('invCnt').textContent = fmt(invItems.length);
+  const cStock = CARDS ? (Number(CARDS.stock_value) || 0) : total;
+  const cItems = CARDS ? (Number(CARDS.items_count) || 0) : invItems.length;
+  $('invVal').textContent = fmt(cStock) + ' ج.م'; $('invCnt').textContent = fmt(cItems);
   const tsum = {finished: 0, raw: 0, none: 0};
   invItems.forEach(x => { const kk = x.item_type === 'finished' ? 'finished' : (x.item_type === 'raw' ? 'raw' : 'none'); tsum[kk] += val(x); });
   const tparts = [];
   if (tsum.finished) tparts.push('إنتاجي ' + fmt(tsum.finished));
   if (tsum.raw) tparts.push('خام ' + fmt(tsum.raw));
   if (tsum.none) tparts.push('غير محدد ' + fmt(tsum.none));
-  $('invCntSub').textContent = [zero.length ? zero.length + ' خلصانة' : '', tparts.join(' · ')].filter(Boolean).join(' · '); $('invLow').textContent = low.length;
+  $('invCntSub').textContent = [zero.length ? zero.length + ' خلصانة' : '', tparts.join(' · ')].filter(Boolean).join(' · '); $('invLow').textContent = CARDS ? fmt(Number(CARDS.low_count) || 0) : low.length;
   const by = {}; allTx.forEach(t => { if (t.category === 'Cost of Goods Sold' && Number(t.amount) < 0) { const k = t.tx_date.slice(0, 7); by[k] = (by[k] || 0) - Number(t.amount); } });
   const ks = Object.keys(by).sort().slice(-3), cogs = ks.length ? ks.reduce((a, k) => a + by[k], 0) / ks.length : 0;
   if (cogs > 0) { $('invDays').textContent = Math.round(total / (cogs / 30)) + ' يوم'; $('invDaysSub').textContent = 'تقدير من متوسط مشتريات البضاعة في كشف الحساب (آخر 3 شهور)'; }
@@ -2490,7 +2547,7 @@ function collectRows(){
 const PREV = {
   tx: {need: m => m.date < 0 || m.desc < 0 || (m.amount < 0 && m.debit < 0 && m.credit < 0), msg: 'اختار على الأقل: التاريخ والبيان والمبلغ (أو مدين/دائن).', head: ['التاريخ', 'البيان', 'المبلغ', 'النوع', 'التصنيف', 'المرجع'], row: r => [r.date, r.desc, r.amount, r.type, r.cat, r.ref]},
   obl: {need: m => m.party < 0 || m.amount < 0, msg: 'اختار على الأقل: الاسم والمبلغ.', head: ['النوع', 'الاسم', 'المبلغ', 'الاستحقاق', 'الحالة'], row: r => [OBL[r.k][0], r.p, r.a, r.d, r.s === 'paid' ? 'مدفوع' : 'مفتوح']},
-  inv: {need: m => m.item < 0 || m.qty < 0 || m.cost < 0, msg: 'اختار على الأقل: الصنف والكمية وتكلفة الوحدة.', head: ['الصنف', 'الكمية', 'تكلفة الوحدة', 'سعر البيع', 'حد الطلب'], row: r => [r.i, r.q, r.c, r.p === null ? '' : r.p, r.m === null ? '' : r.m]},
+  inv: {need: m => m.item < 0 || m.qty < 0 || m.cost < 0, msg: 'اختار على الأقل: الصنف والكمية وسعر الشراء / التكلفة.', head: ['الصنف', 'الكمية', 'سعر الشراء / التكلفة', 'سعر البيع', 'حد الطلب'], row: r => [r.i, r.q, r.c, r.p === null ? '' : r.p, r.m === null ? '' : r.m]},
   sales: {need: m => m.d < 0 || m.p < 0 || m.q < 0 || m.u < 0, msg: 'اختار على الأقل: التاريخ والمنتج والكمية وسعر البيع.', head: ['التاريخ', 'المنتج', 'العميل', 'الكمية', 'سعر البيع', 'التكلفة', 'الدفع'], row: r => [r.d, r.p, r.c, r.q, r.u, r.k === null ? '' : r.k, r.pay]},
   purchases: {need: m => m.d < 0 || m.s < 0 || m.p < 0 || m.q < 0 || m.u < 0, msg: 'اختار على الأقل: التاريخ والمورد والمنتج والكمية وتكلفة الوحدة.', head: ['التاريخ', 'المورد', 'المنتج', 'الكمية', 'تكلفة الوحدة', 'الدفع'], row: r => [r.d, r.s, r.p, r.q, r.u, r.pay]}
 };
@@ -2697,7 +2754,7 @@ function slotMissing(k, m){
   const r = [];
   if (k === 'tx') { if (m.date < 0) r.push('التاريخ'); if (m.desc < 0) r.push('البيان'); if (m.amount < 0 && m.debit < 0 && m.credit < 0) r.push('المبلغ'); return r; }
   if (k === 'obl') { if (m.party < 0) r.push('الاسم / الجهة'); if (m.amount < 0) r.push('المبلغ'); return r; }
-  if (k === 'inv') { if (m.item < 0) r.push('الصنف'); if (m.qty < 0) r.push('الكمية'); if (m.cost < 0) r.push('تكلفة الوحدة'); return r; }
+  if (k === 'inv') { if (m.item < 0) r.push('الصنف'); if (m.qty < 0) r.push('الكمية'); if (m.cost < 0) r.push('سعر الشراء / التكلفة'); return r; }
   return SPECS[k].filter(f => f[3] && m[f[0]] < 0).map(f => X_FIELD_AR[f[0]]);
 }
 async function slotLinkSave(kind){
@@ -2992,7 +3049,7 @@ function updateExecutiveInsights(){
 }
 
 async function fetchTxPage(offset, limit){
-  const r = await sb.from('transactions').select('id,tx_date,description,category,amount', {count: 'exact'}).eq('company_id', companyId).order('tx_date', {ascending: false}).order('id', {ascending: false}).range(offset, offset + (limit || ROW_CAP) - 1);
+  const r = await bs(sb.from('transactions').select('id,tx_date,description,category,amount', {count: 'exact'}).eq('company_id', companyId)).order('tx_date', {ascending: false}).order('id', {ascending: false}).range(offset, offset + (limit || ROW_CAP) - 1);
   if (r.error) throw new Error(r.error.message);
   return {rows: r.data || [], total: (typeof r.count === 'number') ? r.count : null};
 }
@@ -3362,7 +3419,7 @@ function localAsk0(q){
   return L.join('\n');
 }
 
-const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "اسم العميل,رقم الفاتورة,تاريخ الفاتورة,تاريخ الاستحقاق,الإجمالي,المدفوع,المتبقي,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,سعر الشراء,سعر البيع,حد الطلب,النوع\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"]};
+const TPL = {"1": ["1-حركات الفلوس", "التاريخ,البيان,النوع,المبلغ,طريقة الدفع,التصنيف,ملاحظة\n"], "2": ["2-المستحقات", "اسم العميل,رقم الفاتورة,تاريخ الفاتورة,تاريخ الاستحقاق,الإجمالي,المدفوع,المتبقي,النوع,الحالة,ملاحظة\n"], "3": ["3-المخزون", "الصنف,الكمية,سعر الشراء / التكلفة,سعر البيع,حد الطلب,النوع\n"], "4": ["4-المبيعات", "التاريخ,المنتج,العميل,الكمية,سعر البيع,تكلفة الوحدة,الدفع,تاريخ الاستحقاق\n"], "5": ["5-المشتريات", "التاريخ,المورد,المنتج,الكمية,تكلفة الوحدة,الدفع\n"]};
 
 /* ===== المبيعات والمشتريات: بيدخلها صاحب الحساب وبتتخزن على الجهاز ده بس ===== */
 const SPECS = {
@@ -3403,7 +3460,9 @@ function parseTable(rows, kind){
 }
 function showExtraStatus(){
   const e = getExtra(), el = $('extraStatus'); if (!el) return;
-  el.textContent = 'من السيرفر: مبيعات ' + ((dbSales || []).length) + ' سطر | مشتريات ' + ((dbPurchases || []).length) + ' سطر';
+  const demo0 = (typeof DEMO !== 'undefined' && DEMO);
+  if (demo0) { el.textContent = 'من السيرفر: مبيعات ' + ((dbSales || []).length) + ' سطر | مشتريات ' + ((dbPurchases || []).length) + ' سطر'; return; }
+  el.textContent = 'من السيرفر: مبيعات ' + fmt(Number((SAGG && SAGG.sales_n) || 0)) + ' سطر (كلها متجمّعة على السيرفر) | مشتريات ' + fmt(Number((SAGG && SAGG.pur_n) || 0)) + ' سطر';
 }
 function commitExtra(kind, res){
   const m = $('extraMsg'); const ex = getExtra();
@@ -3572,7 +3631,10 @@ async function exportAllData(){
   if (btn) { btn.disabled = true; btn.textContent = 'بنجهّز الملف...'; }
   try {
     /* الحركات بتتقرا كلها من السيرفر — مش آخر 1000 اللي على الشاشة */
-    const txAll = await fetchPaged((a, b) => sb.from('transactions').select('id,tx_date,description,category,amount').eq('company_id', companyId).order('tx_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
+    const txAll = await fetchPaged((a, b) => bs(sb.from('transactions').select('id,tx_date,description,category,amount').eq('company_id', companyId)).order('tx_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
+    /* المبيعات والمشتريات: كل الصفوف، مش آخر 1000 */
+    const salesAll = await fetchPaged((a, b) => bs(sb.from('sales').select('id,sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date').eq('company_id', companyId)).order('sale_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
+    const purAll = await fetchPaged((a, b) => bs(sb.from('purchases').select('id,purchase_date,supplier,product,qty,unit_cost,pay').eq('company_id', companyId)).order('purchase_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
     const wb = XLSX.utils.book_new();
     const counts = {};
     function add(name, head, rows){
@@ -3584,9 +3646,9 @@ async function exportAllData(){
     const num = v => (v === null || v === undefined || v === '') ? '' : Number(v);
     counts.tx = add('1-حركات الفلوس', ['التاريخ', 'البيان', 'النوع', 'المبلغ', 'التصنيف'], (txAll || []).map(t => [t.tx_date || '', t.description || '', Number(t.amount) >= 0 ? 'دخل' : 'مصروف', num(t.amount), AR[t.category] || t.category || '']));
     counts.obl = add('2-المستحقات', ['النوع', 'الاسم', 'الإجمالي', 'المدفوع', 'المتبقي', 'الاستحقاق', 'الحالة'], (obl || []).map(o => [OBL[o.kind] ? OBL[o.kind][0] : (o.kind || ''), o.party || '', num(o.total !== undefined && o.total !== null ? o.total : o.amount), num(o.paid), num(oblRemainingOf(o)), o.due_date || '', isPaidObl(o) ? 'مدفوع' : 'مفتوح']));
-    counts.inv = add('3-المخزون', ['الصنف', 'الكمية', 'سعر الشراء', 'حد الطلب', 'النوع', 'القيمة'], (invItems || []).map(x => [x.item || '', num(x.qty), num(x.unit_cost), (x.min_qty === null || x.min_qty === undefined) ? '' : num(x.min_qty), x.item_type === 'finished' ? 'إنتاجي' : (x.item_type === 'raw' ? 'خام' : ''), Number(x.qty || 0) * Number(x.unit_cost || 0)]));
-    counts.sales = add('4-المبيعات', ['التاريخ', 'المنتج', 'العميل', 'الكمية', 'سعر البيع', 'تكلفة الوحدة', 'الدفع', 'الاستحقاق'], (dbSales || []).map(x => [x.d || '', x.p || '', x.c || '', num(x.q), num(x.u), num(x.k), x.pay || '', x.due || '']));
-    counts.purchases = add('5-المشتريات', ['التاريخ', 'المورد', 'المنتج', 'الكمية', 'تكلفة الوحدة', 'الدفع'], (dbPurchases || []).map(x => [x.d || '', x.s || '', x.p || '', num(x.q), num(x.u), x.pay || '']));
+    counts.inv = add('3-المخزون', ['الصنف', 'الكمية', 'سعر الشراء / التكلفة', 'حد الطلب', 'النوع', 'القيمة'], (invItems || []).map(x => [x.item || '', num(x.qty), num(x.unit_cost), (x.min_qty === null || x.min_qty === undefined) ? '' : num(x.min_qty), x.item_type === 'finished' ? 'إنتاجي' : (x.item_type === 'raw' ? 'خام' : ''), Number(x.qty || 0) * Number(x.unit_cost || 0)]));
+    counts.sales = add('4-المبيعات', ['التاريخ', 'المنتج', 'العميل', 'الكمية', 'سعر البيع', 'تكلفة الوحدة', 'الدفع', 'الاستحقاق'], (salesAll || []).map(x => [x.sale_date || '', x.product || '', x.customer || '', num(x.qty), num(x.unit_price), num(x.unit_cost), x.pay || '', x.due_date || '']));
+    counts.purchases = add('5-المشتريات', ['التاريخ', 'المورد', 'المنتج', 'الكمية', 'تكلفة الوحدة', 'الدفع'], (purAll || []).map(x => [x.purchase_date || '', x.supplier || '', x.product || '', num(x.qty), num(x.unit_cost), x.pay || '']));
     const g = id => { const e = $(id); return e ? e.textContent.trim() : ''; };
     const sumRows = [
       ['الإجماليات', 'القيمة'],
@@ -3767,12 +3829,10 @@ function closeMonths(){
 }
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { const v = $('monthsView'); if (v && !v.classList.contains('hidden')) closeMonths(); } });
 async function loadSalesRows(){
-  try {
-    const sRows = await fetchPaged((a, b) => sb.from('sales').select('id,sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date').eq('company_id', companyId).order('sale_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
-    dbSales = (sRows || []).slice().reverse().map(x => ({d: x.sale_date || '', p: x.product || '', c: x.customer || '', q: Number(x.qty) || 0, u: Number(x.unit_price) || 0, k: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || '', due: x.due_date || ''}));
-    const pRows = await fetchPaged((a, b) => sb.from('purchases').select('id,purchase_date,supplier,product,qty,unit_cost,pay').eq('company_id', companyId).order('purchase_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
-    dbPurchases = (pRows || []).slice().reverse().map(x => ({d: x.purchase_date || '', s: x.supplier || '', p: x.product || '', q: Number(x.qty) || 0, u: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || ''}));
-  } catch (e) { dbSales = dbSales || []; dbPurchases = dbPurchases || []; }
+  /* مفيش تحميل صفوف مبيعات أو مشتريات في المتصفح: المساعد بيقرا كل الصفوف متجمّعة على السيرفر
+     (sales_agg)، والتصدير بيقرا كل الصفوف وقت التصدير. */
+  dbSales = []; dbPurchases = [];
+  await loadSalesAgg();
   try { showExtraStatus(); } catch (e) {}
 }
 
@@ -3781,8 +3841,40 @@ function normName(v){ return String(v || '').toLowerCase().replace(/\s+/g, ' ').
 function nameMatch(a, b){ a = normName(a); b = normName(b); if (!a || !b) return false; return a === b || (a.length >= 3 && b.indexOf(a) >= 0) || (b.length >= 3 && a.indexOf(b) >= 0); }
 function invFor(name){ if (typeof DEMO !== 'undefined' && DEMO) return null; const L = (typeof invItems !== 'undefined' && invItems) ? invItems.filter(x => nameMatch(x.item, name)) : []; if (!L.length) return null;
   return {qty: L.reduce((a, x) => a + Number(x.qty), 0), min: L.reduce((a, x) => a + (x.min_qty === null || x.min_qty === undefined ? 0 : Number(x.min_qty)), 0), cost: Number(L[0].unit_cost), val: L.reduce((a, x) => a + Number(x.qty) * Number(x.unit_cost), 0)}; }
-function lastPurchaseCost(name){ const L = (dbPurchases || []).filter(x => nameMatch(x.p, name) && x.u !== null).sort((a, b) => String(a.d).localeCompare(String(b.d))); return L.length ? {cost: L[L.length - 1].u, supplier: L[L.length - 1].s, all: L} : null; }
+function lastPurchaseCost(name){
+  if (!(typeof DEMO !== 'undefined' && DEMO) && SAGG && SAGG.products){
+    const hit = (SAGG.products || []).filter(x => nameMatch(x.name, name) && x.last_cost !== null && x.last_cost !== undefined)[0];
+    if (hit){
+      const c = Number(hit.last_cost), pr = (hit.prior_cost === null || hit.prior_cost === undefined) ? null : Number(hit.prior_cost);
+      return {cost: c, supplier: hit.last_sup || '', all: (pr === null || !isFinite(pr)) ? [c] : [pr, c], n: Number(hit.pur_n) || 1};
+    }
+    return null;
+  }
+  const L = (dbPurchases || []).filter(x => nameMatch(x.p, name) && x.u !== null).sort((a, b) => String(a.d).localeCompare(String(b.d)));
+  return L.length ? {cost: L[L.length - 1].u, supplier: L[L.length - 1].s, all: L} : null;
+}
 function aggProducts(){
+  if (!(typeof DEMO !== 'undefined' && DEMO)){
+    if (!SAGG || !SAGG.products || !SAGG.products.length) return null;
+    const cur = SAGG.cur_month || '', prev = SAGG.prev_month || '';
+    const P = SAGG.products.map(p => {
+      const c = {rev: Number(p.cur_rev) || 0, qty: Number(p.cur_qty) || 0, cost: Number(p.cur_cost) || 0, cq: Number(p.cur_cq) || 0, cust: {}};
+      const pv = {rev: Number(p.prev_rev) || 0, qty: Number(p.prev_qty) || 0};
+      let uc = c.cq > 0 ? c.cost / c.cq : null;
+      if (uc === null) { const lp = lastPurchaseCost(p.name); if (lp) uc = lp.cost; else { const iv = invFor(p.name); uc = iv ? iv.cost : null; } }
+      const profit = uc === null ? null : c.rev - c.qty * uc;
+      const margin = (uc === null || c.rev <= 0) ? null : Math.round(profit / c.rev * 100);
+      const rise = (p.prior_cost !== null && p.prior_cost !== undefined && Number(p.prior_cost) > 0 && p.last_cost !== null && p.last_cost !== undefined)
+        ? Math.round((Number(p.last_cost) - Number(p.prior_cost)) / Number(p.prior_cost) * 100) : null;
+      return {name: p.name, cur: c, prev: pv, unitCost: uc, profit: profit, margin: margin,
+        avgPrice: c.qty > 0 ? c.rev / c.qty : 0, prevPrice: pv.qty > 0 ? pv.rev / pv.qty : 0,
+        inv: invFor(p.name), nCust: Number(p.cust_n) || 0, costRise: rise};
+    });
+    return {P: P, cur: cur, prev: prev, prodN: Number(SAGG.prod_n) || P.length, salesN: Number(SAGG.sales_n) || 0, curTotal: Number(SAGG.cur_total) || 0};
+  }
+  return aggProductsClient();
+}
+function aggProductsClient(){
   const S = getSales(); if (!S.length) return null;
   const ms = Array.from(new Set(S.map(x => String(x.d || '').slice(0, 7)).filter(Boolean))).sort(), cur = ms.length ? ms[ms.length - 1] : '', prev = ms.length > 1 ? ms[ms.length - 2] : '';
   const by = {};
@@ -3811,7 +3903,8 @@ function reasonsFor(p, A, top){
   if (p.inv) { if (p.inv.qty <= 0 || (p.inv.min > 0 && p.inv.qty <= p.inv.min)) R.push('المخزون خلص أو تحت حد الطلب (ممكن بيع ضايع)');
     else if (c.qty > 0) { const mo = p.inv.qty / c.qty; if (mo > 4) R.push('المخزون يكفي ' + (Math.round(mo * 10) / 10) + ' شهر (زيادة عن اللازم)'); else if (top && mo < 1) R.push('المخزون يكفي أقل من شهر، جهّز طلبية'); } }
   if (p.nCust === 1) R.push('بيتباع لعميل واحد بس'); else if (top && p.nCust >= 3) R.push('بيتباع لـ ' + p.nCust + ' عملاء');
-  const lp = lastPurchaseCost(p.name); if (lp && lp.all.length > 1) { const prior = lp.all.slice(0, -1).reduce((a, x) => a + x.u, 0) / (lp.all.length - 1); if (lp.cost > prior * 1.05) R.push('سعر شرائه زاد ' + Math.round((lp.cost - prior) / prior * 100) + '% عن المتوسط'); }
+  if (p.costRise !== null && p.costRise !== undefined) { if (p.costRise >= 5) R.push('سعر شرائه زاد ' + p.costRise + '% عن المتوسط'); }
+  else { const lp = lastPurchaseCost(p.name); if (lp && lp.all.length > 1) { const prior = lp.all.slice(0, -1).reduce((a, x) => a + x.u, 0) / (lp.all.length - 1); if (lp.cost > prior * 1.05) R.push('سعر شرائه زاد ' + Math.round((lp.cost - prior) / prior * 100) + '% عن المتوسط'); } }
   return R.slice(0, 3);
 }
 const PROD_LIMIT = 'حدود الإجابة: الأسباب تفسير محتمل من أرقام المبيعات والمخزون والمشتريات اللي عندي، مش حكم أكيد. معنديش أسباب من برة الداتا زي المنافسين أو الموسم أو جودة المنتج.';
@@ -3820,7 +3913,7 @@ function productAnswer(kind){
   const demo = (typeof DEMO !== 'undefined' && DEMO), per = A.cur ? ('شهر ' + A.cur) : 'كل الفترة';
   const L = [], ln = (p, i, top) => { const r = reasonsFor(p, A, top); return (i + 1) + '. ' + p.name + ': ' + fmt(p.cur.rev) + ' ج.م (' + fmt(p.cur.qty) + ' وحدة)' + (p.profit !== null ? '، ربح ' + fmt(p.profit) + (p.margin !== null ? ' (هامش ' + p.margin + '%)' : '') : '') + '\n   السبب: ' + (r.length ? r.join('، ') : 'مفيش سبب واضح من الأرقام'); };
   if (kind === 'low') { L.push('أقل المنتجات مبيعاً (' + per + '):'); A.P.slice().sort((a, b) => a.cur.rev - b.cur.rev).slice(0, 3).forEach((p, i) => L.push(ln(p, i, false))); }
-  else if (kind === 'prod') { const tot = A.P.reduce((a, p) => a + p.cur.rev, 0); L.push('أكتر المنتجات مبيعاً (' + per + '):'); A.P.slice().sort((a, b) => b.cur.rev - a.cur.rev).slice(0, 5).forEach((p, i) => L.push(ln(p, i, true) + ' | ' + Math.round(p.cur.rev / tot * 100) + '% من المبيعات')); }
+  else if (kind === 'prod') { const tot = (A.curTotal ? A.curTotal : A.P.reduce((a, p) => a + p.cur.rev, 0)) || 0; L.push('أكتر المنتجات مبيعاً (' + per + '):'); A.P.slice().sort((a, b) => b.cur.rev - a.cur.rev).slice(0, 5).forEach((p, i) => L.push(ln(p, i, true) + ' | ' + Math.round(p.cur.rev / tot * 100) + '% من المبيعات')); }
   else { const pf = A.P.filter(p => p.profit !== null);
     if (!pf.length) L.push('عندي المبيعات من غير تكلفة الوحدة، فمقدرش أحسب الربح. ضيف عمود تكلفة الوحدة أو ارفع المخزون.');
     else { L.push('أكتر المنتجات مكسباً (' + per + '):'); pf.slice().sort((a, b) => b.profit - a.profit).slice(0, 3).forEach((p, i) => L.push(ln(p, i, true)));
@@ -3831,6 +3924,18 @@ function productAnswer(kind){
   return L.join('\n');
 }
 function customerAnswerFromSales(){
+  if (!(typeof DEMO !== 'undefined' && DEMO)){
+    if (!SAGG || !SAGG.customers || !SAGG.customers.length) return undefined;
+    const R = SAGG.customers.map(x => ({name: x.name, sum: Number(x.sum) || 0, n: Number(x.n) || 0, last: x.last || '', top: x.top || ''}));
+    const tot = Number(SAGG.cust_total) || R.reduce((a, x) => a + x.sum, 0);
+    const nCust = Number(SAGG.cust_n) || R.length, nSales = Number(SAGG.sales_n) || 0;
+    const L = ['أفضل العملاء حسب قيمة المبيعات (من كل المبيعات المسجلة: ' + fmt(nSales) + ' مبيعة، ' + fmt(nCust) + ' عميل):'];
+    R.slice(0, 5).forEach((x, i) => { L.push((i + 1) + '. ' + x.name + ': ' + fmt(x.sum) + ' ج.م (' + Math.round(x.sum / tot * 100) + '% من المبيعات، ' + (x.n === 1 ? 'عملية واحدة' : fmt(x.n) + ' عمليات') + '، أكتر ما بيشتري: ' + x.top + (x.last ? '، آخر شراء ' + x.last : '') + ')'); });
+    if (tot > 0 && R[0].sum / tot > 0.4) L.push('تنبيه: ' + Math.round(R[0].sum / tot * 100) + '% من مبيعاتك من عميل واحد.');
+    if (nCust > R.length) L.push('(العرض لأكبر ' + R.length + ' عميل من إجمالي ' + fmt(nCust) + ' عميل، والنسب محسوبة على كل العملاء.)');
+    L.push('حدود الإجابة: بيحسب من المبيعات المسجلة، ومش بيحسب التحصيل ولا التأخير في الدفع (ده في المستحقات).');
+    return L.join('\n');
+  }
   const S = getSales(); if (!S.length || !S.some(x => x.c)) return undefined;
   const by = {}; S.forEach(x => { if (!x.c) return; const r = by[x.c] || (by[x.c] = {name: x.c, sum: 0, n: 0, last: '', prods: {}}); const v = x.q * x.u; r.sum += v; r.n++; if (x.d > r.last) r.last = x.d; r.prods[x.p] = (r.prods[x.p] || 0) + v; });
   const R = Object.values(by).sort((a, b) => b.sum - a.sum), tot = R.reduce((a, x) => a + x.sum, 0), L = ['أفضل العملاء حسب قيمة المبيعات (من جدول المبيعات):'];
@@ -3842,8 +3947,17 @@ function customerAnswerFromSales(){
 function supplierAnswer(){
   const demo = (typeof DEMO !== 'undefined' && DEMO), L = [], ex = getExtra(), hasPur = !demo && ex.purchases.length > 0;
   const curNames = [];
+  const srv = (!demo && SAGG && SAGG.suppliers && SAGG.suppliers.length) ? SAGG.suppliers : null;
   L.push('الموردين اللي بتشتغل معاهم حالياً (من مشترياتك الفعلية):');
-  if (hasPur) {
+  if (srv) {
+    const tot = Number(SAGG.pur_total) || srv.reduce((a, x) => a + (Number(x.sum) || 0), 0);
+    srv.slice(0, 5).forEach(x => { const v = Number(x.sum) || 0, n = Number(x.n) || 0;
+      L.push('[حالي] ' + x.name + ': ' + fmt(v) + ' ج.م (' + (tot ? Math.round(v / tot * 100) : 0) + '% من المشتريات، ' + (n === 1 ? 'عملية واحدة' : fmt(n) + ' عمليات') + (x.last ? '، آخرها ' + x.last : '') + ')' + (x.top ? ' | بيوردلك: ' + x.top : '')); });
+    if (tot > 0 && Number(srv[0].sum) / tot > 0.6) L.push('تنبيه: ' + Math.round(Number(srv[0].sum) / tot * 100) + '% من مشترياتك عند مورد واحد، وده خطر لو تأخر أو رفع السعر.');
+    const rising = (SAGG.products || []).filter(p => p.prior_cost !== null && p.prior_cost !== undefined && Number(p.prior_cost) > 0 && p.last_cost !== null && p.last_cost !== undefined && Number(p.last_cost) > Number(p.prior_cost) * 1.05)
+      .slice(0, 3).map(p => p.name + ' (+' + Math.round((Number(p.last_cost) - Number(p.prior_cost)) / Number(p.prior_cost) * 100) + '%)');
+    if (rising.length) L.push('منتجات سعر شرائها زاد: ' + rising.join('، '));
+  } else if (hasPur) {
     const by = {}; ex.purchases.forEach(x => { const r = by[x.s] || (by[x.s] = {name: x.s, sum: 0, n: 0, last: '', prods: {}}); const v = (x.q === null ? 1 : x.q) * x.u; r.sum += v; r.n++; if (x.d > r.last) r.last = x.d; r.prods[x.p] = (r.prods[x.p] || 0) + v; });
     const R = Object.values(by).sort((a, b) => b.sum - a.sum), tot = R.reduce((a, x) => a + x.sum, 0);
     R.slice(0, 5).forEach(x => { curNames.push(normName(x.name)); const tp = Object.keys(x.prods).sort((a, b) => x.prods[b] - x.prods[a]).slice(0, 3).join('، ');
@@ -3862,7 +3976,8 @@ function supplierAnswer(){
       if (!demo) L.push('(للتفاصيل بالمنتج ارفع جدول المشتريات.)'); }
   }
   L.push('');
-  L.push('الأرقام دي من جدول مشترياتك' + (demo ? ' (هنا أرقام تجريبية)' : '') + '، يعني موردينك الحاليين بس.');
+  L.push(srv ? ('الأرقام دي من كل فواتير الشراء المسجلة في المنصة (' + fmt(Number(SAGG.pur_n) || 0) + ' سطر).')
+              : ('الأرقام دي من جدول مشترياتك' + (demo ? ' (هنا أرقام تجريبية)' : '') + '، يعني موردينك الحاليين بس.'));
   L.push('حدود الإجابة: مفيش أسعار سوق عندي ومش بدور على الإنترنت. قارن الجودة والتوريد والدفع قبل ما تغيّر أي مورد.');
   return L.join('\n');
 }
@@ -4127,8 +4242,314 @@ function renderMySub(sub, pay, owner){
   body.innerHTML = html;
 }
 
+/* ==================== الفروع ==================== */
+function brEsc(t){ return String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+function brMoney(n){ return fmt(Math.round(Number(n) || 0)) + ' ' + curSym(); }
+function brPct(a, b){ return b ? Math.round((Number(a) || 0) / Number(b) * 100) : 0; }
+function brColor(i){ return ['#4f46e5','#0d9488','#d97706','#7c3aed','#0891b2','#be123c'][i % 6]; }
+
+async function fetchBranchLimit(){
+  try { const r = await sb.rpc('account_max_branches'); if (!r.error && r.data !== null && r.data !== undefined) return Number(r.data) || 1; } catch (e) {}
+  return 1;
+}
+
+async function loadBranches(){
+  branches = []; brOverview = [];
+  if (!companyId || DEMO) { renderBranchBar(); return; }
+  try {
+    const r = await sb.from('branches').select('*').eq('company_id', companyId).order('is_main', {ascending: false}).order('sort_order', {ascending: true});
+    if (!r.error) branches = r.data || [];
+  } catch (e) {}
+  branchLimit = await fetchBranchLimit();
+  try {
+    const o = await sb.rpc('branch_overview', {p_company: companyId, p_branch: null});
+    if (!o.error) brOverview = o.data || [];
+  } catch (e) {}
+  if (branchId && !branches.some(function(b){ return b.id === branchId; })) branchId = null;
+  renderBranchBar();
+}
+
+function renderBranchBar(){
+  const bar = $('branchBar'), box = $('branchChips');
+  if (!bar || !box) return;
+  if (!branches.length) { bar.classList.add('hidden'); box.innerHTML = ''; return; }
+  bar.classList.remove('hidden');
+  const on = 'bg-indigo-600 text-white border-indigo-600 shadow-sm';
+  const off = 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300';
+  let h = '<span class="text-[11px] font-extrabold text-slate-400 whitespace-nowrap">الفرع:</span>';
+  h += '<button type="button" onclick="setBranch(null)" class="whitespace-nowrap text-[11.5px] font-bold px-3 py-1.5 rounded-full border transition ' + (branchId ? off : on) + '">كل الفروع <span class="opacity-70">(' + branches.length + ')</span></button>';
+  branches.forEach(function(b, i){
+    const active = branchId === b.id;
+    const dot = '<span class="inline-block w-1.5 h-1.5 rounded-full" style="background:' + (active ? '#fff' : brColor(i)) + '"></span>';
+    h += '<button type="button" onclick="setBranch(\'' + b.id + '\')" class="whitespace-nowrap inline-flex items-center gap-1.5 text-[11.5px] font-bold px-3 py-1.5 rounded-full border transition ' + (active ? on : off) + '">' + dot + brEsc(b.name) + (b.status === 'stopped' ? ' <span class="opacity-70">(موقوف)</span>' : '') + '</button>';
+  });
+  if (branches.length < branchLimit) {
+    h += '<button type="button" onclick="openBranches()" class="whitespace-nowrap text-[11.5px] font-bold px-3 py-1.5 rounded-full border border-dashed border-indigo-300 text-indigo-700 bg-indigo-50/60">+ فرع جديد</button>';
+  } else {
+    h += '<button type="button" onclick="openBranches()" class="whitespace-nowrap text-[11.5px] font-bold px-3 py-1.5 rounded-full border border-amber-300 text-amber-900 bg-amber-50">🔒 + فرع جديد</button>';
+  }
+  h += '<button type="button" onclick="openBranches()" class="whitespace-nowrap text-[11.5px] font-bold px-3 py-1.5 rounded-full border border-slate-200 text-slate-600 bg-white">إدارة الفروع</button>';
+  if (branchId) h += '<span class="text-[10.5px] font-bold text-slate-400 whitespace-nowrap">· العمر النقدي ومعدل الحرق أرقام الشركة</span>';
+  box.innerHTML = h;
+}
+
+async function setBranch(id){
+  if (DEMO) { demoNotice(); return; }
+  if (id === branchId) return;
+  branchId = id || null;
+  try { localStorage.setItem('tdq_branch:' + (companyId || ''), branchId || ''); } catch (e) {}
+  await load();
+}
+
+async function applyBranchKpis(){
+  if (!branches.length) return;
+  renderBranchesCard();
+  const b = curBranch();
+  if (!b) { if (companyName) $('title').textContent = DEMO ? companyName : 'نظرة عامة على السيولة - ' + companyName; return; }
+  $('title').textContent = 'فرع: ' + b.name + ' — ' + companyName;
+  let o = brOverview.find(function(x){ return x.branch_id === branchId; });
+  if (!o) {
+    try { const r = await sb.rpc('branch_overview', {p_company: companyId, p_branch: branchId}); if (!r.error && r.data && r.data.length) o = r.data[0]; } catch (e) {}
+  }
+  if (!o) return;
+  const set = function(id, v){ const e = $(id); if (e) e.textContent = v; };
+  set('kCash', brMoney(o.cash)); set('hCash', brMoney(o.cash));
+  set('invVal', brMoney(o.stock_value)); set('hInv', brMoney(o.stock_value));
+  const prof = (Number(o.profit) > 0 ? '+' : '') + brMoney(o.profit);
+  set('kProfit', prof); set('hProfit', prof);
+  set('kProfitSub', 'ربح الفرع المباشر · مبيعاته ناقص تكلفته ومصاريفه');
+  const net = Number(o.cash) + Number(o.receivables) - Number(o.payables);
+  set('hNet', brMoney(net));
+  const kp = $('kProfit'); if (kp) kp.className = 'text-2xl font-extrabold mt-1.5 ' + (Number(o.profit) >= 0 ? 'text-emerald-600' : 'text-rose-600');
+}
+
+function renderBranchesCard(){
+  const val = $('brCardVal'), sub = $('brCardSub'), bars = $('brCardBars');
+  if (!val) return;
+  val.textContent = branches.length + ' ' + (branches.length === 1 ? 'فرع' : 'فروع');
+  const tot = brOverview.reduce(function(a, x){ return a + (Number(x.sales_total) || 0); }, 0);
+  if (tot > 0 && brOverview.length) {
+    const top = brOverview.slice().sort(function(a, b){ return Number(b.sales_total) - Number(a.sales_total); })[0];
+    sub.textContent = 'أعلى فرع ' + brPct(top.sales_total, tot) + '% من المبيعات · افتح المقارنة وكل حاجة عن الفروع';
+    if (bars) bars.innerHTML = brOverview.map(function(x, i){ return '<i style="display:block;height:100%;border-radius:999px;width:' + Math.max(6, brPct(x.sales_total, tot)) + '%;background:' + brColor(i) + '"></i>'; }).join('');
+  } else {
+    sub.textContent = 'افتح المقارنة وكل حاجة عن الفروع';
+    if (bars) bars.innerHTML = '';
+  }
+}
+
+function openBranches(){
+  const v = $('branchesView'); if (!v) return;
+  v.classList.remove('hidden');
+  renderBranchesView();
+}
+function closeBranches(){ const v = $('branchesView'); if (v) v.classList.add('hidden'); }
+
+async function renderBranchesView(){
+  if (DEMO) { $('brCards').innerHTML = '<p class="text-xs font-bold text-amber-700">الفروع بتتفعّل بعد تفعيل حسابك.</p>'; return; }
+  if (!brOverview.length) { try { const o = await sb.rpc('branch_overview', {p_company: companyId, p_branch: null}); if (!o.error) brOverview = o.data || []; } catch (e) {} }
+  const rows = brOverview || [];
+  const tot = {sales: 0, profit: 0, stock: 0, cash: 0, recv: 0, pay: 0, tx: 0};
+  rows.forEach(function(x){ tot.sales += Number(x.sales_total) || 0; tot.profit += Number(x.profit) || 0; tot.stock += Number(x.stock_value) || 0; tot.cash += Number(x.cash) || 0; tot.recv += Number(x.receivables) || 0; tot.pay += Number(x.payables) || 0; tot.tx += Number(x.tx_count) || 0; });
+
+  $('brSub').textContent = rows.length + ' ' + (rows.length === 1 ? 'فرع' : 'فروع') + ' · كل فرع بأرقامه، وجنب بعض، والإجمالي في الآخر.';
+
+  $('brCards').innerHTML = rows.map(function(x, i){
+    const margin = x.sales_total ? (Number(x.profit) / Number(x.sales_total) * 100) : 0;
+    const net = Number(x.cash) + Number(x.receivables) - Number(x.payables);
+    const kv = function(l, v, cls){ return '<div class="rounded-xl bg-slate-50 border border-slate-100 px-2 py-1.5"><div class="text-[9.5px] font-extrabold text-slate-400">' + l + '</div><div class="text-[13px] font-extrabold tabular-nums ' + (cls || 'text-slate-900') + '">' + v + '</div></div>'; };
+    return '<div class="rounded-2xl border border-slate-200 p-3 space-y-2">' +
+      '<div class="flex items-start justify-between gap-2"><div>' +
+      '<div class="flex items-center gap-1.5 text-[13px] font-extrabold text-slate-900"><span class="inline-block w-2 h-2 rounded-full" style="background:' + brColor(i) + '"></span>' + brEsc(x.name) + '</div>' +
+      '<div class="flex items-center gap-1 mt-1"><span class="text-[9px] font-extrabold text-slate-500 bg-slate-100 border border-slate-200 rounded px-1.5 py-0.5">' + brEsc(x.code || '') + '</span>' +
+      '<span class="text-[9px] font-extrabold ' + (x.status === 'stopped' ? 'text-amber-700 bg-amber-50' : 'text-emerald-700 bg-emerald-50') + ' rounded px-1.5 py-0.5">' + (x.status === 'stopped' ? 'موقوف' : 'شغال') + '</span></div>' +
+      '</div><button type="button" onclick="setBranch(\'' + x.branch_id + '\');closeBranches();" class="text-[10.5px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg px-2 py-1 whitespace-nowrap">افتح الفرع</button></div>' +
+      '<div class="grid grid-cols-3 gap-1.5">' + kv('باع', fmt(x.sales_total)) + kv('كسب', (Number(x.profit) > 0 ? '+' : '') + fmt(x.profit), Number(x.profit) >= 0 ? 'text-emerald-600' : 'text-rose-600') + kv('الهامش', margin.toFixed(1) + '%') +
+      kv('المخزون', fmt(x.stock_value)) + kv('الكاش', fmt(x.cash)) + kv('صافي الوضع', fmt(net)) + '</div>' +
+      '<div class="pt-1"><div class="flex justify-between text-[9.5px] font-extrabold text-slate-500 mb-1"><span>نصيبه من مبيعات الشركة</span><span>' + brPct(x.sales_total, tot.sales) + '%</span></div>' +
+      '<div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><i class="block h-full rounded-full" style="width:' + brPct(x.sales_total, tot.sales) + '%;background:' + brColor(i) + '"></i></div></div>' +
+      '</div>';
+  }).join('') || '<p class="text-xs font-bold text-slate-500">مفيش فروع لسه.</p>';
+
+  const th = 'p-2 text-[10.5px] font-extrabold text-slate-600 whitespace-nowrap';
+  const td = 'p-2 text-[11.5px] font-bold tabular-nums whitespace-nowrap';
+  let t = '<table class="w-full text-right"><thead class="bg-slate-50"><tr>' +
+    ['الفرع','باع','كسب','الهامش','المخزون','الكاش','المستحقات','الالتزامات','صافي الوضع'].map(function(h){ return '<th class="' + th + '">' + h + '</th>'; }).join('') + '</tr></thead><tbody class="divide-y divide-slate-100">';
+  rows.forEach(function(x, i){
+    const margin = x.sales_total ? (Number(x.profit) / Number(x.sales_total) * 100) : 0;
+    const net = Number(x.cash) + Number(x.receivables) - Number(x.payables);
+    t += '<tr><td class="' + td + '"><span class="inline-flex items-center gap-1.5"><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:' + brColor(i) + '"></span>' + brEsc(x.name) + '</span><div class="text-[9px] text-slate-400 font-extrabold mt-0.5">' + brEsc(x.code || '') + ' · ' + fmt(x.tx_count) + ' حركة</div></td>' +
+      '<td class="' + td + '">' + fmt(x.sales_total) + '</td><td class="' + td + ' ' + (Number(x.profit) >= 0 ? 'text-emerald-600' : 'text-rose-600') + '">' + (Number(x.profit) > 0 ? '+' : '') + fmt(x.profit) + '</td>' +
+      '<td class="' + td + '">' + margin.toFixed(1) + '%</td><td class="' + td + '">' + fmt(x.stock_value) + '</td><td class="' + td + '">' + fmt(x.cash) + '</td>' +
+      '<td class="' + td + '">' + fmt(x.receivables) + '</td><td class="' + td + '">' + fmt(x.payables) + '</td><td class="' + td + ' font-extrabold">' + fmt(net) + '</td></tr>';
+  });
+  t += '<tr class="bg-slate-50 font-extrabold"><td class="' + td + '">كل الفروع</td><td class="' + td + '">' + fmt(tot.sales) + '</td><td class="' + td + ' text-emerald-600">' + (tot.profit > 0 ? '+' : '') + fmt(tot.profit) + '</td><td class="' + td + '">' + (tot.sales ? (tot.profit / tot.sales * 100).toFixed(1) : '0') + '%</td><td class="' + td + '">' + fmt(tot.stock) + '</td><td class="' + td + '">' + fmt(tot.cash) + '</td><td class="' + td + '">' + fmt(tot.recv) + '</td><td class="' + td + '">' + fmt(tot.pay) + '</td><td class="' + td + '">' + fmt(tot.cash + tot.recv - tot.pay) + '</td></tr></tbody></table>';
+  t += '<p class="text-[10.5px] text-slate-500 font-bold mt-2 leading-relaxed">الربح هنا ربح الفرع المباشر: مبيعاته ناقص تكلفة بضاعته وناقص مصاريفه المسجلة عليه. المصاريف المشتركة بتفضل على الفرع اللي اتسجلت عليه، ومش بتتوزع تلقائي.</p>';
+  $('brTableWrap').innerHTML = t;
+
+  renderBrInventory();
+  renderBrManage();
+}
+
+async function renderBrInventory(){
+  const box = $('brInvWrap'); if (!box) return;
+  let items = [];
+  try {
+    const r = await sb.from('inventory_items').select('item,qty,unit_cost,branch_id').eq('company_id', companyId).limit(5000);
+    if (!r.error) items = r.data || [];
+  } catch (e) {}
+  const map = {};
+  items.forEach(function(x){
+    const k = x.item || '';
+    if (!map[k]) map[k] = {item: k, cost: Number(x.unit_cost) || 0, by: {}, tot: 0};
+    const q = Number(x.qty) || 0;
+    map[k].by[x.branch_id] = (map[k].by[x.branch_id] || 0) + q;
+    map[k].tot += q;
+  });
+  const list = Object.keys(map).map(function(k){ return map[k]; }).sort(function(a, b){ return b.tot * b.cost - a.tot * a.cost; }).slice(0, 12);
+  const th = 'p-2 text-[10px] font-extrabold text-slate-500 whitespace-nowrap';
+  const td = 'p-2 text-[11px] font-bold tabular-nums whitespace-nowrap';
+  let h = '<div class="flex items-center justify-between gap-2 flex-wrap"><div><div class="text-[13px] font-extrabold text-slate-900">المخزون بين الفروع</div><p class="text-[10.5px] text-slate-500 font-bold">كل فرع له مخزنه · النقل بيتسجل حركتين: خروج ودخول</p></div>' +
+    '<button type="button" onclick="brTransferForm()" class="text-[11px] font-extrabold bg-indigo-600 text-white rounded-lg px-3 py-1.5">تحويل مخزون</button></div>';
+  h += '<div class="overflow-x-auto mt-2"><table class="w-full text-right"><thead class="bg-slate-50"><tr><th class="' + th + '">الصنف</th>' +
+    branches.map(function(b){ return '<th class="' + th + '">' + brEsc(b.name) + '</th>'; }).join('') +
+    '<th class="' + th + '">الإجمالي</th><th class="' + th + '">القيمة</th></tr></thead><tbody class="divide-y divide-slate-100">';
+  if (!list.length) h += '<tr><td class="' + td + ' text-slate-400" colspan="' + (branches.length + 3) + '">مفيش مخزون مسجل لسه.</td></tr>';
+  list.forEach(function(x){
+    h += '<tr><td class="' + td + '">' + brEsc(x.item) + '</td>' + branches.map(function(b){ return '<td class="' + td + '">' + fmt(x.by[b.id] || 0) + '</td>'; }).join('') +
+      '<td class="' + td + ' font-extrabold">' + fmt(x.tot) + '</td><td class="' + td + '">' + fmt(x.tot * x.cost) + '</td></tr>';
+  });
+  h += '</tbody></table></div><div id="brTransferBox"></div>';
+  box.innerHTML = h;
+}
+
+function brTransferForm(){
+  const box = $('brTransferBox'); if (!box) return;
+  const opt = function(sel){ return branches.map(function(b){ return '<option value="' + b.id + '"' + (b.id === sel ? ' selected' : '') + '>' + brEsc(b.name) + '</option>'; }).join(''); };
+  const from = branchId || (branches[0] && branches[0].id);
+  const to = (branches.find(function(b){ return b.id !== from; }) || {}).id;
+  box.innerHTML = '<div class="mt-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 space-y-2">' +
+    '<div class="text-[12px] font-extrabold text-slate-900">تحويل مخزون من فرع لفرع</div>' +
+    '<div class="grid grid-cols-2 gap-2"><select id="brFrom" class="border border-slate-300 rounded-lg px-2 py-1.5 text-[11.5px] bg-white">' + opt(from) + '</select>' +
+    '<select id="brTo" class="border border-slate-300 rounded-lg px-2 py-1.5 text-[11.5px] bg-white">' + opt(to) + '</select></div>' +
+    '<div class="grid grid-cols-2 gap-2"><input id="brItem" placeholder="اسم الصنف زي ما هو في المخزون" class="border border-slate-300 rounded-lg px-2 py-1.5 text-[11.5px]">' +
+    '<input id="brQty" type="number" min="1" placeholder="الكمية" class="border border-slate-300 rounded-lg px-2 py-1.5 text-[11.5px] tabular-nums"></div>' +
+    '<div class="flex gap-2"><button type="button" onclick="doTransfer()" class="text-[11px] font-extrabold bg-indigo-600 text-white rounded-lg px-3 py-1.5">سجّل التحويل</button>' +
+    '<button type="button" onclick="document.getElementById(\'brTransferBox\').innerHTML=\'\'" class="text-[11px] font-bold text-slate-600 bg-white border border-slate-300 rounded-lg px-3 py-1.5">إلغاء</button></div>' +
+    '<p class="text-[10px] text-slate-500 font-bold leading-relaxed">التحويل بيسجل حركتين مربوطين: خروج من الفرع الأول ودخول للتاني، باسمك. مفيش تعديل يدوي على رصيد أي فرع.</p></div>';
+}
+
+async function doTransfer(){
+  const msg = $('brMsg');
+  const from = ($('brFrom') || {}).value, to = ($('brTo') || {}).value;
+  const item = (($('brItem') || {}).value || '').trim(), qty = Number((($('brQty') || {}).value) || 0);
+  if (!item || !(qty > 0)) { msg.className = 'text-xs font-bold text-rose-600'; msg.textContent = 'اكتب الصنف والكمية.'; return; }
+  if (from === to) { msg.className = 'text-xs font-bold text-rose-600'; msg.textContent = 'اختار فرعين مختلفين.'; return; }
+  msg.className = 'text-xs font-bold text-slate-500'; msg.textContent = 'بنحوّل...';
+  try {
+    const r = await sb.rpc('transfer_stock', {p_company: companyId, p_from: from, p_to: to, p_product: item, p_qty: qty, p_note: 'تحويل بين الفروع'});
+    if (r.error) throw new Error(r.error.message);
+    msg.className = 'text-xs font-bold text-emerald-700'; msg.textContent = 'اتحوّل ' + fmt(qty) + ' من ' + item + ' — اتسجلت حركتين.';
+    $('brTransferBox').innerHTML = '';
+    await loadBranches(); await renderBranchesView(); await load();
+  } catch (e) {
+    const t = String((e && e.message) || e);
+    msg.className = 'text-xs font-bold text-rose-600';
+    msg.textContent = /NOT_ENOUGH_STOCK/.test(t) ? 'الكمية في الفرع المصدر أقل من كده.' : (/NO_STOCK_IN_SOURCE/.test(t) ? 'الصنف ده مش موجود في مخزن الفرع المصدر.' : t);
+  }
+}
+
+function renderBrManage(){
+  const box = $('brManageWrap'); if (!box) return;
+  const atLimit = branches.length >= branchLimit;
+  let h = '<div class="flex items-center justify-between gap-2 flex-wrap"><div><div class="text-[13px] font-extrabold text-slate-900">إدارة الفروع</div>' +
+    '<p class="text-[10.5px] text-slate-500 font-bold">' + branches.length + ' من ' + branchLimit + ' فروع · الفرع اللي بيتوقف تاريخه بيفضل مكانه</p></div></div>';
+  h += '<div class="space-y-1.5 mt-2">' + branches.map(function(b, i){
+    return '<div class="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-2.5 py-1.5">' +
+      '<div class="flex items-center gap-1.5 text-[11.5px] font-extrabold text-slate-900"><span class="inline-block w-1.5 h-1.5 rounded-full" style="background:' + brColor(i) + '"></span>' + brEsc(b.name) +
+      (b.is_main ? '<span class="text-[9px] font-extrabold text-indigo-700 bg-indigo-50 rounded px-1.5 py-0.5">الرئيسي</span>' : '') +
+      '<span class="text-[9px] font-extrabold text-slate-500 bg-slate-100 rounded px-1.5 py-0.5">' + brEsc(b.code || '') + '</span>' +
+      (b.status === 'stopped' ? '<span class="text-[9px] font-extrabold text-amber-700 bg-amber-50 rounded px-1.5 py-0.5">موقوف</span>' : '') + '</div>' +
+      (b.is_main ? '<span class="text-[10px] font-bold text-slate-400">مش بيتوقف</span>' :
+        '<button type="button" onclick="toggleBranch(\'' + b.id + '\',\'' + (b.status === 'stopped' ? 'active' : 'stopped') + '\')" class="text-[10.5px] font-bold ' + (b.status === 'stopped' ? 'text-emerald-700 bg-emerald-50 border-emerald-200' : 'text-amber-800 bg-amber-50 border-amber-200') + ' border rounded-lg px-2 py-1">' + (b.status === 'stopped' ? 'شغّله تاني' : 'إيقاف') + '</button>') +
+      '</div>';
+  }).join('') + '</div>';
+  if (atLimit) {
+    h += '<div class="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3"><div class="text-[12px] font-extrabold text-amber-900">🔒 الفروع التانية في باقة Pro</div>' +
+      '<p class="text-[10.5px] font-bold text-amber-800 mt-1 leading-relaxed">الباقة العادية فيها فرع واحد بس (الرئيسي) وشغال عادي. Pro بتفتح لحد 10 فروع، وكل فرع بياخد مخزنه وأرقامه لوحده.</p>' +
+      '<a href="' + WA_LINK + '" target="_blank" rel="noopener" class="inline-block mt-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-[11px] font-extrabold">اطلب ترقية Pro على واتساب</a></div>';
+  } else {
+    h += '<div class="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2"><div class="text-[12px] font-extrabold text-slate-900">إضافة فرع</div>' +
+      '<div class="grid grid-cols-2 gap-2"><input id="brName" placeholder="اسم الفرع" class="border border-slate-300 rounded-lg px-2 py-1.5 text-[11.5px]">' +
+      '<input id="brCode" placeholder="الكود (BR-02)" class="border border-slate-300 rounded-lg px-2 py-1.5 text-[11.5px]">' +
+      '<input id="brCity" placeholder="المدينة" class="border border-slate-300 rounded-lg px-2 py-1.5 text-[11.5px]">' +
+      '<input id="brMgr" placeholder="المسؤول" class="border border-slate-300 rounded-lg px-2 py-1.5 text-[11.5px]"></div>' +
+      '<div class="flex items-center gap-2"><input id="brOpen" type="number" placeholder="رصيد افتتاحي للكاش" class="border border-slate-300 rounded-lg px-2 py-1.5 text-[11.5px] w-44">' +
+      '<button type="button" onclick="addBranch()" class="text-[11px] font-extrabold bg-indigo-600 text-white rounded-lg px-3 py-1.5">أضف الفرع</button></div>' +
+      '<p class="text-[10px] text-slate-500 font-bold">الفرع الجديد بيبدأ فاضي — مفيش بيانات قديمة بتتنقل عليه لوحده.</p></div>';
+  }
+  box.innerHTML = h;
+}
+
+async function addBranch(){
+  const msg = $('brMsg');
+  const name = (($('brName') || {}).value || '').trim();
+  if (!name) { msg.className = 'text-xs font-bold text-rose-600'; msg.textContent = 'اكتب اسم الفرع.'; return; }
+  msg.className = 'text-xs font-bold text-slate-500'; msg.textContent = 'بنضيف...';
+  try {
+    const r = await sb.rpc('create_branch', {
+      p_company: companyId, p_name: name,
+      p_code: (($('brCode') || {}).value || '').trim() || null,
+      p_city: (($('brCity') || {}).value || '').trim() || null,
+      p_manager: (($('brMgr') || {}).value || '').trim() || null,
+      p_opening: Number((($('brOpen') || {}).value) || 0)
+    });
+    if (r.error) throw new Error(r.error.message);
+    msg.className = 'text-xs font-bold text-emerald-700'; msg.textContent = 'اتضاف «' + name + '» — ابدأ سجّل عليه حركاته.';
+    await loadBranches(); await renderBranchesView();
+  } catch (e) {
+    const t = String((e && e.message) || e);
+    msg.className = 'text-xs font-bold text-rose-600';
+    msg.textContent = /BRANCH_LIMIT_REACHED/.test(t) ? 'وصلت لحد الفروع في باقتك. الفروع التانية في باقة Pro.' : t;
+    if (/BRANCH_LIMIT_REACHED/.test(t)) { await loadBranches(); renderBrManage(); }
+  }
+}
+
+async function toggleBranch(id, status){
+  const msg = $('brMsg');
+  try {
+    const r = await sb.from('branches').update({status: status}).eq('id', id).eq('company_id', companyId);
+    if (r.error) throw new Error(r.error.message);
+    msg.className = 'text-xs font-bold text-emerald-700';
+    msg.textContent = status === 'stopped' ? 'الفرع اتوقف — تاريخه وحركاته بيفضلوا زي ما هما.' : 'الفرع رجع شغال.';
+    await loadBranches(); await renderBranchesView(); await load();
+  } catch (e) { msg.className = 'text-xs font-bold text-rose-600'; msg.textContent = String((e && e.message) || e); }
+}
+
 boot();
 </script>
+
+<!-- Branches view -->
+<div id="branchesView" class="hidden fixed inset-0 z-50">
+  <div class="absolute inset-0 bg-slate-900/50" onclick="closeBranches()"></div>
+  <div class="absolute inset-x-0 bottom-0 sm:inset-0 sm:m-auto sm:max-w-5xl sm:h-fit sm:max-h-[90vh] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[94vh]">
+    <div class="flex items-start justify-between gap-3 p-5 border-b border-slate-100">
+      <div>
+        <span class="section-tag mb-1">الفروع</span>
+        <h2 class="font-extrabold text-base text-slate-900">الفروع</h2>
+        <p id="brSub" class="text-xs text-slate-500 mt-0.5">كل فرع بأرقامه، وجنب بعض، والإجمالي في الآخر.</p>
+      </div>
+      <button type="button" onclick="closeBranches()" class="text-slate-400 hover:text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-lg font-extrabold leading-none">&times;</button>
+    </div>
+    <div class="overflow-auto p-4 space-y-4">
+      <div id="brCards" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+      <div id="brTableWrap" class="overflow-x-auto"></div>
+      <div id="brInvWrap" class="rounded-2xl border border-slate-200 p-3 space-y-2"></div>
+      <div id="brManageWrap" class="rounded-2xl border border-slate-200 p-3 space-y-3"></div>
+      <p id="brMsg" class="text-xs font-bold"></p>
+    </div>
+  </div>
+</div>
 
 <!-- Months view (opens from the months card) -->
 <div id="monthsView" class="hidden fixed inset-0 z-50">
