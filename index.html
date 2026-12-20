@@ -437,7 +437,10 @@
         <div class="flex flex-wrap gap-2 items-center">
           <span class="text-[11px] font-bold text-slate-500">قالب جاهز لأي شيت:</span>
           <select id="tplSel" class="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white"><option value="1">1-حركات الفلوس</option><option value="2">2-المستحقات</option><option value="3">3-المخزون</option><option value="4" selected>4-المبيعات</option><option value="5">5-المشتريات</option></select>
-          <button type="button" onclick="tplDownloadXlsx()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-[11px] font-bold">تنزيل القالب (xlsx)</button>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="tplDownloadXlsx()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg text-[11px] font-bold">تنزيل القالب (xlsx)</button>
+            <button type="button" id="expBtn" onclick="exportAllData()" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-3 py-1.5 rounded-lg text-[11px] font-bold">تصدير كل بياناتي (xlsx)</button>
+          </div>
         </div>
         </div></details>
         <div id="extraStatus" class="text-[11px] text-slate-600"></div>
@@ -646,7 +649,16 @@
           <select id="invFilter" onchange="renderInventory()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white"><option value="all">كل الأصناف</option><option value="low">تحت حد الطلب</option><option value="zero">خلصانة (كمية صفر)</option></select>
         </div>
         <div class="overflow-x-auto"><table class="w-full text-right text-xs tabular-nums"><thead class="bg-slate-50 text-slate-600"><tr><th class="p-2.5 rounded-r-lg">الصنف</th><th class="p-2.5">الكمية</th><th class="p-2.5">حد الطلب</th><th class="p-2.5">القيمة</th><th class="p-2.5">النوع</th><th class="p-2.5 rounded-l-lg">الحالة</th></tr></thead><tbody id="invBody" class="divide-y divide-slate-100"></tbody></table></div>
-        <button id="invMore" onclick="invShowAll()" class="hidden bg-slate-100 hover:bg-slate-200 px-3 py-2 rounded-xl text-xs font-bold">عرض الكل</button>
+        <div id="invFoot" class="pt-4 border-t border-slate-100">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="space-y-1.5">
+              <div id="invCount" class="text-xs font-extrabold text-slate-800 tabular-nums"></div>
+              <div id="invCountSub2" class="text-[11px] text-slate-500 font-semibold leading-relaxed">البحث والفلتر بيشتغلوا على كل الأصناف، والأرقام فوق محسوبة على الكل</div>
+            </div>
+            <button id="invMore" onclick="invShowMore()" class="hidden bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-xs font-extrabold shadow-sm">شوف المزيد</button>
+          </div>
+          <div class="h-1 rounded-full bg-slate-200 overflow-hidden mt-4"><i id="invBar" class="block h-full rounded-full bg-indigo-600" style="width:0%"></i></div>
+        </div>
       </div>
     </div>
 
@@ -730,6 +742,16 @@
       </div>
       <div id="txDetailsBox" class="hidden overflow-x-auto pt-2 border-t border-slate-100">
         <table class="w-full text-right text-sm tabular-nums"><thead class="bg-slate-50 text-slate-600 text-xs"><tr><th class="p-3 rounded-r-lg">التاريخ</th><th class="p-3">البيان</th><th class="p-3">التصنيف</th><th class="p-3 rounded-l-lg">المبلغ</th></tr></thead><tbody id="rows" class="divide-y divide-slate-100"></tbody></table>
+        <div id="txFoot" class="pt-4 border-t border-slate-100 hidden">
+          <div class="flex items-center justify-between gap-3 flex-wrap">
+            <div class="space-y-1.5">
+              <div id="txCount" class="text-xs font-extrabold text-slate-800 tabular-nums"></div>
+              <div class="text-[11px] text-slate-500 font-semibold leading-relaxed">الإجماليات فوق محسوبة على كل الحركات من السيرفر</div>
+            </div>
+            <button id="txMore" onclick="txShowMore()" class="hidden bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl text-xs font-extrabold shadow-sm">شوف المزيد</button>
+          </div>
+          <div class="h-1 rounded-full bg-slate-200 overflow-hidden mt-4"><i id="txBar" class="block h-full rounded-full bg-indigo-600" style="width:0%"></i></div>
+        </div>
       </div>
     </div>
 
@@ -821,9 +843,23 @@ function setCurrency(code, opts){
 }
 let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
 let DS = null, capList = [];
-const ROW_CAP = 1000; // أقصى عدد صفوف بيرجعه الـAPI في الطلب الواحد
+const ROW_CAP = 1000; // حجم الصفحة: دفعة القراءة من السيرفر وعدد الصفوف اللي بتتعرض في المرة
+const PAGE_MAX = 200000; // حماية من حلقة لا نهائية — أعلى من أي حجم واقعي للشركة
+async function fetchPaged(build, maxRows){
+  const out = []; const lim = maxRows || PAGE_MAX; let from = 0;
+  while (from < lim){
+    const r = await build(from, from + ROW_CAP - 1);
+    if (r.error) throw new Error(r.error.message);
+    const d = r.data || [];
+    if (!d.length) break;
+    out.push.apply(out, d);
+    from += d.length; // بنكمل من آخر صف وصلنا له، حتى لو السيرفر رجّع أقل من حجم الصفحة
+  }
+  return out;
+}
 let lastGpByMonth = {}, loadSeq = 0, kpiCleared = false;
 let companyId = null, companyName = '', chart = null, allTx = [], chartIE = null, chartCat = null;
+let txDisplay = [], txTotal = 0, txShown = 0; // جدول الحركات: الصفوف المحمّلة، الإجمالي من السيرفر، المعروض دلوقتي
 let memberships = [], switchingCompany = false, accountLimit = 1;
 let selectedCatLabel = '', catDetailsOpen = false, lastCatEntries = [], lastCatSum = 0, lastCatMonth = 'all', authTabMode = 'login';
 Chart.defaults.font.family = 'Cairo, system-ui, sans-serif';
@@ -1342,7 +1378,7 @@ const FIXES = [
  [/unauthorized|invalid jwt|jwt|not authenticated/i,'الجلسة خلصت','لازم تسجّل دخول من جديد.','اضغط خروج وادخل تاني.'],
  [/required columns/i,'أعمدة الملف ناقصة','أول صف في الملف لازم فيه Date و Description و Amount بالإنجليزي.','افتح الملف وعدّل أسماء الأعمدة، وبعدين ارفعه.'],
  [/no valid rows/i,'مفيش صفوف صالحة في الملف','التاريخ لازم يكون بالشكل 2026-03-01 والمبلغ رقم.','صحّح التواريخ والمبالغ وارفع الملف تاني.'],
- [/too large|max 5000|2mb/i,'الملف كبير','الحد الأقصى 2MB وحوالي 5000 صف.','قسّم الملف لأكتر من ملف وارفعهم واحد واحد.'],
+ [/الملف كبير|too large|file too large/i,'الملف كبير','الحد الأقصى 30 ميجا للملف الواحد.','قسّم الملف لأكتر من ملف وارفعهم واحد ورا التاني.'],
  [/company not found|no access/i,'الشركة مش موجودة أو ملكش صلاحية عليها','الحساب ده مش مربوط بالشركة دي.','اضغط خروج وادخل تاني. لو لسه، أنشئ شركة جديدة.'],
  [/row-level security|permission denied|violates/i,'مفيش صلاحية','حماية الصفوف رفضت العملية.','سجّل خروج ودخول. لو اتكررت، صوّر الرسالة وابعتها للدعم.'],
  [/ai provider|502|upstream/i,'خدمة الذكاء الاصطناعي مش متاحة دلوقتي','المفتاح غلط، أو الخدمة مشغولة، أو اسم الموديل اتغيّر.','راجع مفتاح Gemini في Secrets، وجرّب بعد شوية.'],
@@ -1749,9 +1785,12 @@ async function loadInner(){
   const {data: m} = await sb.from('company_metrics').select('*').eq('company_id', companyId).single();
   DS = null; capList = []; renderCapBanner();
   try { const dsr = await sb.rpc('dashboard_summary', {p_company: companyId}); if (!dsr.error && dsr.data) DS = dsr.data; } catch (e) { DS = null; }
-  const {data: txRaw} = await sb.from('transactions').select('tx_date,description,category,amount').eq('company_id', companyId).order('tx_date', {ascending: false}).limit(ROW_CAP);
-  if ((txRaw || []).length >= ROW_CAP) capWarn('الحركات');
-  const tx = (txRaw || []).slice().reverse();
+  const txPage1 = await fetchTxPage(0);
+  txDisplay = txPage1.rows || [];
+  txTotal = (txPage1.total === null || txPage1.total === undefined) ? txDisplay.length : txPage1.total;
+  txShown = Math.min(txDisplay.length, ROW_CAP);
+  /* الحسابات (الكاش/الحرق/الربح/الرسوم) بتفضل على نفس آخر 1000 حركة زي الأول بالظبط */
+  const tx = txDisplay.slice().reverse();
   await loadSalesRows();
   const cash = DS ? Number(DS.cash || 0) : Number((m && m.cash_on_hand) || 0); let burn = DS ? Number(DS.burn || 0) : Number((m && m.burn_rate) || 0); curCash = cash;
   let burnCalc = 0;
@@ -1922,10 +1961,8 @@ const oblAmountText = (o, paidRow) => {
   return fmt(rem) + ' ج.م';
 };
 async function loadObl(){
-  const r = await sb.from('obligations').select('*').eq('company_id', companyId).in('status', ['open', 'paid']).order('due_date', {ascending: false, nullsFirst: false}).limit(ROW_CAP);
-  if (r.error) throw new Error(r.error.message);
-  if ((r.data || []).length >= ROW_CAP) capWarn('المستحقات');
-  obl = (r.data || []).slice().reverse(); $('oblMsg').className = 'text-xs'; $('oblMsg').textContent = ''; renderObl();
+  const rows = await fetchPaged((a, b) => sb.from('obligations').select('*').eq('company_id', companyId).in('status', ['open', 'paid']).order('due_date', {ascending: false, nullsFirst: false}).order('id', {ascending: false}).range(a, b));
+  obl = (rows || []).slice().reverse(); $('oblMsg').className = 'text-xs'; $('oblMsg').textContent = ''; renderObl();
 }
 function renderObl(){
   const openObl = obl.filter(o => !isPaidObl(o));
@@ -2072,9 +2109,7 @@ function faNum(v){ const n = Number(v); return isFinite(n) ? n : 0; }
 function faBook(a){ return faNum(a.cost) - faNum(a.accumulated_depreciation); }
 function faDateText(d){ return d ? String(d).slice(0, 10) : 'من غير تاريخ'; }
 async function loadFixedAssets(){
-  const r = await sb.from('fixed_assets').select('*').eq('company_id', companyId).order('purchase_date', {ascending: false, nullsFirst: false}).limit(500);
-  if (r.error) throw new Error(r.error.message);
-  fixedAssets = r.data || [];
+  fixedAssets = await fetchPaged((a, b) => sb.from('fixed_assets').select('*').eq('company_id', companyId).order('purchase_date', {ascending: false, nullsFirst: false}).order('id', {ascending: false}).range(a, b));
   $('faMsg').className = 'text-xs'; $('faMsg').textContent = '';
   renderFixedAssets();
 }
@@ -2221,15 +2256,18 @@ function normInv(r, m){
   return {i: i, q: q, c: c, p: isFinite(p) ? p : null, m: isFinite(mn) ? mn : null, t: t};
 }
 let invItems = [], invAll = false, invDetailsOpen = false;
+let invShown = 0, invLastQ = '', invLastF = '', INV_PAGE = ROW_CAP; // عرض المخزون بالصفحات
 function invTemplate(){
   const sel = $('tplSel'); if (!sel) return;
   const prev = sel.value; sel.value = '3';
   try { tplDownloadXlsx(); } finally { sel.value = prev; }
 }
-function invShowAll(){ invAll = true; renderInventory(); }
+function invShowMore(){ invShown = (invShown || INV_PAGE) + INV_PAGE; renderInventory(); }
 async function loadInventory(){
-  const r = await sb.from('inventory_items').select('*').eq('company_id', companyId).limit(ROW_CAP); if (r.error) throw new Error(r.error.message); if ((r.data || []).length >= ROW_CAP) capWarn('المخزون');
-  fillExtraBoxes(); fsInit(); odInit(); invItems = r.data || []; $('invMsg').className = 'text-xs'; $('invMsg').textContent = ''; renderInventory();
+  /* كل الأصناف بتتحمّل من السيرفر على دفعات 1000 — مفيش سقف، والترقيم في العرض بس */
+  const rows = await fetchPaged((a, b) => sb.from('inventory_items').select('id,item,qty,min_qty,unit_cost,item_type').eq('company_id', companyId).order('id', {ascending: true}).range(a, b));
+  fillExtraBoxes(); fsInit(); odInit(); invItems = rows || []; invShown = INV_PAGE; invLastQ = ''; invLastF = '';
+  $('invMsg').className = 'text-xs'; $('invMsg').textContent = ''; renderInventory();
 }
 function toggleInvDetails(){
   invDetailsOpen = !invDetailsOpen;
@@ -2242,7 +2280,7 @@ function renderInventory(){
   if (!invItems.length) {
     ['invVal', 'invCnt', 'invLow', 'invDays'].forEach(i => { $(i).textContent = '-'; }); $('invDaysSub').textContent = ''; $('invCntSub').textContent = '';
     if (invDetailsOpen) {
-      const body = $('invBody'); body.textContent = ''; $('invMore').classList.add('hidden');
+      const body = $('invBody'); body.textContent = ''; $('invMore').classList.add('hidden'); if ($('invFoot')) $('invFoot').classList.add('hidden');
       const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.className = 'p-4 text-center text-slate-400'; td.textContent = 'مفيش مخزون لسه. نزّل القالب، املاه، وارفعه.'; tr.appendChild(td); body.appendChild(tr);
     }
     updateExecutiveInsights();
@@ -2251,7 +2289,7 @@ function renderInventory(){
   const val = x => Number(x.qty) * Number(x.unit_cost), total = DS ? Number(DS.inv_value || 0) : invItems.reduce((a, x) => a + val(x), 0);
   const isLow = x => x.min_qty !== null && x.min_qty !== undefined && Number(x.qty) <= Number(x.min_qty);
   const low = invItems.filter(isLow), zero = invItems.filter(x => Number(x.qty) === 0);
-  $('invVal').textContent = fmt(total) + ' ج.م'; $('invCnt').textContent = invItems.length;
+  $('invVal').textContent = fmt(total) + ' ج.م'; $('invCnt').textContent = fmt(invItems.length);
   const tsum = {finished: 0, raw: 0, none: 0};
   invItems.forEach(x => { const kk = x.item_type === 'finished' ? 'finished' : (x.item_type === 'raw' ? 'raw' : 'none'); tsum[kk] += val(x); });
   const tparts = [];
@@ -2266,17 +2304,22 @@ function renderInventory(){
   if (invDetailsOpen) {
     const body = $('invBody'); body.textContent = '';
     const q = ($('invSearch').value || '').trim().toLowerCase(), f = $('invFilter').value;
+    if (q !== invLastQ || f !== invLastF) { invLastQ = q; invLastF = f; invShown = INV_PAGE; }
     let list = invItems.filter(x => !q || String(x.item).toLowerCase().indexOf(q) >= 0);
     if (f === 'low') list = list.filter(isLow); else if (f === 'zero') list = list.filter(x => Number(x.qty) === 0);
     list.sort((a, b) => (isLow(b) - isLow(a)) || (val(b) - val(a)));
-    const cap = invAll ? list.length : 15;
+    const cap = Math.min(invShown || INV_PAGE, list.length);
     list.slice(0, cap).forEach(x => {
       const lowX = isLow(x), tr = document.createElement('tr');
       [x.item, Number(x.qty), x.min_qty === null || x.min_qty === undefined ? '-' : Number(x.min_qty), fmt(val(x)), (x.item_type === 'finished' ? 'إنتاجي' : (x.item_type === 'raw' ? 'خام' : '—')), Number(x.qty) === 0 ? 'خلصان' : (lowX ? 'تحت حد الطلب' : 'تمام')].forEach((v, i) => { const td = document.createElement('td'); td.className = 'p-2.5' + (i === 4 && (lowX || Number(x.qty) === 0) ? ' text-amber-700 font-bold' : ''); td.textContent = v; tr.appendChild(td); });
       body.appendChild(tr);
     });
     if (!list.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.className = 'p-4 text-center text-slate-400'; td.textContent = 'مفيش أصناف مطابقة.'; tr.appendChild(td); body.appendChild(tr); }
-    $('invMore').classList.toggle('hidden', invAll || list.length <= cap); $('invMore').textContent = 'عرض الكل (' + list.length + ')';
+    const shownInv = Math.min(cap, list.length);
+    const elIC = $('invCount'); if (elIC) elIC.textContent = 'بتشوف ' + fmt(shownInv) + ' من ' + fmt(list.length) + ' صنف';
+    const elIB = $('invBar'); if (elIB) elIB.style.width = (list.length ? Math.min(100, shownInv / list.length * 100) : 0) + '%';
+    const elIM = $('invMore'); if (elIM) { elIM.classList.toggle('hidden', shownInv >= list.length); elIM.textContent = 'شوف المزيد'; }
+    const elIF = $('invFoot'); if (elIF) elIF.classList.toggle('hidden', !list.length);
   }
   updateExecutiveInsights();
 }
@@ -2506,7 +2549,7 @@ async function upload(inp){
   const msg = $('msg'); msg.className = 'text-sm font-bold text-slate-500'; msg.textContent = 'جاري قراءة الملف...';
   try {
     if (typeof XLSX === 'undefined') throw new Error('Excel library not loaded');
-    if (f.size > 5000000) throw new Error('File too large (2MB max)');
+    if (f.size > 30000000) throw new Error('الملف كبير جداً (الحد 30 ميجا) — قسّمه على ملفين وارفعهم واحد ورا التاني.');
     mapRows = await readRows(f);
     showTabPicker();
     if (mapRows.length < 2) throw new Error('Excel sheet is empty');
@@ -2525,7 +2568,6 @@ async function mapUpload(){
   try {
     let data, text;
     if (kindNow() === 'inv') {
-      if (res.out.length > 5000) throw new Error('Max 5000 rows');
       const r = await sb.rpc('replace_inventory', {p_company: companyId, p_rows: res.out}); if (r.error) throw new Error(r.error.message); data = r.data;
       const typed = res.out.filter(x => x.t);
       const ITEM_TYPE_DB = {'إنتاجي': 'finished', 'خام': 'raw', 'finished': 'finished', 'raw': 'raw'};
@@ -2541,18 +2583,15 @@ async function mapUpload(){
       try { await markManual('inv'); } catch (e) {}
     } else if (kindNow() === 'sales' || kindNow() === 'purchases') {
       const k = kindNow();
-      if (res.out.length > 5000) throw new Error('Max 5000 rows');
       const r = await sb.rpc('replace_sales_purchases', {p_company: companyId, p_kind: k, p_rows: res.out}); if (r.error) throw new Error(r.error.message);
       data = r.data || {};
       text = 'تم تحديث ' + KIND_AR[k] + ': اتمسح ' + (data.deleted || 0) + ' واتضاف ' + (data.inserted || 0) + ' سطر';
       try { await markManual(k); } catch (e) {}
     } else if (oblMode) {
-      if (res.out.length > 2000) throw new Error('Max 2000 rows');
       const r = await sb.rpc('replace_obligations', {p_company: companyId, p_rows: res.out}); if (r.error) throw new Error(r.error.message); data = r.data;
       text = 'تم تحديث المستحقات: اتمسح ' + data.deleted + ' واتضاف ' + data.inserted;
       try { await markManual('obl'); } catch (e) {}
     } else {
-      if (res.out.length > 5000) throw new Error('Max 5000 rows');
       const replace = modeNow() === 'replace', seen = {}, occ = {}, rows = [];
       for (const r of res.out) {
         let a = r.amount; if (r.type === 'Expense') a = -Math.abs(a); else if (r.type === 'Income') a = Math.abs(a);
@@ -2952,6 +2991,24 @@ function updateExecutiveInsights(){
   });
 }
 
+async function fetchTxPage(offset, limit){
+  const r = await sb.from('transactions').select('id,tx_date,description,category,amount', {count: 'exact'}).eq('company_id', companyId).order('tx_date', {ascending: false}).order('id', {ascending: false}).range(offset, offset + (limit || ROW_CAP) - 1);
+  if (r.error) throw new Error(r.error.message);
+  return {rows: r.data || [], total: (typeof r.count === 'number') ? r.count : null};
+}
+async function txShowMore(){
+  const btn = $('txMore');
+  if (btn) { btn.disabled = true; btn.textContent = 'بنحمّل...'; }
+  try {
+    const next = await fetchTxPage(txDisplay.length, ROW_CAP);
+    if ((next.rows || []).length) {
+      txDisplay = txDisplay.concat(next.rows); txShown = txDisplay.length;
+      if (next.total !== null && next.total !== undefined) txTotal = next.total;
+    } else { txTotal = txDisplay.length; }
+    renderLatestTx();
+  } catch (e) { problem($('txSummaryText'), e.message); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = 'شوف المزيد'; } }
+}
 let txDetailsOpen = false;
 function toggleTxDetails(){
   txDetailsOpen = !txDetailsOpen;
@@ -2960,11 +3017,13 @@ function toggleTxDetails(){
   if (txDetailsOpen) renderLatestTx();
 }
 function renderLatestTx(){
-  const recent = (allTx || []).slice(-10).reverse();
-  $('txSummaryText').textContent = recent.length ? 'متاح ' + recent.length + ' من أحدث الحركات — اضغط "عرض التفاصيل" للاطلاع عليها.' : 'لا توجد حركات مسجلة حالياً.';
+  const total = txTotal || (txDisplay || []).length;
+  $('txSummaryText').textContent = total ? ('الحركات مرتبة من الأحدث للأقدم — إجمالي ' + fmt(total) + ' حركة') : 'لا توجد حركات مسجلة حالياً.';
+  const body = $('rows'); if (!body) return;
+  body.textContent = '';
   if (!txDetailsOpen) return;
-  const body = $('rows'); body.textContent = '';
-  recent.forEach(t => {
+  const list = (txDisplay || []).slice(0, txShown);
+  list.forEach(t => {
     const tr = document.createElement('tr');
     const a = Number(t.amount);
     [t.tx_date, t.description, AR[t.category] || t.category, (a > 0 ? '+' : '') + a.toLocaleString('en-US', {minimumFractionDigits: 2}) + ' ج.م'].forEach((v, i) => {
@@ -2973,6 +3032,11 @@ function renderLatestTx(){
     });
     body.appendChild(tr);
   });
+  const shown = list.length;
+  const elC = $('txCount'); if (elC) elC.textContent = 'بتشوف ' + fmt(shown) + ' من ' + fmt(total) + ' حركة';
+  const elB = $('txBar'); if (elB) elB.style.width = (total ? Math.min(100, shown / total * 100) : 0) + '%';
+  const elM = $('txMore'); if (elM) elM.classList.toggle('hidden', !total || shown >= total);
+  const elF = $('txFoot'); if (elF) elF.classList.toggle('hidden', !total);
 }
 
 function resetAllDashboardCardsToZero(){
@@ -3169,7 +3233,7 @@ function buildDemoData(){
 function makeDemoClient(){
   const T = buildDemoData();
   const q = (t) => { let single = false; const o = {};
-    ['select','eq','ilike','order','limit','in','neq','gte','lte'].forEach(f => { o[f] = () => o; });
+    ['select','eq','ilike','order','limit','in','neq','gte','lte','range'].forEach(f => { o[f] = () => o; });
     o.single = () => { single = true; return o; };
     ['insert','update','delete','upsert'].forEach(f => { o[f] = () => ({then: (res, rej) => Promise.resolve({data: null, error: {message: 'عرض تجريبي'}}).then(res, rej)}); });
     o.then = (res, rej) => { const rows = typeof T[t] === 'function' ? T[t]() : (T[t] || []); return Promise.resolve({data: single ? rows[0] : rows, error: null}).then(res, rej); };
@@ -3335,7 +3399,7 @@ function parseTable(rows, kind){
     if (kind === 'sales' || kind === 'purchases') { if (o.q === null) o.q = kind === 'sales' ? 0 : 1; }
     if (ok) out.push(o);
   });
-  return {out: out.slice(0, 5000), err: out.length ? '' : 'ما لقيتش أسطر صالحة'};
+  return {out: out, err: out.length ? '' : 'ما لقيتش أسطر صالحة'};
 }
 function showExtraStatus(){
   const e = getExtra(), el = $('extraStatus'); if (!el) return;
@@ -3452,7 +3516,7 @@ async function odCall(body){
 }
 function odSummary(c){ c = c || {}; const p = []; if (c.tx !== undefined) p.push('حركات ' + c.tx); if (c.obl !== undefined) p.push('مستحقات ' + c.obl); if (c.inv !== undefined) p.push('مخزون ' + c.inv); p.push('مبيعات ' + (c.sales || 0)); p.push('مشتريات ' + (c.purchases || 0)); return p.join(' | '); }
 async function odFetchAll(table, cols){
-  const out = []; for (let from = 0; from < 20000; from += 1000) {
+  const out = []; for (let from = 0; from < PAGE_MAX; from += 1000) {
     const {data, error} = await sb.from(table).select(cols).eq('company_id', companyId).order('id', {ascending: true}).range(from, from + 999);
     if (error) throw error; out.push.apply(out, data || []); if (!data || data.length < 1000) break;
   } return out;
@@ -3499,6 +3563,62 @@ async function fsInit(){
 }
 function tplDownload(){ return tplDownloadXlsx(); }
 
+/* ---- تصدير كل البيانات: كل الصفوف من السيرفر + الإجماليات الحقيقية ---- */
+async function exportAllData(){
+  if (DEMO) { demoNotice(); return; }
+  if (!companyId) return;
+  if (typeof XLSX === 'undefined') { alert('مكتبة Excel مش اتحملت. حدّث الصفحة وجرّب تاني.'); return; }
+  const btn = $('expBtn'), old = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'بنجهّز الملف...'; }
+  try {
+    /* الحركات بتتقرا كلها من السيرفر — مش آخر 1000 اللي على الشاشة */
+    const txAll = await fetchPaged((a, b) => sb.from('transactions').select('id,tx_date,description,category,amount').eq('company_id', companyId).order('tx_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
+    const wb = XLSX.utils.book_new();
+    const counts = {};
+    function add(name, head, rows){
+      const ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
+      ws['!cols'] = head.map(h => ({wch: Math.max(12, String(h).length + 4)}));
+      XLSX.utils.book_append_sheet(wb, ws, name.slice(0, 31));
+      return rows.length;
+    }
+    const num = v => (v === null || v === undefined || v === '') ? '' : Number(v);
+    counts.tx = add('1-حركات الفلوس', ['التاريخ', 'البيان', 'النوع', 'المبلغ', 'التصنيف'], (txAll || []).map(t => [t.tx_date || '', t.description || '', Number(t.amount) >= 0 ? 'دخل' : 'مصروف', num(t.amount), AR[t.category] || t.category || '']));
+    counts.obl = add('2-المستحقات', ['النوع', 'الاسم', 'الإجمالي', 'المدفوع', 'المتبقي', 'الاستحقاق', 'الحالة'], (obl || []).map(o => [OBL[o.kind] ? OBL[o.kind][0] : (o.kind || ''), o.party || '', num(o.total !== undefined && o.total !== null ? o.total : o.amount), num(o.paid), num(oblRemainingOf(o)), o.due_date || '', isPaidObl(o) ? 'مدفوع' : 'مفتوح']));
+    counts.inv = add('3-المخزون', ['الصنف', 'الكمية', 'سعر الشراء', 'حد الطلب', 'النوع', 'القيمة'], (invItems || []).map(x => [x.item || '', num(x.qty), num(x.unit_cost), (x.min_qty === null || x.min_qty === undefined) ? '' : num(x.min_qty), x.item_type === 'finished' ? 'إنتاجي' : (x.item_type === 'raw' ? 'خام' : ''), Number(x.qty || 0) * Number(x.unit_cost || 0)]));
+    counts.sales = add('4-المبيعات', ['التاريخ', 'المنتج', 'العميل', 'الكمية', 'سعر البيع', 'تكلفة الوحدة', 'الدفع', 'الاستحقاق'], (dbSales || []).map(x => [x.d || '', x.p || '', x.c || '', num(x.q), num(x.u), num(x.k), x.pay || '', x.due || '']));
+    counts.purchases = add('5-المشتريات', ['التاريخ', 'المورد', 'المنتج', 'الكمية', 'تكلفة الوحدة', 'الدفع'], (dbPurchases || []).map(x => [x.d || '', x.s || '', x.p || '', num(x.q), num(x.u), x.pay || '']));
+    const g = id => { const e = $(id); return e ? e.textContent.trim() : ''; };
+    const sumRows = [
+      ['الإجماليات', 'القيمة'],
+      ['النقدية المتاحة', g('kCash')],
+      ['معدل الحرق الشهري', g('kBurn')],
+      ['العمر النقدي', g('kRun')],
+      ['صافي الربح', g('kProfit')],
+      ['قيمة المخزون', g('invVal')],
+      ['عدد الأصناف', fmt((invItems || []).length)],
+      ['تحت حد الطلب', g('invLow')],
+      ['لينا بره', g('oRec')],
+      ['علينا', g('oPay')],
+      ['ضرائب', g('oTax')],
+      ['التزامات 30 يوم', g('oUp')],
+      ['صافي وضعك بعد المستحقات', g('oNet')],
+      ['عدد الحركات المصدرة', fmt(counts.tx)],
+      ['تاريخ التصدير', new Date().toISOString().slice(0, 10)]
+    ];
+    const wsS = XLSX.utils.aoa_to_sheet(sumRows);
+    wsS['!cols'] = [{wch: 30}, {wch: 26}];
+    XLSX.utils.book_append_sheet(wb, wsS, '0-الإجماليات');
+    const bytes = new Uint8Array(XLSX.write(wb, {bookType: 'xlsx', type: 'array'}));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download = 'Tadaffuq-' + String(companyName || 'data').replace(/[\\\/\?\*\[\]:]/g, ' ') + '-' + new Date().toISOString().slice(0, 10) + '.xlsx';
+    document.body.appendChild(a); a.click(); a.remove();
+    window.__LAST_EXPORT__ = counts;
+    switchStatus('تم تصدير ' + fmt(counts.tx) + ' حركة، ' + fmt(counts.inv) + ' صنف، ' + fmt(counts.obl) + ' مستحق، ' + fmt(counts.sales) + ' مبيعة، ' + fmt(counts.purchases) + ' مشترى.', 'ok');
+  } catch (e) { problem($('srcMsg'), e.message); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = old || 'تصدير كل بياناتي (xlsx)'; } }
+}
+
 /* ---- نفس القالب بصيغة xlsx + قايمة منسدلة على عمود طريقة الدفع ---- */
 const TPL_PAY_LIST = ['نقدي', 'تحويل بنكي', 'شيك', 'محفظة', 'أجل'];
 const TPL_TX_TYPE_LIST = ['دخل', 'مصروف'];
@@ -3543,7 +3663,7 @@ function tplDownloadXlsx(){
   const dd = TPL_DD[$('tplSel').value] || {}, specs = [];
   Object.keys(dd).forEach(function(nm){
     const ix = head.findIndex(h => String(h).trim() === nm);
-    if (ix >= 0) specs.push({col: XLSX.utils.encode_col(ix), first: 2, last: 1000, list: dd[nm], title: nm});
+    if (ix >= 0) specs.push({col: XLSX.utils.encode_col(ix), first: 2, last: 20000, list: dd[nm], title: nm});
   });
   if (specs.length) { try { bytes = tplAddLists(bytes, specs); } catch (e) {} }
   const a = document.createElement('a');
@@ -3648,10 +3768,10 @@ function closeMonths(){
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { const v = $('monthsView'); if (v && !v.classList.contains('hidden')) closeMonths(); } });
 async function loadSalesRows(){
   try {
-    const r = await sb.from('sales').select('sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date').eq('company_id', companyId).order('sale_date', {ascending: false}).limit(ROW_CAP);
-    if (!r.error && (r.data || []).length >= ROW_CAP) capWarn('المبيعات'); dbSales = r.error ? [] : (r.data || []).slice().reverse().map(x => ({d: x.sale_date || '', p: x.product || '', c: x.customer || '', q: Number(x.qty) || 0, u: Number(x.unit_price) || 0, k: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || '', due: x.due_date || ''}));
-    const q = await sb.from('purchases').select('purchase_date,supplier,product,qty,unit_cost,pay').eq('company_id', companyId).order('purchase_date', {ascending: false}).limit(ROW_CAP);
-    if (!q.error && (q.data || []).length >= ROW_CAP) capWarn('المشتريات'); dbPurchases = q.error ? [] : (q.data || []).slice().reverse().map(x => ({d: x.purchase_date || '', s: x.supplier || '', p: x.product || '', q: Number(x.qty) || 0, u: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || ''}));
+    const sRows = await fetchPaged((a, b) => sb.from('sales').select('id,sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date').eq('company_id', companyId).order('sale_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
+    dbSales = (sRows || []).slice().reverse().map(x => ({d: x.sale_date || '', p: x.product || '', c: x.customer || '', q: Number(x.qty) || 0, u: Number(x.unit_price) || 0, k: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || '', due: x.due_date || ''}));
+    const pRows = await fetchPaged((a, b) => sb.from('purchases').select('id,purchase_date,supplier,product,qty,unit_cost,pay').eq('company_id', companyId).order('purchase_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
+    dbPurchases = (pRows || []).slice().reverse().map(x => ({d: x.purchase_date || '', s: x.supplier || '', p: x.product || '', q: Number(x.qty) || 0, u: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || ''}));
   } catch (e) { dbSales = dbSales || []; dbPurchases = dbPurchases || []; }
   try { showExtraStatus(); } catch (e) {}
 }
