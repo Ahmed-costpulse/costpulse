@@ -336,7 +336,15 @@
       </div>
       <div class="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">النقدية المتاحة</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hCash">-</span></div></div>
-        <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div id="hProfitLbl" class="text-[11px] text-indigo-200 font-bold">مجمل ربح آخر شهر</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hProfit">-</span></div><div id="hProfitSub" class="text-[10px] text-indigo-200 mt-1 leading-snug"></div></div>
+        <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div id="hProfitLbl" class="text-[11px] text-indigo-200 font-bold">صافي الربح لحد دلوقتي</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hProfit">-</span></div><div id="hProfitSub" class="text-[10px] text-indigo-200 mt-1 leading-snug"></div></div>
+        <div id="monthsCard" class="col-span-2 lg:col-span-1 rounded-2xl bg-white/10 border border-white/15 p-4 cursor-pointer select-none" onclick="openMonths()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openMonths();}">
+          <div class="flex items-start justify-between gap-1">
+            <div class="text-[11px] text-indigo-200 font-bold">أداء الشهور</div>
+            <span class="text-[9px] font-extrabold text-white bg-white/15 rounded-full px-1.5 py-0.5 whitespace-nowrap">اضغط</span>
+          </div>
+          <div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="mProfit">-</span></div>
+          <div id="mSub" class="text-[10px] text-indigo-200 mt-1 leading-snug"></div>
+        </div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div id="hNetLbl" class="text-[11px] text-indigo-200 font-bold">صافي وضعك بعد المستحقات</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hNet">-</span></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">قيمة المخزون</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hInv">-</span></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">العمر النقدي (Runway)</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hRun">-</span></div><div class="demoOnly hidden text-[10px] text-indigo-200 mt-1 leading-snug">النقدية 250,000 ÷ 56,000 = حوالي 4.5 شهر لو الإيرادات وقفت</div></div>
@@ -373,6 +381,7 @@
     <div id="manualSrcBox" class="hidden space-y-2"></div>
     <p id="msg" class="text-sm font-bold"></p>
 
+    
     <!-- Unified Data Sources & Manual Upload Card -->
     <div id="sourcesCard" class="pro-card p-5 space-y-4 border-t-4 border-t-indigo-600">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
@@ -451,7 +460,7 @@
         <h3 id="kBurn" class="text-2xl font-extrabold text-slate-900 mt-1.5">-</h3>
       </div>
       <div class="pro-card kpi-accent-rose p-5">
-        <p id="kProfitLbl" class="text-xs font-bold text-slate-500">مجمل الربح (آخر شهر)</p>
+        <p id="kProfitLbl" class="text-xs font-bold text-slate-500">صافي الربح لحد دلوقتي</p>
         <h3 id="kProfit" class="text-2xl font-extrabold mt-1.5">-</h3>
         <p id="kProfitSub" class="text-xs text-slate-400 mt-1"></p>
       </div>
@@ -811,6 +820,7 @@ function setCurrency(code, opts){
   if (opts && opts.repaint && typeof window.onCurrencyChange === 'function') window.onCurrencyChange();
 }
 let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
+let DS = null, capList = [];
 let lastGpByMonth = {}, loadSeq = 0, kpiCleared = false;
 let companyId = null, companyName = '', chart = null, allTx = [], chartIE = null, chartCat = null;
 let memberships = [], switchingCompany = false, accountLimit = 1;
@@ -1736,9 +1746,13 @@ async function loadInner(){
   $('title').textContent = DEMO ? companyName : 'نظرة عامة على السيولة - ' + companyName;
   if (!DEMO && co && co.currency) setCurrency(co.currency);
   const {data: m} = await sb.from('company_metrics').select('*').eq('company_id', companyId).single();
-  const {data: tx} = await sb.from('transactions').select('tx_date,description,category,amount').eq('company_id', companyId).order('tx_date', {ascending: true}).limit(5000);
+  DS = null; capList = []; renderCapBanner();
+  try { const dsr = await sb.rpc('dashboard_summary', {p_company: companyId}); if (!dsr.error && dsr.data) DS = dsr.data; } catch (e) { DS = null; }
+  const {data: txRaw} = await sb.from('transactions').select('tx_date,description,category,amount').eq('company_id', companyId).order('tx_date', {ascending: false}).limit(5000);
+  if ((txRaw || []).length >= 5000) capWarn('الحركات');
+  const tx = (txRaw || []).slice().reverse();
   await loadSalesRows();
-  const cash = Number((m && m.cash_on_hand) || 0); let burn = Number((m && m.burn_rate) || 0); curCash = cash;
+  const cash = DS ? Number(DS.cash || 0) : Number((m && m.cash_on_hand) || 0); let burn = DS ? Number(DS.burn || 0) : Number((m && m.burn_rate) || 0); curCash = cash;
   let burnCalc = 0;
   try {
     const om = {};
@@ -1782,22 +1796,36 @@ async function loadInner(){
   });
   const oiLast = hasGP ? (oiByMonth[gpKey] || 0) : 0;
   const oiTotal = hasGP ? Object.keys(oiByMonth).reduce((a, k) => a + oiByMonth[k], 0) : 0;
-  const pKey = hasGP ? gpKey : (last || ''), pVal = (hasGP ? gpLast : net) + oiLast, pTotal = (hasGP ? gpTotal : total) + oiTotal;
+  let pKey = hasGP ? gpKey : (last || ''), pVal = (hasGP ? gpLast : net) + oiLast, pTotal = (hasGP ? gpTotal : total) + oiTotal;
+  if (DS) {
+    if (DS.last_sales_month) { pKey = DS.last_sales_month; pVal = Number(DS.profit_last || 0); pTotal = Number(DS.profit_total || 0); }
+    else { pVal = Number(DS.last_cash_net || 0); }
+    burn = Number(DS.burn || 0);
+    rMonths = (DS.runway === null || DS.runway === undefined) ? null : Number(DS.runway);
+    const kc = $('kCash'); if (kc) kc.textContent = fmt(cash) + ' ج.م';
+    const kb = $('kBurn'); if (kb) kb.textContent = fmt(burn) + ' ج.م';
+    const kr = $('kRun'); if (kr) kr.textContent = (rMonths === null || rMonths === undefined || burn <= 0) ? (cash <= 0 && (!tx || !tx.length) ? '-' : 'لا يوجد حرق') : rMonths + ' شهر';
+    renderMonthsCard();
+  }
+  let cardProfit = pVal;
+  if (DS && DS.profit_total !== undefined && DS.profit_total !== null) cardProfit = Number(DS.profit_total);
   curBurn = burn; curRunway = rMonths; lastMonthKey = pKey; lastMonthNet = pVal; totalNetProfit = pTotal;
-  const pLbl = $('kProfitLbl'); if (pLbl) pLbl.textContent = hasGP ? 'صافي الربح (آخر شهر)' : 'صافي حركة الكاش';
+  const pLbl = $('kProfitLbl'); if (pLbl) pLbl.textContent = (hasGP || DS) ? 'صافي الربح لحد دلوقتي' : 'صافي حركة الكاش';
   /* في العرض التجريبي: رقم ربح واحد واسم واحد في كل الكروت، ومن غير رقم تاني جنبه */
   if (DEMO) {
-    if (pLbl) pLbl.textContent = 'صافي ربح آخر شهر';
-    const hl0 = $('hProfitLbl'); if (hl0) hl0.textContent = 'صافي ربح آخر شهر';
+    if (pLbl) pLbl.textContent = 'صافي الربح لحد دلوقتي';
+    const hl0 = $('hProfitLbl'); if (hl0) hl0.textContent = 'صافي الربح لحد دلوقتي';
     const nl0 = $('hNetLbl'); if (nl0) nl0.textContent = 'الكاش + المستحقات − الالتزامات';
   }
-  const hLbl = $('hProfitLbl'); if (hLbl) hLbl.textContent = hasGP ? 'صافي ربح آخر شهر' : 'صافي حركة الكاش';
-  const kp = $('kProfit'); kp.textContent = pKey ? (pVal > 0 ? '+' : '') + fmt(pVal) + ' ج.م' : '-'; kp.className = 'text-2xl font-extrabold mt-1.5 ' + (pKey ? (pVal >= 0 ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-900');
-  $('kProfitSub').textContent = pKey
-    ? (DEMO
-        ? 'شهر ' + pKey + ' · بعد تكلفة البضاعة والمصاريف' + (oiLast > 0 ? ' وإيرادات أخرى ' + fmt(oiLast) : '')
-        : 'شهر ' + pKey + ' | ' + (hasGP ? 'إجمالي شهور المبيعات: ' : 'الإجمالي كله: ') + (pTotal > 0 ? '+' : '') + fmt(pTotal) + (hasGP ? ' (مبيعات - تكلفة - مصاريف' + (oiLast > 0 ? ' + إيرادات أخرى ' + fmt(oiLast) : '') + ')' : ''))
-    : 'ارفع شيت المبيعات لحساب الربح';
+  const hLbl = $('hProfitLbl'); if (hLbl) hLbl.textContent = (hasGP || DS) ? 'صافي الربح لحد دلوقتي' : 'صافي حركة الكاش';
+  const kp = $('kProfit'); kp.textContent = (pKey || DS) ? (cardProfit > 0 ? '+' : '') + fmt(cardProfit) + ' ج.م' : '-'; kp.className = 'text-2xl font-extrabold mt-1.5 ' + ((pKey || DS) ? (cardProfit >= 0 ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-900');
+  $('kProfitSub').textContent = (DS && DS.months && DS.months.length)
+    ? ('من أول يوم لحد النهاردة · مجموع ' + DS.months.length + ' شهر · آخر شهر فيه مبيعات: ' + (pKey || '—') + ' (' + (pVal > 0 ? '+' : '') + fmt(pVal) + ' ج.م)')
+    : (pKey
+        ? (DEMO
+            ? 'شهر ' + pKey + ' · بعد تكلفة البضاعة والمصاريف' + (oiLast > 0 ? ' وإيرادات أخرى ' + fmt(oiLast) : '')
+            : 'شهر ' + pKey + ' | ' + (hasGP ? 'إجمالي شهور المبيعات: ' : 'الإجمالي كله: ') + (pTotal > 0 ? '+' : '') + fmt(pTotal) + (hasGP ? ' (مبيعات - تكلفة - مصاريف' + (oiLast > 0 ? ' + إيرادات أخرى ' + fmt(oiLast) : '') + ')' : ''))
+        : 'ارفع شيت المبيعات لحساب الربح');
   if (chart) chart.destroy();
   chart = new Chart($('chart'), {type:'line', data:{labels: keys, datasets:[{data: vals, borderColor:'#4f46e5', backgroundColor:'rgba(79,70,229,.08)', borderWidth:3, fill:true, tension:.35}]},
     options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}}}}});
@@ -1843,6 +1871,8 @@ function toDate(v, order){
     else return '';
   }
   if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 1990 && y <= 2100)) return '';
+  const chk = new Date(Date.UTC(y, mo - 1, d));
+  if (chk.getUTCFullYear() !== y || chk.getUTCMonth() !== mo - 1 || chk.getUTCDate() !== d) return '';
   return y + '-' + pad(mo) + '-' + pad(d);
 }
 const RULES = [
@@ -1891,21 +1921,22 @@ const oblAmountText = (o, paidRow) => {
   return fmt(rem) + ' ج.م';
 };
 async function loadObl(){
-  const r = await sb.from('obligations').select('*').eq('company_id', companyId).in('status', ['open', 'paid']).order('due_date', {ascending: true, nullsFirst: false}).limit(1000);
+  const r = await sb.from('obligations').select('*').eq('company_id', companyId).in('status', ['open', 'paid']).order('due_date', {ascending: false, nullsFirst: false}).limit(1000);
   if (r.error) throw new Error(r.error.message);
-  obl = r.data || []; $('oblMsg').className = 'text-xs'; $('oblMsg').textContent = ''; renderObl();
+  if ((r.data || []).length >= 1000) capWarn('المستحقات');
+  obl = (r.data || []).slice().reverse(); $('oblMsg').className = 'text-xs'; $('oblMsg').textContent = ''; renderObl();
 }
 function renderObl(){
   const openObl = obl.filter(o => !isPaidObl(o));
   const sum = k => openObl.filter(o => o.kind === k).reduce((a, o) => a + oblRemainingOf(o), 0);
   const late = k => { const l = openObl.filter(o => o.kind === k && o.due_date && dayDiff(o.due_date) < 0); return {n: l.length, v: l.reduce((a, o) => a + oblRemainingOf(o), 0)}; };
-  const rec = sum('receivable'), pay = sum('payable'), tax = sum('tax');
-  const up30 = openObl.filter(o => o.kind === 'upcoming' && o.due_date && dayDiff(o.due_date) <= 30).reduce((a, o) => a + oblRemainingOf(o), 0);
+  const rec = DS ? Number(DS.rec || 0) : sum('receivable'), pay = DS ? Number(DS.pay || 0) : sum('payable'), tax = DS ? Number(DS.tax || 0) : sum('tax');
+  const up30 = DS ? Number(DS.up30 || 0) : openObl.filter(o => o.kind === 'upcoming' && o.due_date && dayDiff(o.due_date) <= 30).reduce((a, o) => a + oblRemainingOf(o), 0);
   $('oRec').textContent = fmt(rec) + ' ج.م'; $('oPay').textContent = fmt(pay) + ' ج.م'; $('oTax').textContent = fmt(tax) + ' ج.م'; $('oUp').textContent = fmt(up30) + ' ج.م';
   const sub = (id, k) => { const l = late(k); $(id).textContent = l.n ? 'متأخر: ' + l.n + ' بند (' + fmt(l.v) + ')' : ''; };
   sub('oRecSub', 'receivable'); sub('oPaySub', 'payable'); sub('oTaxSub', 'tax');
   const upAll = sum('upcoming'); $('oUpSub').textContent = upAll > up30 ? 'إجمالي الالتزامات الجاية: ' + fmt(upAll) : '';
-  const net = curCash + rec - pay - tax - up30, n = $('oNet');
+  const net = DS ? Number(DS.net || 0) : (curCash + rec - pay - tax - up30), n = $('oNet');
   n.textContent = (net > 0 ? '+' : '') + fmt(net) + ' ج.م'; n.className = 'text-2xl font-extrabold mt-1 ' + (net >= 0 ? 'text-emerald-400' : 'text-rose-400');
   updateExecutiveInsights();
   renderOblSummary();
@@ -2196,7 +2227,7 @@ function invTemplate(){
 }
 function invShowAll(){ invAll = true; renderInventory(); }
 async function loadInventory(){
-  const r = await sb.from('inventory_items').select('*').eq('company_id', companyId).limit(5000); if (r.error) throw new Error(r.error.message);
+  const r = await sb.from('inventory_items').select('*').eq('company_id', companyId).limit(5000); if (r.error) throw new Error(r.error.message); if ((r.data || []).length >= 5000) capWarn('المخزون');
   fillExtraBoxes(); fsInit(); odInit(); invItems = r.data || []; $('invMsg').className = 'text-xs'; $('invMsg').textContent = ''; renderInventory();
 }
 function toggleInvDetails(){
@@ -2216,7 +2247,7 @@ function renderInventory(){
     updateExecutiveInsights();
     return;
   }
-  const val = x => Number(x.qty) * Number(x.unit_cost), total = invItems.reduce((a, x) => a + val(x), 0);
+  const val = x => Number(x.qty) * Number(x.unit_cost), total = DS ? Number(DS.inv_value || 0) : invItems.reduce((a, x) => a + val(x), 0);
   const isLow = x => x.min_qty !== null && x.min_qty !== undefined && Number(x.qty) <= Number(x.min_qty);
   const low = invItems.filter(isLow), zero = invItems.filter(x => Number(x.qty) === 0);
   $('invVal').textContent = fmt(total) + ' ج.م'; $('invCnt').textContent = invItems.length;
@@ -2362,6 +2393,8 @@ const TX_TYPE_OK = ['دخل', 'إيداع', 'ايداع', 'داخل', 'وارد'
 function validateRow(kind, r, m){
   const g = k => (m[k] === undefined || m[k] < 0) ? '' : String(r[m[k]] === undefined || r[m[k]] === null ? '' : r[m[k]]).trim();
   const err = [];
+  const dOrd = ($('dateOrder') && $('dateOrder').value) || 'dmy';
+  ['d', 'due'].forEach(function(dk){ const raw = g(dk); if (raw && !toDate(raw, dOrd)) err.push({field: 'التاريخ', value: raw, allowed: 'التاريخ ده مش موجود في التقويم — اكتبه صح (يوم/شهر/سنة)'}); });
   if (kind === 'obl') {
     const kv = g('kind');
     const cashWord = /^(دخل|مصروف|إيداع|ايداع|سحب|وارد|صادر|إيراد|ايراد|income|expense)$/i.test(kv);
@@ -3526,12 +3559,88 @@ function buildDemoSales(){
 let _demoSales = null;
 let dbSales = [], dbPurchases = [];
 function getSales(){ if (typeof DEMO !== 'undefined' && DEMO) { if (!_demoSales) _demoSales = buildDemoSales(); return _demoSales; } return dbSales; }
+function capWarn(label){ try { if (capList.indexOf(label) < 0) capList.push(label); renderCapBanner(); } catch (e) {} }
+function renderCapBanner(){
+  let el = $('capBanner');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'capBanner';
+    el.className = 'rounded-2xl border border-amber-300 bg-amber-50 text-amber-900 px-4 py-3 text-xs font-bold leading-relaxed';
+    const anchor = $('msg');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(el, anchor); else document.body.appendChild(el);
+  }
+  if (!capList.length) { el.classList.add('hidden'); el.textContent = ''; return; }
+  el.classList.remove('hidden');
+  el.textContent = 'البيانات أكبر من الحد اللي بيتحمّل للعرض (' + capList.join('، ') + '). الأرقام الأساسية — الكاش والربح والمستحقات والمخزون وصافي وضعك — محسوبة على كل البيانات من السيرفر، لكن القوايم والتفاصيل بتبيّن آخر الصفوف بس.';
+}
+let MONTHS = [];
+function monthsCountText(n){ if (n === 1) return 'شهر واحد في الملف'; if (n === 2) return 'شهرين في الملف'; if (n >= 3 && n <= 10) return n + ' شهور في الملف'; return n + ' شهر في الملف'; }
+function renderMonthsCard(){
+  const card = $('monthsCard'); if (!card) return;
+  const ms = (DS && DS.months) || [];
+  MONTHS = ms;
+  if (!ms.length) { card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  const last = ms[0] || {}, pv = Number(last.profit || 0);
+  const el = $('mProfit');
+  if (el) el.textContent = (pv > 0 ? '+' : '') + fmt(pv) + ' ج.م';
+  const sub = $('mSub'); if (sub) sub.textContent = 'ربح شهر ' + (last.month || '') + ' · ' + monthsCountText(ms.length);
+}
+function monthsRowsData(){
+  const ms = (MONTHS && MONTHS.length) ? MONTHS : ((DS && DS.months) || []);
+  const T = {sales: 0, cost: 0, opex: 0, profit: 0, cash: 0};
+  ms.forEach(function(m){
+    T.sales += Number(m.sales || 0); T.cost += Number(m.cost || 0); T.opex += Number(m.opex || 0);
+    T.profit += Number(m.profit || 0); T.cash += Number(m.cash_net || 0);
+  });
+  return {rows: ms, total: T};
+}
+function renderMonthsView(){
+  const body = $('monthsRows'), foot = $('monthsTotal');
+  if (!body || !foot) return;
+  const d = monthsRowsData(), ms = d.rows, T = d.total;
+  body.textContent = ''; foot.textContent = '';
+  const mkTd = function(text, cls){ const td = document.createElement('td'); td.className = 'p-2.5 ' + (cls || ''); td.textContent = text; return td; };
+  ms.forEach(function(m, i){
+    const tr = document.createElement('tr');
+    if (i === 0) tr.className = 'font-extrabold';
+    const pv = Number(m.profit || 0), cn = Number(m.cash_net || 0);
+    tr.appendChild(mkTd(String(m.month || ''), 'whitespace-nowrap font-bold'));
+    tr.appendChild(mkTd(fmt(Number(m.sales || 0)) + ' ج.م'));
+    tr.appendChild(mkTd(fmt(Number(m.cost || 0)) + ' ج.م'));
+    tr.appendChild(mkTd(fmt(Number(m.opex || 0)) + ' ج.م'));
+    tr.appendChild(mkTd((pv > 0 ? '+' : '') + fmt(pv) + ' ج.م', pv >= 0 ? 'text-emerald-700' : 'text-rose-700'));
+    tr.appendChild(mkTd((cn > 0 ? '+' : '') + fmt(cn) + ' ج.م', 'text-slate-700'));
+    body.appendChild(tr);
+  });
+  const tr = document.createElement('tr'); tr.className = 'bg-slate-50 font-extrabold border-t-2 border-slate-200';
+  tr.appendChild(mkTd('الإجمالي'));
+  tr.appendChild(mkTd(fmt(T.sales) + ' ج.م'));
+  tr.appendChild(mkTd(fmt(T.cost) + ' ج.م'));
+  tr.appendChild(mkTd(fmt(T.opex) + ' ج.م'));
+  tr.appendChild(mkTd((T.profit > 0 ? '+' : '') + fmt(T.profit) + ' ج.م', T.profit >= 0 ? 'text-emerald-700' : 'text-rose-700'));
+  tr.appendChild(mkTd((T.cash > 0 ? '+' : '') + fmt(T.cash) + ' ج.م'));
+  foot.appendChild(tr);
+  const note = $('monthsNote');
+  if (note) note.textContent = 'مجموع عمود الربح = كارت «صافي الربح لحد دلوقتي» (' + ((T.profit > 0 ? '+' : '') + fmt(T.profit) + ' ج.م') + '). صافي حركة الكاش = كل اللي دخل وخرج في الشهر من غير أي استثناء.';
+}
+function openMonths(){
+  const v = $('monthsView'); if (!v) return;
+  renderMonthsView();
+  v.classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+function closeMonths(){
+  const v = $('monthsView'); if (!v) return;
+  v.classList.add('hidden');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { const v = $('monthsView'); if (v && !v.classList.contains('hidden')) closeMonths(); } });
 async function loadSalesRows(){
   try {
-    const r = await sb.from('sales').select('sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date').eq('company_id', companyId).order('sale_date', {ascending: true}).limit(5000);
-    dbSales = r.error ? [] : (r.data || []).map(x => ({d: x.sale_date || '', p: x.product || '', c: x.customer || '', q: Number(x.qty) || 0, u: Number(x.unit_price) || 0, k: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || '', due: x.due_date || ''}));
-    const q = await sb.from('purchases').select('purchase_date,supplier,product,qty,unit_cost,pay').eq('company_id', companyId).order('purchase_date', {ascending: true}).limit(5000);
-    dbPurchases = q.error ? [] : (q.data || []).map(x => ({d: x.purchase_date || '', s: x.supplier || '', p: x.product || '', q: Number(x.qty) || 0, u: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || ''}));
+    const r = await sb.from('sales').select('sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date').eq('company_id', companyId).order('sale_date', {ascending: false}).limit(5000);
+    if (!r.error && (r.data || []).length >= 5000) capWarn('المبيعات'); dbSales = r.error ? [] : (r.data || []).slice().reverse().map(x => ({d: x.sale_date || '', p: x.product || '', c: x.customer || '', q: Number(x.qty) || 0, u: Number(x.unit_price) || 0, k: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || '', due: x.due_date || ''}));
+    const q = await sb.from('purchases').select('purchase_date,supplier,product,qty,unit_cost,pay').eq('company_id', companyId).order('purchase_date', {ascending: false}).limit(5000);
+    if (!q.error && (q.data || []).length >= 5000) capWarn('المشتريات'); dbPurchases = q.error ? [] : (q.data || []).slice().reverse().map(x => ({d: x.purchase_date || '', s: x.supplier || '', p: x.product || '', q: Number(x.qty) || 0, u: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || ''}));
   } catch (e) { dbSales = dbSales || []; dbPurchases = dbPurchases || []; }
   try { showExtraStatus(); } catch (e) {}
 }
@@ -3889,5 +3998,37 @@ function renderMySub(sub, pay, owner){
 
 boot();
 </script>
+
+<!-- Months view (opens from the months card) -->
+<div id="monthsView" class="hidden fixed inset-0 z-50">
+  <div class="absolute inset-0 bg-slate-900/50" onclick="closeMonths()"></div>
+  <div class="absolute inset-x-0 bottom-0 sm:inset-0 sm:m-auto sm:max-w-4xl sm:h-fit sm:max-h-[88vh] bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col max-h-[92vh]">
+    <div class="flex items-start justify-between gap-3 p-5 border-b border-slate-100">
+      <div>
+        <span class="section-tag mb-1">الشهور</span>
+        <h2 class="font-extrabold text-base text-slate-900">أداء الشهور</h2>
+        <p class="text-xs text-slate-500 mt-0.5">كل شهر فيه بيانات · الأحدث الأول · الشهر الجديد يظهر أول ما ينزل فيه صف</p>
+      </div>
+      <button type="button" onclick="closeMonths()" class="text-slate-400 hover:text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-lg font-extrabold leading-none">×</button>
+    </div>
+    <div class="overflow-auto p-4">
+      <table class="w-full text-right text-xs tabular-nums sm:text-sm">
+        <thead class="bg-slate-50 text-slate-600">
+          <tr>
+            <th class="p-2.5 rounded-r-lg whitespace-nowrap">الشهر</th>
+            <th class="p-2.5 whitespace-nowrap">المبيعات</th>
+            <th class="p-2.5 whitespace-nowrap">تكلفة البضاعة</th>
+            <th class="p-2.5 whitespace-nowrap">مصاريف التشغيل</th>
+            <th class="p-2.5 whitespace-nowrap">الربح</th>
+            <th class="p-2.5 rounded-l-lg whitespace-nowrap">صافي حركة الكاش</th>
+          </tr>
+        </thead>
+        <tbody id="monthsRows" class="divide-y divide-slate-100"></tbody>
+        <tfoot id="monthsTotal"></tfoot>
+      </table>
+      <p id="monthsNote" class="text-[11px] text-slate-500 mt-3 leading-relaxed"></p>
+    </div>
+  </div>
+</div>
 </body>
 </html>
