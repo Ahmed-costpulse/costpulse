@@ -874,6 +874,27 @@ let lastGpByMonth = {}, loadSeq = 0, kpiCleared = false;
 let companyId = null, companyName = '', chart = null, allTx = [], chartIE = null, chartCat = null;
 /* ===== الفروع ===== */
 let branches = [], branchId = null, branchLimit = 1, brOverview = [], brBusy = false;
+/* ===== أداء الشاشة: الأرقام من السيرفر، والقوايم بصفحات ===== */
+let CARDS = null, LIST_CAP = 300, SAGG = null;
+async function loadCards(){
+  CARDS = null;
+  if (DEMO || !companyId) return;
+  try { const r = await sb.rpc('dashboard_cards', {p_company: companyId}); if (!r.error && r.data) CARDS = r.data; } catch (e) {}
+}
+async function loadSalesAgg(){
+  SAGG = null;
+  if (DEMO || !companyId) return;
+  try { const r = await sb.rpc('sales_agg', {p_company: companyId, p_branch: branchId || null}); if (!r.error && r.data) SAGG = r.data; } catch (e) {}
+}
+function moreRow(tbodyId, fn, cols){
+  var tb = $(tbodyId); if (!tb) return;
+  var tr = document.createElement('tr'), td = document.createElement('td');
+  td.colSpan = cols || 6; td.className = 'p-3 text-center';
+  var b = document.createElement('button'); b.type = 'button';
+  b.className = 'bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-extrabold';
+  b.textContent = 'شوف المزيد';
+  b.onclick = fn; td.appendChild(b); tr.appendChild(td); tb.appendChild(tr);
+}
 function bs(q){
   if (!branchId) return q;
   var b = branches.find(function(x){ return x.id === branchId; });
@@ -1815,6 +1836,7 @@ async function loadInner(){
   txShown = Math.min(txDisplay.length, ROW_CAP);
   /* الحسابات (الكاش/الحرق/الربح/الرسوم) بتفضل على نفس آخر 1000 حركة زي الأول بالظبط */
   const tx = txDisplay.slice().reverse();
+  await loadCards();
   await loadSalesRows();
   const cash = DS ? Number(DS.cash || 0) : Number((m && m.cash_on_hand) || 0); let burn = DS ? Number(DS.burn || 0) : Number((m && m.burn_rate) || 0); curCash = cash;
   let burnCalc = 0;
@@ -1986,8 +2008,9 @@ const oblAmountText = (o, paidRow) => {
   return fmt(rem) + ' ج.م';
 };
 async function loadObl(){
-  const rows = await fetchPaged((a, b) => bs(sb.from('obligations').select('*').eq('company_id', companyId)).in('status', ['open', 'paid']).order('due_date', {ascending: false, nullsFirst: false}).order('id', {ascending: false}).range(a, b));
+  const rows = await fetchPaged((a, b) => bs(sb.from('obligations').select('*').eq('company_id', companyId)).in('status', ['open', 'paid']).order('due_date', {ascending: false, nullsFirst: false}).order('id', {ascending: false}).range(a, b), LIST_CAP);
   obl = (rows || []).slice().reverse(); $('oblMsg').className = 'text-xs'; $('oblMsg').textContent = ''; renderObl();
+  if (obl.length >= LIST_CAP) moreRow('oblRows', function(){ LIST_CAP += 300; loadObl(); }, 6);
 }
 function renderObl(){
   const openObl = obl.filter(o => !isPaidObl(o));
@@ -2013,7 +2036,13 @@ function oblSummary(){
   return {total: total, collected: collected, remaining: remaining > 0 ? remaining : 0, pct: total > 0 ? (collected / total) * 100 : 0, n: recs.length, nPaid: recs.filter(isPaidObl).length};
 }
 function renderOblSummary(){
-  const s = oblSummary(), set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
+  var s = oblSummary();
+  if (CARDS && CARDS.obl_total !== undefined && CARDS.obl_total !== null) {
+    var _t = Number(CARDS.obl_total) || 0, _p = Number(CARDS.obl_paid) || 0;
+    s = {total: _t, collected: _p, remaining: Number(CARDS.obl_remaining) || 0,
+         pct: _t ? (_p / _t * 100) : 0, n: Number(CARDS.obl_n) || 0, nPaid: Number(CARDS.obl_npaid) || 0};
+  }
+  const set = (id, v) => { const e = $(id); if (e) e.textContent = v; };
   set('oblSumTotal', fmt(s.total) + ' ج.م');
   set('oblSumPaid', fmt(s.collected) + ' ج.م');
   set('oblSumDue', fmt(s.remaining) + ' ج.م');
@@ -2134,7 +2163,7 @@ function faNum(v){ const n = Number(v); return isFinite(n) ? n : 0; }
 function faBook(a){ return faNum(a.cost) - faNum(a.accumulated_depreciation); }
 function faDateText(d){ return d ? String(d).slice(0, 10) : 'من غير تاريخ'; }
 async function loadFixedAssets(){
-  fixedAssets = await fetchPaged((a, b) => bs(sb.from('fixed_assets').select('*').eq('company_id', companyId)).order('purchase_date', {ascending: false, nullsFirst: false}).order('id', {ascending: false}).range(a, b));
+  fixedAssets = await fetchPaged((a, b) => bs(sb.from('fixed_assets').select('*').eq('company_id', companyId)).order('purchase_date', {ascending: false, nullsFirst: false}).order('id', {ascending: false}).range(a, b), LIST_CAP);
   $('faMsg').className = 'text-xs'; $('faMsg').textContent = '';
   renderFixedAssets();
 }
@@ -2290,9 +2319,10 @@ function invTemplate(){
 function invShowMore(){ invShown = (invShown || INV_PAGE) + INV_PAGE; renderInventory(); }
 async function loadInventory(){
   /* كل الأصناف بتتحمّل من السيرفر على دفعات 1000 — مفيش سقف، والترقيم في العرض بس */
-  const rows = await fetchPaged((a, b) => bs(sb.from('inventory_items').select('id,item,qty,min_qty,unit_cost,item_type').eq('company_id', companyId)).order('id', {ascending: true}).range(a, b));
+  const rows = await fetchPaged((a, b) => bs(sb.from('inventory_items').select('id,item,qty,min_qty,unit_cost,item_type').eq('company_id', companyId)).order('id', {ascending: true}).range(a, b), LIST_CAP);
   fillExtraBoxes(); fsInit(); odInit(); invItems = rows || []; invShown = INV_PAGE; invLastQ = ''; invLastF = '';
   $('invMsg').className = 'text-xs'; $('invMsg').textContent = ''; renderInventory();
+  if (invItems.length >= LIST_CAP) moreRow('invBody', function(){ LIST_CAP += 300; loadInventory(); }, 6);
 }
 function toggleInvDetails(){
   invDetailsOpen = !invDetailsOpen;
@@ -2314,14 +2344,16 @@ function renderInventory(){
   const val = x => Number(x.qty) * Number(x.unit_cost), total = DS ? Number(DS.inv_value || 0) : invItems.reduce((a, x) => a + val(x), 0);
   const isLow = x => x.min_qty !== null && x.min_qty !== undefined && Number(x.qty) <= Number(x.min_qty);
   const low = invItems.filter(isLow), zero = invItems.filter(x => Number(x.qty) === 0);
-  $('invVal').textContent = fmt(total) + ' ج.م'; $('invCnt').textContent = fmt(invItems.length);
+  const cStock = CARDS ? (Number(CARDS.stock_value) || 0) : total;
+  const cItems = CARDS ? (Number(CARDS.items_count) || 0) : invItems.length;
+  $('invVal').textContent = fmt(cStock) + ' ج.م'; $('invCnt').textContent = fmt(cItems);
   const tsum = {finished: 0, raw: 0, none: 0};
   invItems.forEach(x => { const kk = x.item_type === 'finished' ? 'finished' : (x.item_type === 'raw' ? 'raw' : 'none'); tsum[kk] += val(x); });
   const tparts = [];
   if (tsum.finished) tparts.push('إنتاجي ' + fmt(tsum.finished));
   if (tsum.raw) tparts.push('خام ' + fmt(tsum.raw));
   if (tsum.none) tparts.push('غير محدد ' + fmt(tsum.none));
-  $('invCntSub').textContent = [zero.length ? zero.length + ' خلصانة' : '', tparts.join(' · ')].filter(Boolean).join(' · '); $('invLow').textContent = low.length;
+  $('invCntSub').textContent = [zero.length ? zero.length + ' خلصانة' : '', tparts.join(' · ')].filter(Boolean).join(' · '); $('invLow').textContent = CARDS ? fmt(Number(CARDS.low_count) || 0) : low.length;
   const by = {}; allTx.forEach(t => { if (t.category === 'Cost of Goods Sold' && Number(t.amount) < 0) { const k = t.tx_date.slice(0, 7); by[k] = (by[k] || 0) - Number(t.amount); } });
   const ks = Object.keys(by).sort().slice(-3), cogs = ks.length ? ks.reduce((a, k) => a + by[k], 0) / ks.length : 0;
   if (cogs > 0) { $('invDays').textContent = Math.round(total / (cogs / 30)) + ' يوم'; $('invDaysSub').textContent = 'تقدير من متوسط مشتريات البضاعة في كشف الحساب (آخر 3 شهور)'; }
@@ -3428,7 +3460,9 @@ function parseTable(rows, kind){
 }
 function showExtraStatus(){
   const e = getExtra(), el = $('extraStatus'); if (!el) return;
-  el.textContent = 'من السيرفر: مبيعات ' + ((dbSales || []).length) + ' سطر | مشتريات ' + ((dbPurchases || []).length) + ' سطر';
+  const demo0 = (typeof DEMO !== 'undefined' && DEMO);
+  if (demo0) { el.textContent = 'من السيرفر: مبيعات ' + ((dbSales || []).length) + ' سطر | مشتريات ' + ((dbPurchases || []).length) + ' سطر'; return; }
+  el.textContent = 'من السيرفر: مبيعات ' + fmt(Number((SAGG && SAGG.sales_n) || 0)) + ' سطر (كلها متجمّعة على السيرفر) | مشتريات ' + fmt(Number((SAGG && SAGG.pur_n) || 0)) + ' سطر';
 }
 function commitExtra(kind, res){
   const m = $('extraMsg'); const ex = getExtra();
@@ -3597,7 +3631,10 @@ async function exportAllData(){
   if (btn) { btn.disabled = true; btn.textContent = 'بنجهّز الملف...'; }
   try {
     /* الحركات بتتقرا كلها من السيرفر — مش آخر 1000 اللي على الشاشة */
-    const txAll = await fetchPaged((a, b) => sb.from('transactions').select('id,tx_date,description,category,amount').eq('company_id', companyId).order('tx_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
+    const txAll = await fetchPaged((a, b) => bs(sb.from('transactions').select('id,tx_date,description,category,amount').eq('company_id', companyId)).order('tx_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
+    /* المبيعات والمشتريات: كل الصفوف، مش آخر 1000 */
+    const salesAll = await fetchPaged((a, b) => bs(sb.from('sales').select('id,sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date').eq('company_id', companyId)).order('sale_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
+    const purAll = await fetchPaged((a, b) => bs(sb.from('purchases').select('id,purchase_date,supplier,product,qty,unit_cost,pay').eq('company_id', companyId)).order('purchase_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
     const wb = XLSX.utils.book_new();
     const counts = {};
     function add(name, head, rows){
@@ -3610,8 +3647,8 @@ async function exportAllData(){
     counts.tx = add('1-حركات الفلوس', ['التاريخ', 'البيان', 'النوع', 'المبلغ', 'التصنيف'], (txAll || []).map(t => [t.tx_date || '', t.description || '', Number(t.amount) >= 0 ? 'دخل' : 'مصروف', num(t.amount), AR[t.category] || t.category || '']));
     counts.obl = add('2-المستحقات', ['النوع', 'الاسم', 'الإجمالي', 'المدفوع', 'المتبقي', 'الاستحقاق', 'الحالة'], (obl || []).map(o => [OBL[o.kind] ? OBL[o.kind][0] : (o.kind || ''), o.party || '', num(o.total !== undefined && o.total !== null ? o.total : o.amount), num(o.paid), num(oblRemainingOf(o)), o.due_date || '', isPaidObl(o) ? 'مدفوع' : 'مفتوح']));
     counts.inv = add('3-المخزون', ['الصنف', 'الكمية', 'سعر الشراء / التكلفة', 'حد الطلب', 'النوع', 'القيمة'], (invItems || []).map(x => [x.item || '', num(x.qty), num(x.unit_cost), (x.min_qty === null || x.min_qty === undefined) ? '' : num(x.min_qty), x.item_type === 'finished' ? 'إنتاجي' : (x.item_type === 'raw' ? 'خام' : ''), Number(x.qty || 0) * Number(x.unit_cost || 0)]));
-    counts.sales = add('4-المبيعات', ['التاريخ', 'المنتج', 'العميل', 'الكمية', 'سعر البيع', 'تكلفة الوحدة', 'الدفع', 'الاستحقاق'], (dbSales || []).map(x => [x.d || '', x.p || '', x.c || '', num(x.q), num(x.u), num(x.k), x.pay || '', x.due || '']));
-    counts.purchases = add('5-المشتريات', ['التاريخ', 'المورد', 'المنتج', 'الكمية', 'تكلفة الوحدة', 'الدفع'], (dbPurchases || []).map(x => [x.d || '', x.s || '', x.p || '', num(x.q), num(x.u), x.pay || '']));
+    counts.sales = add('4-المبيعات', ['التاريخ', 'المنتج', 'العميل', 'الكمية', 'سعر البيع', 'تكلفة الوحدة', 'الدفع', 'الاستحقاق'], (salesAll || []).map(x => [x.sale_date || '', x.product || '', x.customer || '', num(x.qty), num(x.unit_price), num(x.unit_cost), x.pay || '', x.due_date || '']));
+    counts.purchases = add('5-المشتريات', ['التاريخ', 'المورد', 'المنتج', 'الكمية', 'تكلفة الوحدة', 'الدفع'], (purAll || []).map(x => [x.purchase_date || '', x.supplier || '', x.product || '', num(x.qty), num(x.unit_cost), x.pay || '']));
     const g = id => { const e = $(id); return e ? e.textContent.trim() : ''; };
     const sumRows = [
       ['الإجماليات', 'القيمة'],
@@ -3792,12 +3829,10 @@ function closeMonths(){
 }
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') { const v = $('monthsView'); if (v && !v.classList.contains('hidden')) closeMonths(); } });
 async function loadSalesRows(){
-  try {
-    const sRows = await fetchPaged((a, b) => bs(sb.from('sales').select('id,sale_date,product,customer,qty,unit_price,unit_cost,pay,due_date').eq('company_id', companyId)).order('sale_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
-    dbSales = (sRows || []).slice().reverse().map(x => ({d: x.sale_date || '', p: x.product || '', c: x.customer || '', q: Number(x.qty) || 0, u: Number(x.unit_price) || 0, k: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || '', due: x.due_date || ''}));
-    const pRows = await fetchPaged((a, b) => bs(sb.from('purchases').select('id,purchase_date,supplier,product,qty,unit_cost,pay').eq('company_id', companyId)).order('purchase_date', {ascending: false}).order('id', {ascending: false}).range(a, b));
-    dbPurchases = (pRows || []).slice().reverse().map(x => ({d: x.purchase_date || '', s: x.supplier || '', p: x.product || '', q: Number(x.qty) || 0, u: (x.unit_cost === null || x.unit_cost === undefined) ? null : Number(x.unit_cost), pay: x.pay || ''}));
-  } catch (e) { dbSales = dbSales || []; dbPurchases = dbPurchases || []; }
+  /* مفيش تحميل صفوف مبيعات أو مشتريات في المتصفح: المساعد بيقرا كل الصفوف متجمّعة على السيرفر
+     (sales_agg)، والتصدير بيقرا كل الصفوف وقت التصدير. */
+  dbSales = []; dbPurchases = [];
+  await loadSalesAgg();
   try { showExtraStatus(); } catch (e) {}
 }
 
@@ -3806,8 +3841,40 @@ function normName(v){ return String(v || '').toLowerCase().replace(/\s+/g, ' ').
 function nameMatch(a, b){ a = normName(a); b = normName(b); if (!a || !b) return false; return a === b || (a.length >= 3 && b.indexOf(a) >= 0) || (b.length >= 3 && a.indexOf(b) >= 0); }
 function invFor(name){ if (typeof DEMO !== 'undefined' && DEMO) return null; const L = (typeof invItems !== 'undefined' && invItems) ? invItems.filter(x => nameMatch(x.item, name)) : []; if (!L.length) return null;
   return {qty: L.reduce((a, x) => a + Number(x.qty), 0), min: L.reduce((a, x) => a + (x.min_qty === null || x.min_qty === undefined ? 0 : Number(x.min_qty)), 0), cost: Number(L[0].unit_cost), val: L.reduce((a, x) => a + Number(x.qty) * Number(x.unit_cost), 0)}; }
-function lastPurchaseCost(name){ const L = (dbPurchases || []).filter(x => nameMatch(x.p, name) && x.u !== null).sort((a, b) => String(a.d).localeCompare(String(b.d))); return L.length ? {cost: L[L.length - 1].u, supplier: L[L.length - 1].s, all: L} : null; }
+function lastPurchaseCost(name){
+  if (!(typeof DEMO !== 'undefined' && DEMO) && SAGG && SAGG.products){
+    const hit = (SAGG.products || []).filter(x => nameMatch(x.name, name) && x.last_cost !== null && x.last_cost !== undefined)[0];
+    if (hit){
+      const c = Number(hit.last_cost), pr = (hit.prior_cost === null || hit.prior_cost === undefined) ? null : Number(hit.prior_cost);
+      return {cost: c, supplier: hit.last_sup || '', all: (pr === null || !isFinite(pr)) ? [c] : [pr, c], n: Number(hit.pur_n) || 1};
+    }
+    return null;
+  }
+  const L = (dbPurchases || []).filter(x => nameMatch(x.p, name) && x.u !== null).sort((a, b) => String(a.d).localeCompare(String(b.d)));
+  return L.length ? {cost: L[L.length - 1].u, supplier: L[L.length - 1].s, all: L} : null;
+}
 function aggProducts(){
+  if (!(typeof DEMO !== 'undefined' && DEMO)){
+    if (!SAGG || !SAGG.products || !SAGG.products.length) return null;
+    const cur = SAGG.cur_month || '', prev = SAGG.prev_month || '';
+    const P = SAGG.products.map(p => {
+      const c = {rev: Number(p.cur_rev) || 0, qty: Number(p.cur_qty) || 0, cost: Number(p.cur_cost) || 0, cq: Number(p.cur_cq) || 0, cust: {}};
+      const pv = {rev: Number(p.prev_rev) || 0, qty: Number(p.prev_qty) || 0};
+      let uc = c.cq > 0 ? c.cost / c.cq : null;
+      if (uc === null) { const lp = lastPurchaseCost(p.name); if (lp) uc = lp.cost; else { const iv = invFor(p.name); uc = iv ? iv.cost : null; } }
+      const profit = uc === null ? null : c.rev - c.qty * uc;
+      const margin = (uc === null || c.rev <= 0) ? null : Math.round(profit / c.rev * 100);
+      const rise = (p.prior_cost !== null && p.prior_cost !== undefined && Number(p.prior_cost) > 0 && p.last_cost !== null && p.last_cost !== undefined)
+        ? Math.round((Number(p.last_cost) - Number(p.prior_cost)) / Number(p.prior_cost) * 100) : null;
+      return {name: p.name, cur: c, prev: pv, unitCost: uc, profit: profit, margin: margin,
+        avgPrice: c.qty > 0 ? c.rev / c.qty : 0, prevPrice: pv.qty > 0 ? pv.rev / pv.qty : 0,
+        inv: invFor(p.name), nCust: Number(p.cust_n) || 0, costRise: rise};
+    });
+    return {P: P, cur: cur, prev: prev, prodN: Number(SAGG.prod_n) || P.length, salesN: Number(SAGG.sales_n) || 0, curTotal: Number(SAGG.cur_total) || 0};
+  }
+  return aggProductsClient();
+}
+function aggProductsClient(){
   const S = getSales(); if (!S.length) return null;
   const ms = Array.from(new Set(S.map(x => String(x.d || '').slice(0, 7)).filter(Boolean))).sort(), cur = ms.length ? ms[ms.length - 1] : '', prev = ms.length > 1 ? ms[ms.length - 2] : '';
   const by = {};
@@ -3836,7 +3903,8 @@ function reasonsFor(p, A, top){
   if (p.inv) { if (p.inv.qty <= 0 || (p.inv.min > 0 && p.inv.qty <= p.inv.min)) R.push('المخزون خلص أو تحت حد الطلب (ممكن بيع ضايع)');
     else if (c.qty > 0) { const mo = p.inv.qty / c.qty; if (mo > 4) R.push('المخزون يكفي ' + (Math.round(mo * 10) / 10) + ' شهر (زيادة عن اللازم)'); else if (top && mo < 1) R.push('المخزون يكفي أقل من شهر، جهّز طلبية'); } }
   if (p.nCust === 1) R.push('بيتباع لعميل واحد بس'); else if (top && p.nCust >= 3) R.push('بيتباع لـ ' + p.nCust + ' عملاء');
-  const lp = lastPurchaseCost(p.name); if (lp && lp.all.length > 1) { const prior = lp.all.slice(0, -1).reduce((a, x) => a + x.u, 0) / (lp.all.length - 1); if (lp.cost > prior * 1.05) R.push('سعر شرائه زاد ' + Math.round((lp.cost - prior) / prior * 100) + '% عن المتوسط'); }
+  if (p.costRise !== null && p.costRise !== undefined) { if (p.costRise >= 5) R.push('سعر شرائه زاد ' + p.costRise + '% عن المتوسط'); }
+  else { const lp = lastPurchaseCost(p.name); if (lp && lp.all.length > 1) { const prior = lp.all.slice(0, -1).reduce((a, x) => a + x.u, 0) / (lp.all.length - 1); if (lp.cost > prior * 1.05) R.push('سعر شرائه زاد ' + Math.round((lp.cost - prior) / prior * 100) + '% عن المتوسط'); } }
   return R.slice(0, 3);
 }
 const PROD_LIMIT = 'حدود الإجابة: الأسباب تفسير محتمل من أرقام المبيعات والمخزون والمشتريات اللي عندي، مش حكم أكيد. معنديش أسباب من برة الداتا زي المنافسين أو الموسم أو جودة المنتج.';
@@ -3845,7 +3913,7 @@ function productAnswer(kind){
   const demo = (typeof DEMO !== 'undefined' && DEMO), per = A.cur ? ('شهر ' + A.cur) : 'كل الفترة';
   const L = [], ln = (p, i, top) => { const r = reasonsFor(p, A, top); return (i + 1) + '. ' + p.name + ': ' + fmt(p.cur.rev) + ' ج.م (' + fmt(p.cur.qty) + ' وحدة)' + (p.profit !== null ? '، ربح ' + fmt(p.profit) + (p.margin !== null ? ' (هامش ' + p.margin + '%)' : '') : '') + '\n   السبب: ' + (r.length ? r.join('، ') : 'مفيش سبب واضح من الأرقام'); };
   if (kind === 'low') { L.push('أقل المنتجات مبيعاً (' + per + '):'); A.P.slice().sort((a, b) => a.cur.rev - b.cur.rev).slice(0, 3).forEach((p, i) => L.push(ln(p, i, false))); }
-  else if (kind === 'prod') { const tot = A.P.reduce((a, p) => a + p.cur.rev, 0); L.push('أكتر المنتجات مبيعاً (' + per + '):'); A.P.slice().sort((a, b) => b.cur.rev - a.cur.rev).slice(0, 5).forEach((p, i) => L.push(ln(p, i, true) + ' | ' + Math.round(p.cur.rev / tot * 100) + '% من المبيعات')); }
+  else if (kind === 'prod') { const tot = (A.curTotal ? A.curTotal : A.P.reduce((a, p) => a + p.cur.rev, 0)) || 0; L.push('أكتر المنتجات مبيعاً (' + per + '):'); A.P.slice().sort((a, b) => b.cur.rev - a.cur.rev).slice(0, 5).forEach((p, i) => L.push(ln(p, i, true) + ' | ' + Math.round(p.cur.rev / tot * 100) + '% من المبيعات')); }
   else { const pf = A.P.filter(p => p.profit !== null);
     if (!pf.length) L.push('عندي المبيعات من غير تكلفة الوحدة، فمقدرش أحسب الربح. ضيف عمود تكلفة الوحدة أو ارفع المخزون.');
     else { L.push('أكتر المنتجات مكسباً (' + per + '):'); pf.slice().sort((a, b) => b.profit - a.profit).slice(0, 3).forEach((p, i) => L.push(ln(p, i, true)));
@@ -3856,6 +3924,18 @@ function productAnswer(kind){
   return L.join('\n');
 }
 function customerAnswerFromSales(){
+  if (!(typeof DEMO !== 'undefined' && DEMO)){
+    if (!SAGG || !SAGG.customers || !SAGG.customers.length) return undefined;
+    const R = SAGG.customers.map(x => ({name: x.name, sum: Number(x.sum) || 0, n: Number(x.n) || 0, last: x.last || '', top: x.top || ''}));
+    const tot = Number(SAGG.cust_total) || R.reduce((a, x) => a + x.sum, 0);
+    const nCust = Number(SAGG.cust_n) || R.length, nSales = Number(SAGG.sales_n) || 0;
+    const L = ['أفضل العملاء حسب قيمة المبيعات (من كل المبيعات المسجلة: ' + fmt(nSales) + ' مبيعة، ' + fmt(nCust) + ' عميل):'];
+    R.slice(0, 5).forEach((x, i) => { L.push((i + 1) + '. ' + x.name + ': ' + fmt(x.sum) + ' ج.م (' + Math.round(x.sum / tot * 100) + '% من المبيعات، ' + (x.n === 1 ? 'عملية واحدة' : fmt(x.n) + ' عمليات') + '، أكتر ما بيشتري: ' + x.top + (x.last ? '، آخر شراء ' + x.last : '') + ')'); });
+    if (tot > 0 && R[0].sum / tot > 0.4) L.push('تنبيه: ' + Math.round(R[0].sum / tot * 100) + '% من مبيعاتك من عميل واحد.');
+    if (nCust > R.length) L.push('(العرض لأكبر ' + R.length + ' عميل من إجمالي ' + fmt(nCust) + ' عميل، والنسب محسوبة على كل العملاء.)');
+    L.push('حدود الإجابة: بيحسب من المبيعات المسجلة، ومش بيحسب التحصيل ولا التأخير في الدفع (ده في المستحقات).');
+    return L.join('\n');
+  }
   const S = getSales(); if (!S.length || !S.some(x => x.c)) return undefined;
   const by = {}; S.forEach(x => { if (!x.c) return; const r = by[x.c] || (by[x.c] = {name: x.c, sum: 0, n: 0, last: '', prods: {}}); const v = x.q * x.u; r.sum += v; r.n++; if (x.d > r.last) r.last = x.d; r.prods[x.p] = (r.prods[x.p] || 0) + v; });
   const R = Object.values(by).sort((a, b) => b.sum - a.sum), tot = R.reduce((a, x) => a + x.sum, 0), L = ['أفضل العملاء حسب قيمة المبيعات (من جدول المبيعات):'];
@@ -3867,8 +3947,17 @@ function customerAnswerFromSales(){
 function supplierAnswer(){
   const demo = (typeof DEMO !== 'undefined' && DEMO), L = [], ex = getExtra(), hasPur = !demo && ex.purchases.length > 0;
   const curNames = [];
+  const srv = (!demo && SAGG && SAGG.suppliers && SAGG.suppliers.length) ? SAGG.suppliers : null;
   L.push('الموردين اللي بتشتغل معاهم حالياً (من مشترياتك الفعلية):');
-  if (hasPur) {
+  if (srv) {
+    const tot = Number(SAGG.pur_total) || srv.reduce((a, x) => a + (Number(x.sum) || 0), 0);
+    srv.slice(0, 5).forEach(x => { const v = Number(x.sum) || 0, n = Number(x.n) || 0;
+      L.push('[حالي] ' + x.name + ': ' + fmt(v) + ' ج.م (' + (tot ? Math.round(v / tot * 100) : 0) + '% من المشتريات، ' + (n === 1 ? 'عملية واحدة' : fmt(n) + ' عمليات') + (x.last ? '، آخرها ' + x.last : '') + ')' + (x.top ? ' | بيوردلك: ' + x.top : '')); });
+    if (tot > 0 && Number(srv[0].sum) / tot > 0.6) L.push('تنبيه: ' + Math.round(Number(srv[0].sum) / tot * 100) + '% من مشترياتك عند مورد واحد، وده خطر لو تأخر أو رفع السعر.');
+    const rising = (SAGG.products || []).filter(p => p.prior_cost !== null && p.prior_cost !== undefined && Number(p.prior_cost) > 0 && p.last_cost !== null && p.last_cost !== undefined && Number(p.last_cost) > Number(p.prior_cost) * 1.05)
+      .slice(0, 3).map(p => p.name + ' (+' + Math.round((Number(p.last_cost) - Number(p.prior_cost)) / Number(p.prior_cost) * 100) + '%)');
+    if (rising.length) L.push('منتجات سعر شرائها زاد: ' + rising.join('، '));
+  } else if (hasPur) {
     const by = {}; ex.purchases.forEach(x => { const r = by[x.s] || (by[x.s] = {name: x.s, sum: 0, n: 0, last: '', prods: {}}); const v = (x.q === null ? 1 : x.q) * x.u; r.sum += v; r.n++; if (x.d > r.last) r.last = x.d; r.prods[x.p] = (r.prods[x.p] || 0) + v; });
     const R = Object.values(by).sort((a, b) => b.sum - a.sum), tot = R.reduce((a, x) => a + x.sum, 0);
     R.slice(0, 5).forEach(x => { curNames.push(normName(x.name)); const tp = Object.keys(x.prods).sort((a, b) => x.prods[b] - x.prods[a]).slice(0, 3).join('، ');
@@ -3887,7 +3976,8 @@ function supplierAnswer(){
       if (!demo) L.push('(للتفاصيل بالمنتج ارفع جدول المشتريات.)'); }
   }
   L.push('');
-  L.push('الأرقام دي من جدول مشترياتك' + (demo ? ' (هنا أرقام تجريبية)' : '') + '، يعني موردينك الحاليين بس.');
+  L.push(srv ? ('الأرقام دي من كل فواتير الشراء المسجلة في المنصة (' + fmt(Number(SAGG.pur_n) || 0) + ' سطر).')
+              : ('الأرقام دي من جدول مشترياتك' + (demo ? ' (هنا أرقام تجريبية)' : '') + '، يعني موردينك الحاليين بس.'));
   L.push('حدود الإجابة: مفيش أسعار سوق عندي ومش بدور على الإنترنت. قارن الجودة والتوريد والدفع قبل ما تغيّر أي مورد.');
   return L.join('\n');
 }
