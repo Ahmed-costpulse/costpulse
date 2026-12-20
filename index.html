@@ -508,7 +508,7 @@
         <label class="flex gap-2 items-start cursor-pointer"><input type="radio" name="upMode" value="merge" onchange="refreshImpact()" class="mt-1"><span><b>إضافة وتحديث بس:</b> يضيف الجديد ويحدّث اللي ليه نفس الرقم المرجعي، ومابيمسحش حاجة.</span></label>
       </div>
       <label id="defKindBox" class="hidden block text-xs font-bold text-slate-700">لو الملف مفيهوش عمود نوع، كل الصفوف تبقى
-        <select id="defKind" onchange="renderPreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"><option value="receivable">لينا فلوس (عملاء)</option><option value="payable">علينا فلوس (موردين)</option><option value="tax">ضرائب</option><option value="upcoming">التزامات جاية</option></select></label>
+        <select id="defKind" onchange="renderPreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"><option value="receivable">عميل — فلوس لينا عنده</option><option value="payable">مورد — فلوس علينا له</option><option value="tax">ضرائب</option><option value="upcoming">التزامات جاية</option></select></label>
       <div id="mapFields" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       <label class="block text-xs font-bold text-slate-700">ترتيب التواريخ المكتوبة نص (زي 01/03/2026)
         <select id="dateOrder" onchange="renderPreview()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 bg-white"><option value="dmy">يوم/شهر/سنة</option><option value="mdy">شهر/يوم/سنة</option></select></label>
@@ -531,7 +531,7 @@
       <div id="oblMsg" class="text-xs"></div>
       <div id="oblForm" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50/90 border border-slate-200/80 p-4 rounded-2xl">
         <label class="block text-xs font-bold text-slate-700">النوع
-          <select id="oKind" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"><option value="receivable">لينا فلوس عند حد (عميل)</option><option value="payable">علينا فلوس لحد (مورد أو غيره)</option><option value="tax">ضريبة عليا</option><option value="upcoming">التزام جاي (إيجار، قسط، راتب...)</option></select></label>
+          <select id="oKind" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"><option value="receivable">عميل — فلوس لينا عنده</option><option value="payable">مورد — فلوس علينا له</option><option value="tax">ضريبة عليا</option><option value="upcoming">التزام جاي (إيجار، قسط، راتب...)</option></select></label>
         <label class="block text-xs font-bold text-slate-700">الاسم أو البيان
           <input id="oParty" maxlength="80" placeholder="مثلاً: مؤسسة الفيصل أو ضريبة القيمة المضافة" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm mt-1 font-normal bg-white"></label>
         <label class="block text-xs font-bold text-slate-700" data-nocur>المبلغ (<span class="curTok">ج.م</span>)
@@ -1721,7 +1721,7 @@ async function createCompany(){
 
 async function load(){ const t = ++loadSeq; try { await loadInner(); } catch (e) { problem($('msg'), e.message); } return t; }
 async function loadInner(){
-  if (!DEMO && !kpiCleared) { kpiCleared = true; ['kCash','kBurn','kRun','kProfit','hCash','hBurn','hRun','hProfit','oNet','hNet','invVal','hInv'].forEach(function(id){ var el = $(id); if (el) el.textContent = '—'; }); }
+  if (!DEMO) { kpiCleared = true; ['kCash','kBurn','kRun','kProfit','hCash','hBurn','hRun','hProfit','oNet','hNet','invVal','hInv','hFA','oRec','oPay','oTax','oUp','invCnt','invLow','invDays'].forEach(function(id){ var el = $(id); if (el) el.textContent = '—'; }); }
   let co = null;
   try {
     const r1 = await sb.from('companies').select('name, currency').eq('id', companyId).single();
@@ -2249,12 +2249,35 @@ function renderInventory(){
   updateExecutiveInsights();
 }
 
+let lastFile = null, mapTabPick = null;
 async function readRows(f){
   const isCsv = /\.csv$/i.test(f.name);
   const wb = isCsv ? XLSX.read(await f.text(), {type: 'string', raw: true}) : XLSX.read(await f.arrayBuffer(), {type: 'array', cellDates: true});
-  const ws = wb.Sheets[wb.SheetNames[0]];
+  const names = (wb.SheetNames || []).slice();
+  const pick = (mapTabPick && names.indexOf(mapTabPick) >= 0) ? mapTabPick : names[0];
+  const ws = wb.Sheets[pick];
   if (!ws) throw new Error('Excel sheet is empty');
+  readRows.meta = {names: names, used: pick};
   return XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: ''}).filter(r => r.some(c => String(c).trim() !== ''));
+}
+function showTabPicker(){
+  const meta = readRows.meta || {names: [], used: ''};
+  let box = $('tabPickBox');
+  if (!meta.names || meta.names.length < 2) { if (box) box.classList.add('hidden'); return; }
+  if (!box) {
+    box = document.createElement('div'); box.id = 'tabPickBox'; box.className = 'mt-2 flex flex-wrap items-center gap-2';
+    const lab = document.createElement('span'); lab.id = 'tabPickLab'; lab.className = 'text-[11px] font-bold text-amber-700';
+    lab.textContent = 'الملف فيه ' + meta.names.length + ' تابات — المنصة بتقرا تاب واحد بس. اختار التاب:';
+    const sel = document.createElement('select'); sel.id = 'tabPick'; sel.className = 'border border-slate-300 rounded-xl px-2 py-1 text-xs bg-white';
+    sel.onchange = function(){ mapTabPick = sel.value; if (lastFile) upload({files: [lastFile]}); };
+    box.appendChild(lab); box.appendChild(sel);
+    const anchor = $('msg');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling); else document.body.appendChild(box);
+  }
+  box.classList.remove('hidden');
+  const lab2 = $('tabPickLab'); if (lab2) lab2.textContent = 'الملف فيه ' + meta.names.length + ' تابات — المنصة بتقرا تاب واحد بس. اختار التاب:';
+  const sel = $('tabPick'); if (!sel) return; sel.textContent = '';
+  meta.names.forEach(function(n){ const o = document.createElement('option'); o.value = n; o.textContent = n; if (n === meta.used) o.selected = true; sel.appendChild(o); });
 }
 const MAPO = [
  ['party','الاسم / الجهة *',/(party|name|customer|supplier|client|vendor|الاسم|العميل|المورد|الجهة|البيان|الوصف)/i],
@@ -2340,10 +2363,15 @@ function validateRow(kind, r, m){
   const g = k => (m[k] === undefined || m[k] < 0) ? '' : String(r[m[k]] === undefined || r[m[k]] === null ? '' : r[m[k]]).trim();
   const err = [];
   if (kind === 'obl') {
-    const kv = g('kind'); if (kv && OBL_KIND_OK.indexOf(kv.toLowerCase()) < 0) err.push({field: 'النوع', value: kv, allowed: 'عميل، مورد، ضريبة، التزام'});
+    const kv = g('kind');
+    const cashWord = /^(دخل|مصروف|إيداع|ايداع|سحب|وارد|صادر|إيراد|ايراد|income|expense)$/i.test(kv);
+    if (cashWord) err.push({field: 'النوع', value: kv, allowed: 'الصف ده شكله حركة فلوس مش مستحق — اختار نوع الملف: حركات فلوس'});
+    else if (kv && OBL_KIND_OK.indexOf(kv.toLowerCase()) < 0) err.push({field: 'النوع', value: kv, allowed: 'عميل، مورد، ضريبة، التزام'});
     const sv = g('status'); if (sv && OBL_ST_OK.indexOf(sv.toLowerCase()) < 0) err.push({field: 'الحالة', value: sv, allowed: 'مفتوح، مدفوع'});
   } else if (kind === 'sales' || kind === 'purchases') {
     const pv = g('pay'); if (pv && TPL_PAY_LIST.indexOf(pv) < 0) err.push({field: 'الدفع', value: pv, allowed: TPL_PAY_LIST.join('، ')});
+  } else if (kind === 'inv') {
+    const tv = g('type'); if (tv && TPL_INV_TYPE_LIST.indexOf(tv) < 0) err.push({field: 'النوع', value: tv, allowed: 'إنتاجي، خام'});
   } else if (kind === 'tx') {
     const tv = g('type'); if (tv && TX_TYPE_OK.indexOf(tv.toLowerCase()) < 0) err.push({field: 'النوع', value: tv, allowed: 'دخل أو مصروف'});
   }
@@ -2439,11 +2467,13 @@ function mapCancel(){ $('mapper').classList.add('hidden'); mapRows = []; mapSour
 async function upload(inp){
   if (DEMO) { demoNotice(); return; }
   const f = inp.files[0]; if (!f) return;
+  if (f !== lastFile) { lastFile = f; mapTabPick = null; }
   const msg = $('msg'); msg.className = 'text-sm font-bold text-slate-500'; msg.textContent = 'جاري قراءة الملف...';
   try {
     if (typeof XLSX === 'undefined') throw new Error('Excel library not loaded');
     if (f.size > 5000000) throw new Error('File too large (2MB max)');
     mapRows = await readRows(f);
+    showTabPicker();
     if (mapRows.length < 2) throw new Error('Excel sheet is empty');
     const gk = guessKind(mapRows[0]); mapSource = null; $('mapGo').textContent = 'رفع';
     if (!gk) { $('fileKind').value = 'tx'; openMapper(); msg.className = 'text-sm font-bold text-amber-700'; msg.textContent = 'مقدرتش أتعرّف على نوع الملف من عناوين الأعمدة — اختار النوع الصح من قايمة "نوع الملف" قبل الرفع.'; return; }
@@ -2967,7 +2997,7 @@ async function executeWipeCompanyData(){
       if (!r.error) wiped = true;
     } catch (e) {}
     if (!wiped) {
-      const tables = ['transactions','obligations','inventory_items','data_sources','fixed_assets','stock_movements','stock_opening'];
+      const tables = ['transactions','obligations','inventory_items','data_sources','fixed_assets','stock_movements','stock_opening','sales','purchases','sheet_links'];
       for (const t of tables) {
         const r = await sb.from(t).delete().eq('company_id', companyId);
         if (r.error && !/does not exist|schema cache|Could not find/i.test(String(r.error.message || ''))) throw new Error(t + ': ' + r.error.message);
