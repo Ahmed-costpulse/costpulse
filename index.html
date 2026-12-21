@@ -4521,9 +4521,14 @@ function renderBrManage(){
       '</div>';
   }).join('') + '</div>';
   if (atLimit) {
-    h += '<div class="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3"><div class="text-[12px] font-extrabold text-amber-900">🔒 الفروع التانية في باقة Pro</div>' +
-      '<p class="text-[10.5px] font-bold text-amber-800 mt-1 leading-relaxed">الباقة العادية فيها فرع واحد بس (الرئيسي) وشغال عادي. Pro بتفتح لحد 10 فروع، وكل فرع بياخد مخزنه وأرقامه لوحده.</p>' +
-      '<a href="' + WA_LINK + '" target="_blank" rel="noopener" class="inline-block mt-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-[11px] font-extrabold">اطلب ترقية Pro على واتساب</a></div>';
+    if (branchLimit > 1) {
+      h += '<div class="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3"><div class="text-[12px] font-extrabold text-amber-900">🔒 وصلت لحد الفروع في حسابك (' + branchLimit + ')</div>' +
+        '<p class="text-[10.5px] font-bold text-amber-800 mt-1 leading-relaxed">فروعك شغالة كلها عادي بمخزنها وأرقامها. لو محتاج فرع زيادة، كلّمنا وإحنا نظبطه من إدارة المنصة.</p></div>';
+    } else {
+      h += '<div class="mt-2 rounded-xl border border-amber-300 bg-amber-50 p-3"><div class="text-[12px] font-extrabold text-amber-900">🔒 الفروع التانية في باقة Pro</div>' +
+        '<p class="text-[10.5px] font-bold text-amber-800 mt-1 leading-relaxed">الباقة العادية فيها فرع واحد بس (الرئيسي) وشغال عادي. Pro بتفتح فروع أكتر، وكل فرع بياخد مخزنه وأرقامه لوحده.</p>' +
+        '<a href="' + WA_LINK + '" target="_blank" rel="noopener" class="inline-block mt-2 bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-[11px] font-extrabold">اطلب ترقية Pro على واتساب</a></div>';
+    }
   } else {
     h += '<div class="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2"><div class="text-[12px] font-extrabold text-slate-900">إضافة فرع</div>' +
       '<div class="grid grid-cols-2 gap-2"><input id="brName" placeholder="اسم الفرع" class="border border-slate-300 rounded-lg px-2 py-1.5 text-[11.5px]">' +
@@ -4556,7 +4561,9 @@ async function addBranch(){
   } catch (e) {
     const t = String((e && e.message) || e);
     msg.className = 'text-xs font-bold text-rose-600';
-    msg.textContent = /BRANCH_LIMIT_REACHED/.test(t) ? 'وصلت لحد الفروع في باقتك. الفروع التانية في باقة Pro.' : t;
+    msg.textContent = /BRANCH_LIMIT_REACHED/.test(t)
+      ? (branchLimit > 1 ? 'وصلت لحد الفروع في حسابك (' + branchLimit + ').' : 'وصلت لحد الفروع في باقتك. الفروع التانية في باقة Pro.')
+      : t;
     if (/BRANCH_LIMIT_REACHED/.test(t)) { await loadBranches(); renderBrManage(); }
   }
 }
