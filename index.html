@@ -2241,11 +2241,20 @@ function switchStatus(text, tone){
   el.className = 'text-[11px] font-bold mt-0.5 ' + (tone === 'error' ? 'text-rose-600' : 'text-emerald-700');
 }
 
+function blankKpis(){
+  try {
+    ['kCash','kBurn','kRun','kProfit','hCash','hBurn','hRun','hProfit','oNet','hNet','invVal','hInv','hFA','oRec','oPay','oTax','oUp','invCnt','invLow','invDays'].forEach(function(id){ var el = $(id); if (el) el.textContent = '—'; });
+    var ps = $('kProfitSub'); if (ps) ps.textContent = '';
+    var mb = $('monthsBody'); if (mb) mb.textContent = '';
+    var bc = $('brCards'); if (bc) bc.textContent = '';
+  } catch (e) {}
+}
 function applyCompany(m){
   companyId = m.companyId;
   companyName = m.name || '';
   window.curRole = m.role;
   try { localStorage.setItem('tadaffuq_company_id', companyId); } catch (e) {}
+  blankKpis();
   const t = $('title'); if (t) t.textContent = 'نظرة عامة على السيولة - ' + companyName;
   try { setDemoUi(false); } catch (e) {}
   renderCompanySwitcher();
@@ -2432,7 +2441,7 @@ const FIXES = [
  [/SERVER_CONFIG/,'إعداد السيرفر ناقص','مفتاح الخدمة مش متاح للدالة.','ابعت لي الرسالة دي وأظبطها.'],
  [/replace_period|replace_obligations|recalc_metrics|could not find the function|column .*source|source.*does not exist/i,'دالة التحديث لسه ما اتعملتش في Supabase','كود SQL بتاع التحديث ما اتشغّلش.','افتح Supabase ← SQL Editor وشغّل أكواد التحديث (الأجزاء الثلاثة) واحد واحد، وبعدين حدّث الصفحة.'],
  [/obligations|schema cache|does not exist/i,'جدول المستحقات لسه ما اتعملش','الجدول مش موجود في قاعدة البيانات.','شغّل كود SQL بتاع المستحقات في Supabase ← SQL Editor، وبعدين حدّث الصفحة.'],
- [/excel|xlsx|sheet/i,'مشكلة في قراءة ملف Excel','الملف ممكن يكون تالف، أو البيانات مش في الصفحة الأولى، أو المكتبة ما اتحمّلتش.','تأكد إن البيانات في أول Sheet وأول صف فيه أسماء الأعمدة (Date, Description, Amount). أو احفظ الملف كـ CSV من Excel وارفعه.'],
+ [/excel|xlsx|sheet/i,'مشكلة في قراءة ملف Excel','مقدرناش نقرا صفحة بيانات من الملف.','اتأكد إن أسماء الأعمدة في أول صف والبيانات تحتها، أو احفظ الملف كـ CSV من Excel وارفعه تاني.'],
  [/ai rate limit/i,'المساعد وصل للحد المجاني','الخطة المجانية لها حد على عدد الأسئلة في الدقيقة واليوم.','استنى دقيقة وجرّب تاني، ولو اتكرر جرّب بعد ساعات.'],
  [/ai_not_configured/i,'المساعد الذكي لسه ما اتفعلش','مفتاح Gemini مش مضاف على Supabase.','أضف GEMINI_API_KEY في Supabase ← Edge Functions ← Secrets، وبعدين جرّب تاني.'],
  [/unauthorized|invalid jwt|jwt|not authenticated/i,'الجلسة خلصت','لازم تسجّل دخول من جديد.','اضغط خروج وادخل تاني.'],
@@ -2825,11 +2834,33 @@ async function createCompany(){
   if (DEMO) { demoNotice(); return; }
   const name = $('cName').value.trim(), cash = 0;
   if (!name) { $('setupMsg').textContent = 'اكتب اسم الشركة'; return; }
+  const before = (memberships || []).map(function(m){ return m.companyId; });
   const {error} = await sb.rpc('create_company', {p_name: name, p_opening_cash: cash});
   if (error) {
     if (/BUSINESS_LIMIT_REACHED/.test(String(error.message || ''))) { $('setupMsg').textContent = 'وصلت للحد الأقصى لعدد الأنشطة في حسابك. محتاج خطة Pro لإضافة نشاط تاني.'; return; }
     problem($('setupMsg'), error.message);
-  } else boot();
+    return;
+  }
+  /* الشركة اللي اتعملت للتو هي اللي تتفتح — مش أول شركة في القايمة */
+  try {
+    const sess = await sb.auth.getSession();
+    const email = sess && sess.data && sess.data.session && sess.data.session.user ? sess.data.session.user.email : '';
+    const mem = await loadMemberships(email);
+    if (mem && mem.list && mem.list.length) memberships = mem.list;
+  } catch (e) {}
+  const created = (memberships || []).find(function(m){ return before.indexOf(m.companyId) < 0; })
+    || (memberships || []).find(function(m){ return String(m.name || '').trim() === name; });
+  if (created) {
+    companyId = created.companyId;
+    try { localStorage.setItem('tadaffuq_company_id', created.companyId); } catch (e) {}
+    try {
+      const chk = await sb.from('branches').select('id').eq('company_id', created.companyId).limit(1);
+      if (!chk.error && (!chk.data || !chk.data.length)) {
+        await sb.rpc('create_branch', {p_company: created.companyId, p_name: 'الفرع الرئيسي', p_code: 'BR-01', p_city: null, p_manager: null, p_opening: 0});
+      }
+    } catch (e) {}
+  }
+  boot();
 }
 
 /* ===== تكلفة المشتريات: بتدخل التكلفة في الشهور اللي شيت المبيعات مفيهوش فيها تكلفة وحدة ===== */
@@ -3618,8 +3649,8 @@ function branchByCode(t){ const s = String(t || '').trim().toLowerCase(); if (!s
 function branchCodeList(){ const L = branchOptionsList().map(function(b){ return (b.code ? b.code + ' — ' : '') + b.name; }); return L.length ? L.join('، ') : 'مفيش فروع'; }
 function importBranchFill(){
   const sel = $('impBranch'), box = $('impBranchBox'); if (!sel || !box) return;
-  const list = branchOptionsList(); box.classList.toggle('hidden', !(list.length > 1));
-  sel.textContent = ''; if (!(list.length > 1)) return;
+  const list = branchOptionsList(); box.classList.toggle('hidden', !list.length);
+  sel.textContent = ''; if (!list.length) return;
   let prev = ''; try { prev = localStorage.getItem('tdq_impbr:' + (companyId || '')) || ''; } catch (e) {}
   list.forEach(function(b){ const o = document.createElement('option'); o.value = b.id; o.textContent = (b.code ? b.code + ' — ' : '') + b.name + (b.is_main ? ' (الرئيسي)' : ''); sel.appendChild(o); });
   const def = (prev && list.some(function(b){ return b.id === prev; })) ? prev : (branchId || (list.find(function(b){ return b.is_main; }) || {}).id || list[0].id);
@@ -3833,7 +3864,12 @@ async function upload(inp){
     if (f.size > 30000000) throw new Error('الملف كبير جداً (الحد 30 ميجا) — قسّمه على ملفين وارفعهم واحد ورا التاني.');
     mapRows = await readRows(f);
     showTabPicker();
-    if (mapRows.length < 2) throw new Error('Excel sheet is empty');
+    if (mapRows.length < 2) {
+      mapCancel(); inp.value = '';
+      msg.className = 'text-sm font-bold text-amber-700';
+      msg.textContent = 'قرينا الملف: فيه صف العناوين بس ومفيش صفوف بيانات جواه، فمفيش حاجة اتنزلت. املا الصفوف اللي تحت العناوين وارفعه تاني.';
+      return;
+    }
     mapHeadRow = detectHeaderRow(mapRows);
     txDir = 'auto'; if ($('txDir')) $('txDir').value = 'auto';
     const gk = guessKind(headRow()); mapSource = null; $('mapGo').textContent = 'رفع';
@@ -3923,8 +3959,60 @@ async function srcPreview(){
     const gk = guessKind(headRow()); $('fileKind').value = ($('srcKind').value === 'tx' && gk !== 'tx') ? gk : $('srcKind').value; openMapper(); $('mapGo').textContent = 'حفظ وربط الشيت';
   } catch (e) { problem(msg, e.message); }
 }
+/* ===== تحذير قبل أول مزامنة: حركات فلوس من غير عمود «النوع» وكل المبالغ موجبة ===== */
+const TX_TYPE_HEAD_RE = /^(type|النوع|نوع|نوع الحركة|نوع العملية|نوع المعاملة)$/i;
+function txIncomeRisk(){
+  try {
+    if (kindNow() !== 'tx') return null;
+    const m = curMap();
+    if (m.type >= 0) return null;
+    const head = headRow().map(function(h){ return String(h === null || h === undefined ? '' : h).trim(); });
+    if (head.some(function(h){ return TX_TYPE_HEAD_RE.test(h); })) return null;
+    if (!(m.amount >= 0) || m.debit >= 0 || m.credit >= 0) return null;
+    let pos = 0, neg = 0;
+    bodyRows().forEach(function(r){
+      const v = toNum(r ? r[m.amount] : '');
+      if (!isFinite(v) || v === 0) return;
+      if (v > 0) pos++; else neg++;
+    });
+    if (!pos || neg) return null;
+    return {pos: pos};
+  } catch (e) { return null; }
+}
+function txRiskClose(){
+  const old = document.getElementById('txRiskModal');
+  if (old && old.parentNode) old.parentNode.removeChild(old);
+}
+function txRiskShow(info, onRetry){
+  txRiskClose();
+  const wrap = document.createElement('div');
+  wrap.id = 'txRiskModal';
+  wrap.style.cssText = 'position:fixed;inset:0;background:rgba(11,18,32,.55);z-index:120;display:flex;align-items:center;justify-content:center;padding:16px';
+  const card = document.createElement('div');
+  card.style.cssText = 'background:#fff;border:1px solid #e6e9f0;border-radius:16px;max-width:540px;width:100%;padding:22px;direction:rtl;box-shadow:0 24px 60px -30px rgba(11,18,32,.6)';
+  card.innerHTML = ''
+    + '<div style="font-size:16px;font-weight:800;margin-bottom:10px">الشيت مفيهوش عمود «النوع»</div>'
+    + '<div style="font-size:13.5px;line-height:1.95;color:#3b4457">الشيت اللي بتربطه حركات فلوس مفيهوش عمود «النوع»، وكل المبالغ فيه موجبة (' + info.pos + ' صف). لو كمّلنا زي ما هو، كل المبالغ دي هتتحسب <b>إيرادات</b> على اللوحة، ومش هيتحسب منها مصروف واحد، فصافي الربح هيطلع أعلى من الحقيقة.</div>'
+    + '<div style="font-size:13.5px;line-height:1.95;color:#3b4457;margin-top:10px">الحل: زوّد في الشيت عمود اسمه «النوع»، واكتب في كل صف «مصروف» للمصروفات و«دخل» للإيرادات، واضغط «أضفت العمود — اقرا الشيت تاني». أو اضغط «إلغاء» والشيت مش هيتزامن خالص.</div>';
+  const row = document.createElement('div');
+  row.style.cssText = 'display:flex;gap:10px;margin-top:18px;flex-wrap:wrap';
+  const b1 = document.createElement('button');
+  b1.className = 'btn btn-primary'; b1.style.cssText = 'flex:1;min-width:230px;height:44px;font-size:13.5px';
+  b1.textContent = 'أضفت العمود — اقرا الشيت تاني';
+  b1.onclick = function(){ txRiskClose(); try { onRetry(); } catch (e) {} };
+  const b2 = document.createElement('button');
+  b2.className = 'btn btn-ghost'; b2.style.cssText = 'flex:1;min-width:110px;height:44px;font-size:13.5px';
+  b2.textContent = 'إلغاء';
+  b2.onclick = function(){ txRiskClose(); };
+  row.appendChild(b1); row.appendChild(b2);
+  card.appendChild(row);
+  wrap.appendChild(card);
+  document.body.appendChild(wrap);
+}
 async function saveSource(){
   if (DEMO) { demoNotice(); return; }
+  const risk = txIncomeRisk();
+  if (risk) { txRiskShow(risk, function(){ if (mapFromXl) xlLinkSave(); else srcPreview(); }); return; }
   const msg = $('msg');
   msg.className = 'text-sm font-bold text-slate-500'; msg.textContent = 'جاري ربط الشيت...'; $('mapGo').disabled = true;
   try {
