@@ -360,8 +360,8 @@
         </div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div id="hNetLbl" class="text-[11px] text-indigo-200 font-bold">صافي وضعك بعد المستحقات</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hNet">-</span></div></div>
         <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">قيمة المخزون</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hInv">-</span></div></div>
-        <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">العمر النقدي (Runway)</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hRun">-</span></div><div class="demoOnly hidden text-[10px] text-indigo-200 mt-1 leading-snug">النقدية 250,000 ÷ 56,000 = حوالي 4.5 شهر لو الإيرادات وقفت</div></div>
-        <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">معدل الحرق الشهري</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hBurn">-</span></div><div class="demoOnly hidden text-[10px] text-indigo-200 mt-1 leading-snug">التكاليف الثابتة: رواتب 38,000 + إيجار 18,000</div></div>
+        <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">العمر النقدي (Runway)</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hRun">-</span></div><div id="hRunNote" class="demoOnly hidden text-[10px] text-indigo-200 mt-1 leading-snug">النقدية 250,000 ÷ 56,000 = حوالي 4.5 شهر لو الإيرادات وقفت</div></div>
+        <div class="rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">معدل الحرق الشهري</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hBurn">-</span></div><div id="hBurnNote" class="demoOnly hidden text-[10px] text-indigo-200 mt-1 leading-snug">التكاليف الثابتة: رواتب 38,000 + إيجار 18,000</div></div>
         <div class="col-span-2 lg:col-span-1 rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-[11px] text-indigo-200 font-bold">الأصول الثابتة (القيمة الدفترية)</div><div class="text-lg sm:text-xl md:text-2xl font-extrabold mt-1 tabular-nums whitespace-nowrap"><span id="hFA">-</span></div><div class="text-[10px] text-indigo-200 mt-1 leading-snug">التكلفة − مجمع الإهلاك، رقم مستقل مش داخل في صافي وضعك</div></div>
       </div>
       <div class="demoOnly hidden flex flex-wrap gap-2 text-[11px] font-bold">
@@ -1215,20 +1215,20 @@ async function fetchAccountLimit(){
 function renderCompanySwitcher(){
   const wrap = $('companySwitchWrap'), sel = $('companySwitch'), lbl = $('companySwitchLabel');
   if (!wrap || !sel) return;
-  const inApp = (typeof DEMO === 'undefined' || !DEMO);
-  wrap.style.display = inApp ? 'flex' : 'none';
-  const many = inApp && memberships.length > 1;
+  /* قايمة الشركات بتظهر في العرض التجريبي كمان (3 شركات وهمية)، وبتفضل شغالة للحساب الحقيقي زي ما هي */
+  wrap.style.display = 'flex';
+  const many = memberships.length > 1;
   if (lbl) lbl.style.display = many ? '' : 'none';
   sel.style.display = many ? '' : 'none';
   sel.innerHTML = '';
   const up = $('companyUpgradeLink'); if (up && !up.getAttribute('href')) up.href = WA_LINK;
   const addBtn = $('companyAddBtn');
-  if (addBtn) addBtn.style.display = (inApp && memberships.length < accountLimit) ? '' : 'none';
+  if (addBtn) addBtn.style.display = (!DEMO && memberships.length < accountLimit) ? '' : 'none';
   if (!many) return;
   memberships.forEach(function(m){
     const o = document.createElement('option');
     o.value = m.companyId;
-    o.textContent = m.name + ' — ' + (ROLE_AR[m.role] || m.role);
+    o.textContent = DEMO ? m.name : (m.name + ' — ' + (ROLE_AR[m.role] || m.role));
     if (m.companyId === companyId) o.selected = true;
     sel.appendChild(o);
   });
@@ -1264,7 +1264,7 @@ function resetCompanyState(){
 }
 
 async function switchCompany(id){
-  if (DEMO) { demoNotice(); return; }
+  if (DEMO) return demoSwitchCompany(id);
   if (switchingCompany) return;
   const sel = $('companySwitch');
   const target = memberships.find(function(m){ return m.companyId === id; });
@@ -1838,7 +1838,7 @@ async function loadInner(){
   const txPage1 = await fetchTxPage(0);
   txDisplay = txPage1.rows || [];
   txTotal = (txPage1.total === null || txPage1.total === undefined) ? txDisplay.length : txPage1.total;
-  txShown = Math.min(txDisplay.length, ROW_CAP);
+  txShown = Math.min(txDisplay.length, DEMO ? DEMO_TX_PAGE : ROW_CAP);
   /* الحسابات (الكاش/الحرق/الربح/الرسوم) بتفضل على نفس آخر 1000 حركة زي الأول بالظبط */
   const tx = txDisplay.slice().reverse();
   await loadCards();
@@ -1922,6 +1922,24 @@ async function loadInner(){
     options:{responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}}}}});
   allTx = tx || []; drawIE(); drawCat();
   updateExecutiveInsights();
+  if (DEMO) {
+    /* العرض التجريبي: الربح من نفس أرقام الشهور (مبيعات − تكلفة − مصاريف تشغيل) عشان الكارت والجدول يطابقوا */
+    const dm = demoMonths();
+    if (dm.length) {
+      const pv = Number(dm[0].profit) || 0;
+      lastMonthKey = dm[0].month; lastMonthNet = pv;
+      totalNetProfit = dm.reduce(function(a, m){ return a + (Number(m.profit) || 0); }, 0);
+      const psub = 'شهر ' + dm[0].month + ' · بعد تكلفة البضاعة والمصاريف';
+      lastGpByMonth = {};
+      dm.forEach(function(m){ lastGpByMonth[m.month] = Number(m.profit) || 0; });
+      const kp2 = $('kProfit');
+      if (kp2) { kp2.textContent = (pv > 0 ? '+' : '') + fmt(pv) + ' ج.م'; kp2.className = 'text-2xl font-extrabold mt-1.5 ' + (pv >= 0 ? 'text-emerald-600' : 'text-rose-600'); }
+      const ks2 = $('kProfitSub'); if (ks2) ks2.textContent = psub;
+      const hp2 = $('hProfit'); if (hp2) hp2.textContent = (pv > 0 ? '+' : '') + fmt(pv) + ' ج.م';
+      const hps2 = $('hProfitSub'); if (hps2) hps2.textContent = psub;
+    }
+    renderMonthsCard();
+  }
   loadObl().catch(e => problem($('oblMsg'), e.message));
   loadInventory().catch(e => problem($('invMsg'), e.message));
   loadFixedAssets().catch(e => problem($('faMsg'), e.message));
@@ -2927,6 +2945,7 @@ async function loadSources(){
   const r = await sb.from('data_sources').select('*').eq('company_id', companyId).order('created_at'); if (r.error) throw new Error(r.error.message);
   srcRows = r.data || []; $('srcMsg').className = 'text-xs'; $('srcMsg').textContent = '';
   if (!srcRows.length) $('srcDetails').open = true;
+  if (DEMO) { const sd = $('srcDetails'); if (sd) { sd.classList.remove('hidden'); sd.open = true; } }
   renderSrcListOnly(); renderSrcStatus(); renderSlots(); autoSync();
 }
 async function srcDel(id){
@@ -2972,6 +2991,11 @@ function updateHero(){
   $('heroTitle').textContent = DEMO ? 'نظرة سريعة على ' + (companyName || 'الشركة') : (companyName || 'شركتك');
   $('heroSub').textContent = DEMO ? 'دي أرقام العرض التجريبي نفسها محسوبة من حركات الشركة الوهمية. اضغط على أي كارت وشوف التفاصيل.' : 'ملخص السيولة والأرباح والمستحقات والمخزون لشركتك.';
   $('heroSyncInfo').textContent = DEMO ? '' : ($('syncBar') ? $('syncBar').textContent : '');
+  if (DEMO) {
+    const hr = $('hRunNote'), hb = $('hBurnNote');
+    if (hr) hr.textContent = 'النقدية ' + fmt(demoCompanyCash()) + ' ÷ ' + fmt(demoBurn()) + ' = حوالي ' + demoRunway() + ' شهر لو الإيرادات وقفت';
+    if (hb) hb.textContent = 'التكاليف الثابتة: رواتب ' + fmt(demoSalaries()) + ' + إيجار ' + fmt(demoRent());
+  }
 }
 function updateExecutiveInsights(){
   updateHero();
@@ -3100,6 +3124,7 @@ async function fetchTxPage(offset, limit){
   return {rows: r.data || [], total: (typeof r.count === 'number') ? r.count : null};
 }
 async function txShowMore(){
+  if (DEMO) { txShown = Math.min(txDisplay.length, (txShown || 0) + DEMO_TX_PAGE); renderLatestTx(); return; }
   const btn = $('txMore');
   if (btn) { btn.disabled = true; btn.textContent = 'بنحمّل...'; }
   try {
@@ -3253,104 +3278,340 @@ function demoNotice(){
   m.className = 'text-sm font-bold text-amber-700';
   m.textContent = 'ده عرض تجريبي، الحفظ والرفع متاحين بعد تفعيل حسابك. اضغط "اطلب تفعيل حسابك" فوق.';
 }
+/* 3 شركات وهمية لكل عملة — كل واحدة بفروعها وأرقامها. كل ده عرض تجريبي: قراءة بس، ومفيش أي كتابة على قاعدة البيانات */
+let DEMO_COMPANY = 0;
 const DEMO_SETS = {
-  EGP: {company: 'شركة النور للتجارة', custs: ['شركة النور للتجارة','مجموعة الأهرام','معرض النيل','متجر الأمل','مصنع الدلتا','شركة الواحة'], sup1: 'مورد الدلتا', sup2: 'مورد القاهرة', tax: 'مصلحة الضرائب'},
-  SAR: {company: 'مؤسسة الأفق التجارية', custs: ['مؤسسة الفيصل للتجارة','مجموعة رواد الخليج','معرض الرياض','متجر جدة','مصنع الدمام','شركة الخبر'], sup1: 'مورد الدمام', sup2: 'مورد الرياض', tax: 'هيئة الزكاة والضريبة والجمارك'},
-  USD: {company: 'النخيل الدولية للتجارة', custs: ['النخيل الدولية','الشرق للتوريدات','معرض المدينة','متجر الساحل','مصنع الأمل','شركة الميناء'], sup1: 'مورد الميناء', sup2: 'مورد الساحل', tax: 'مصلحة الضرائب'}
+  EGP: {
+    tax: 'مصلحة الضرائب',
+    companies: [
+      {
+        name: 'شركة النور للتجارة', f: 1, cash: 250000,
+        custs: ['مجموعة الأهرام', 'معرض النيل', 'متجر الأمل', 'مصنع الدلتا', 'شركة الواحة', 'معرض الزمالك'],
+        prods: ['كرتونة تغليف - كبير', 'علبة هدايا - وسط', 'شنطة ورق - صغير', 'زجاجة 500 مل - كبير', 'ملصقات منتجات - وسط'],
+        sup1: 'مورد الدلتا', sup2: 'مورد القاهرة', w: [0.40, 0.28, 0.20, 0.12],
+        br: [['المهندسين (الرئيسي)', 'BR-01', 'الجيزة', 'محمود سيد'], ['مدينة نصر', 'BR-02', 'القاهرة', 'هالة فؤاد'], ['المعادي', 'BR-03', 'القاهرة', 'كريم عادل'], ['مخزن شبرا', 'BR-04', 'القاهرة', 'سامي رشاد']]
+      },
+      {
+        name: 'مؤسسة الأفق للتوزيع', f: 0.58, cash: 148000,
+        custs: ['شركة الرياض للتجارة', 'معرض الشمس', 'بقالة الحي', 'مخبز الصباح', 'شركة النخبة'],
+        prods: ['عبوة 1 لتر - وسط', 'كرتونة تغليف - كبير', 'علبة هدايا - صغير', 'شريط لاصق - كبير'],
+        sup1: 'مورد طنطا', sup2: 'مورد الإسكندرية', w: [0.52, 0.30, 0.18],
+        br: [['سموحة (الرئيسي)', 'BR-01', 'الإسكندرية', 'أيمن صابر'], ['سيدي جابر', 'BR-02', 'الإسكندرية', 'منى كمال'], ['دمنهور', 'BR-03', 'البحيرة', 'طارق فتحي']]
+      },
+      {
+        name: 'متجر الواحة', f: 0.34, cash: 86000,
+        custs: ['عملاء التجزئة', 'شركة الحرية', 'كافيه الرصيف', 'مدرسة النيل'],
+        prods: ['منتج جاهز (س) - وسط', 'علبة هدايا - صغير', 'بطاقة تعريف - كبير'],
+        sup1: 'مورد المنصورة', sup2: 'مورد الزقازيق', w: [0.62, 0.38],
+        br: [['المنصورة (الرئيسي)', 'BR-01', 'الدقهلية', 'نيرة حسن'], ['طلخا', 'BR-02', 'الدقهلية', 'عمرو لطفي']]
+      }
+    ]
+  },
+  SAR: {
+    tax: 'هيئة الزكاة والضريبة والجمارك',
+    companies: [
+      {
+        name: 'مؤسسة الفيصل للتجارة', f: 1, cash: 210000,
+        custs: ['مجموعة رواد الخليج', 'معرض الرياض', 'متجر جدة', 'مصنع الدمام', 'شركة الخبر'],
+        prods: ['كرتونة تغليف - كبير', 'عبوة 1 لتر - وسط', 'علبة هدايا - وسط', 'شنطة ورق - كبير'],
+        sup1: 'مورد الدمام', sup2: 'مورد الرياض', w: [0.48, 0.32, 0.20],
+        br: [['الملز (الرئيسي)', 'BR-01', 'الرياض', 'فهد العتيبي'], ['حي النخيل', 'BR-02', 'الرياض', 'سارة القحطاني'], ['الدمام', 'BR-03', 'الدمام', 'خالد الشمري']]
+      },
+      {
+        name: 'شركة درة الخليج', f: 0.6, cash: 132000,
+        custs: ['متجر البحر', 'مؤسسة الحرم', 'شركة الأصالة', 'بقالة الروضة'],
+        prods: ['زجاجة 500 مل - وسط', 'علبة هدايا - كبير', 'ملصقات منتجات - صغير'],
+        sup1: 'مورد جدة', sup2: 'مورد الطائف', w: [0.64, 0.36],
+        br: [['جدة (الرئيسي)', 'BR-01', 'جدة', 'عبدالله الزهراني'], ['مكة', 'BR-02', 'مكة', 'ريم السبيعي']]
+      },
+      {
+        name: 'مخابز السنابل', f: 0.36, cash: 74000,
+        custs: ['أسواق المدينة', 'كافيه الياسمين', 'مدارس الرياض'],
+        prods: ['منتج جاهز (س) - كبير', 'علبة هدايا - وسط', 'كرتونة تغليف - صغير'],
+        sup1: 'مورد القمح', sup2: 'مورد التغليف', w: [0.50, 0.28, 0.22],
+        br: [['الرياض (الرئيسي)', 'BR-01', 'الرياض', 'ناصر الحربي'], ['الخرج', 'BR-02', 'الخرج', 'لمى الدوسري'], ['القصيم', 'BR-03', 'بريدة', 'ماجد المطيري']]
+      }
+    ]
+  },
+  USD: {
+    tax: 'مصلحة الضرائب',
+    companies: [
+      {
+        name: 'النخيل الدولية للتجارة', f: 1, cash: 48000,
+        custs: ['النخيل الدولية', 'الشرق للتوريدات', 'معرض المدينة', 'متجر الساحل', 'مصنع الأمل', 'شركة الميناء'],
+        prods: ['منتج جاهز (س) - كبير', 'عبوة 1 لتر - كبير', 'شنطة ورق - وسط', 'قطع غيار - صغير'],
+        sup1: 'مورد الميناء', sup2: 'مورد الساحل', w: [0.55, 0.27, 0.18],
+        br: [['المكتب الرئيسي', 'BR-01', 'القاهرة', 'يوسف كامل'], ['فرع الميناء', 'BR-02', 'الإسكندرية', 'داليا سمير'], ['فرع الساحل', 'BR-03', 'الساحل الشمالي', 'حسام نبيل']]
+      },
+      {
+        name: 'شركة المشرق للتصدير', f: 0.55, cash: 31000,
+        custs: ['الشرق الأوسط للتجارة', 'معرض الميناء', 'شركة العبور', 'متجر النور'],
+        prods: ['كرتونة تغليف - وسط', 'علبة هدايا - كبير', 'زجاجة 500 مل - صغير'],
+        sup1: 'مورد بورسعيد', sup2: 'مورد السويس', w: [0.68, 0.32],
+        br: [['بورسعيد (الرئيسي)', 'BR-01', 'بورسعيد', 'شريف منير'], ['السويس', 'BR-02', 'السويس', 'رانيا فؤاد']]
+      },
+      {
+        name: 'جروف للتجارة الإلكترونية', f: 0.3, cash: 18500,
+        custs: ['عملاء أونلاين', 'شركة الشحن السريع', 'متجر التجزئة'],
+        prods: ['علبة هدايا - صغير', 'شنطة ورق - وسط', 'قطع غيار - كبير'],
+        sup1: 'مورد التغليف', sup2: 'مورد الإلكترونيات', w: [0.70, 0.30],
+        br: [['المخزن الرئيسي', 'BR-01', 'القاهرة', 'مصطفى عادل'], ['نقطة توزيع الجيزة', 'BR-02', 'الجيزة', 'إيمان صبري']]
+      }
+    ]
+  }
 };
-const demoSet = () => DEMO_SETS[DEMO_CUR] || DEMO_SETS.EGP;
-function buildDemoData(){
-  const N = demoSet();
+function demoCompanies(){ return (DEMO_SETS[DEMO_CUR] || DEMO_SETS.EGP).companies; }
+function demoCurSet(){ return DEMO_SETS[DEMO_CUR] || DEMO_SETS.EGP; }
+function demoSet(){
+  const list = demoCompanies(), c = list[DEMO_COMPANY] || list[0];
+  return {company: c.name, custs: c.custs, sup1: c.sup1, sup2: c.sup2, tax: demoCurSet().tax, f: c.f, br: c.br, w: c.w, cash: c.cash};
+}
+function demoCoName(c){ return c.name + ' (عرض تجريبي)'; }
+
+/* توزيع مبلغ على الفروع بأوزان، ومجموع الأجزاء بيساوي المبلغ بالظبط */
+function splitSum(total, weights){
+  const raw = weights.map(function(w){ return total * w; });
+  const out = raw.map(Math.floor);
+  let left = total - out.reduce(function(a, b){ return a + b; }, 0);
+  const order = raw.map(function(v, i){ return [v - Math.floor(v), i]; }).sort(function(a, b){ return b[0] - a[0]; });
+  for (let k = 0; k < order.length && left > 0; k++){ out[order[k][1]] += 1; left--; }
+  if (left > 0) out[0] += left;
+  return out;
+}
+const DEMO_COST_JIT = [1.07, 0.92, 1.11, 0.96, 1.03, 0.90];
+const DEMO_TX_PAGE = 40;   /* الحركات بتتعرض 40 في المرة زي الحساب الحقيقي */
+
+function buildDemoData(ci){
+  const co = demoCompanies()[ci] || demoCompanies()[0];
+  const f = Number(co.f) || 1;
   const now = new Date(), tdy = now.getDate();
   const mk = (back) => { const d = new Date(now.getFullYear(), now.getMonth() - back, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
   const day = (back, want) => pad(back === 0 ? Math.max(1, Math.min(want, tdy, 28)) : Math.min(want, 28));
+  const branches = co.br.map(function(b, i){
+    return {id: 'demo' + ci + '-b' + (i + 1), company_id: 'demo', name: b[0], code: b[1], city: b[2], manager: b[3], is_main: i === 0, sort_order: i + 1, status: 'active'};
+  });
+  const sw0 = co.w.slice(0, branches.length);
+  const swSum = sw0.reduce(function(a, b){ return a + b; }, 0) || 1;
+  const salesW = sw0.map(function(w){ return w / swSum; });
+  const rc0 = salesW.map(function(w, i){ return w * DEMO_COST_JIT[i % DEMO_COST_JIT.length]; });
+  const rcSum = rc0.reduce(function(a, b){ return a + b; }, 0) || 1;
+  const costW = rc0.map(function(w){ return w / rcSum; });
   const tx = [];
-  const add = (back, want, desc, cat, amt) => tx.push({tx_date: mk(back) + '-' + day(back, want), description: desc, category: cat, amount: amt});
+  const add = function(back, want, br, desc, cat, amt){
+    if (!amt) return;
+    tx.push({id: 'demo' + ci + 't' + (tx.length + 1), company_id: 'demo', branch_id: branches[br].id, tx_date: mk(back) + '-' + day(back, want), description: desc, category: cat, amount: amt});
+  };
+  const month = function(back, sales, cogs, sal, rent, mkt, opex, loan){
+    const S = splitSum(sales, salesW), C = splitSum(cogs, costW), SAL = splitSum(sal, costW),
+          RN = splitSum(rent, costW), MK = splitSum(mkt, costW), OP = splitSum(opex, costW), LN = splitSum(loan, costW);
+    branches.forEach(function(b, i){
+      add(back, 3 + i, i, 'مبيعات - ' + co.custs[(i + back) % co.custs.length], 'Sales Revenue', S[i]);
+      add(back, 5 + i, i, 'شراء بضاعة - ' + (i % 2 ? co.sup2 : co.sup1), 'Cost of Goods Sold', -C[i]);
+      add(back, 1, i, 'رواتب الشهر', 'Salaries & Wages', -SAL[i]);
+      add(back, 2, i, 'إيجار الفرع', 'Rent & Utilities', -RN[i]);
+      add(back, 8, i, 'حملة إعلانات', 'Marketing', -MK[i]);
+      add(back, 9, i, 'مصاريف تشغيل متنوعة', 'Operating Expenses', -OP[i]);
+      add(back, 20, i, 'قسط قرض التمويل', 'Loans & Installments', -LN[i]);
+    });
+  };
+  const R = function(v){ return Math.round(v * f / 100) * 100; };
   const growth = [0.45, 0.55, 0.62, 0.70, 0.78, 0.86, 0.93];
-  const custs = N.custs;
-  for (let back = 7; back >= 1; back--) {
-    const f = growth[7 - back], r = (v) => Math.round(v * f / 100) * 100;
-    add(back, 3, 'مبيعات - ' + custs[back % 6], 'Sales Revenue', r(120000));
-    add(back, 12, 'مبيعات - ' + custs[(back + 2) % 6], 'Sales Revenue', r(90000));
-    add(back, 5, 'شراء بضاعة - ' + N.sup1, 'Cost of Goods Sold', -r(54000));
-    add(back, 1, 'رواتب الشهر', 'Salaries & Wages', -38000);
-    add(back, 2, 'إيجار المقر', 'Rent & Utilities', -18000);
-    add(back, 8, 'حملة إعلانات', 'Marketing', -r(12000));
-    add(back, 9, 'مصاريف تشغيل متنوعة', 'Operating Expenses', -r(20000));
-    add(back, 20, 'قسط قرض التمويل', 'Loans & Installments', -10000);
+  for (let back = 7; back >= 1; back--){
+    const g = growth[7 - back];
+    month(back, R(210000 * g), R(54000 * g), R(38000), R(18000), R(12000 * g), R(20000 * g), R(10000));
   }
-  add(0, 3, 'مبيعات - ' + custs[0], 'Sales Revenue', 90000);
-  add(0, 11, 'مبيعات - ' + custs[2], 'Sales Revenue', 70000);
-  add(0, 18, 'مبيعات - ' + custs[3], 'Sales Revenue', 50000);
-  add(0, 4, 'شراء بضاعة - ' + N.sup1, 'Cost of Goods Sold', -30000);
-  add(0, 14, 'شراء بضاعة - ' + N.sup2, 'Cost of Goods Sold', -24000);
-  add(0, 1, 'رواتب الشهر', 'Salaries & Wages', -38000);
-  add(0, 2, 'إيجار المقر', 'Rent & Utilities', -18000);
-  add(0, 8, 'حملة إعلانات', 'Marketing', -12000);
-  add(0, 9, 'مصاريف تشغيل متنوعة', 'Operating Expenses', -20000);
-  const total = tx.reduce((a, t) => a + t.amount, 0), cash = 250000;
+  month(0, R(210000), R(54000), R(38000), R(18000), R(12000), R(20000), R(10000));
+  const total = tx.reduce(function(a, t){ return a + t.amount; }, 0), cash = Math.round(co.cash * f / 100) * 100;
   const iso = (n) => { const d = new Date(now.getTime() + n * 864e5); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   let n = 1;
-  const O = (kind, party, note, amount, off, status) => ({id: 'demo' + (n++), kind: kind, party: party, note: note, amount: amount, due_date: iso(off), status: status || 'open'});
+  const O = function(kind, br, party, note, amount, off, status){
+    return {id: 'demo' + ci + 'o' + (n++), company_id: 'demo', branch_id: branches[br].id, kind: kind, party: party, note: note,
+            amount: Math.round(amount * f / 100) * 100, due_date: iso(off), status: status || 'open'};
+  };
+  const bLast = branches.length - 1;
   const obls = [
-    O('receivable', custs[0], 'فاتورة متأخرة', 60000, -12),
-    O('receivable', custs[1], 'دفعة من العقد', 125000, 10),
-    O('receivable', custs[5], 'فاتورة اتحصّلت', 60000, -40, 'paid'),
-    O('receivable', custs[2], 'دفعة مقدّمة اتحصّلت', 45000, -25, 'paid'),
-    O('payable', N.sup1, 'فاتورة بضاعة', 30000, 15),
-    O('payable', N.sup2, 'فاتورة بضاعة', 15000, 5),
-    O('tax', N.tax, DEMO_CUR === 'SAR' ? 'ضريبة القيمة المضافة ١٥٪' : 'ضريبة القيمة المضافة', 12000, 6),
-    O('upcoming', 'مالك المقر', 'قسط الصيانة', 8500, 14)
+    O('receivable', 0, co.custs[0], 'فاتورة متأخرة', 60000, -12),
+    O('receivable', Math.min(1, bLast), co.custs[1], 'دفعة من العقد', 125000, 10),
+    O('receivable', Math.min(2, bLast), co.custs[2], 'فاتورة اتحصّلت', 60000, -40, 'paid'),
+    O('receivable', Math.min(2, bLast), co.custs[3 % co.custs.length], 'دفعة مقدّمة اتحصّلت', 45000, -25, 'paid'),
+    O('payable', 0, co.sup1, 'فاتورة بضاعة', 30000, 15),
+    O('payable', Math.min(1, bLast), co.sup2, 'فاتورة بضاعة', 15000, 5),
+    O('tax', 0, demoCurSet().tax, DEMO_CUR === 'SAR' ? 'ضريبة القيمة المضافة ١٥٪' : 'ضريبة القيمة المضافة', 12000, 6),
+    O('upcoming', 0, 'مالك المقر', 'قسط الصيانة', 8500, 14)
   ];
   const bases = ['كرتونة تغليف','علبة هدايا','شنطة ورق','ملصقات منتجات','زجاجة 500 مل','غطاء بلاستيك','شريط لاصق','مواد خام (أ)','مواد خام (ب)','عبوة 1 لتر','كيس شحن','حشو تغليف','بطاقة تعريف','منتج جاهز (س)','منتج جاهز (ص)','قطع غيار'];
   const grades = ['صغير','وسط','كبير'];
   const items = [];
-  for (let i = 0; i < 48; i++) items.push({id: 'i' + i, item: bases[i % 16] + ' - ' + grades[Math.floor(i / 16)], qty: 20 + (i * 7) % 60, unit_cost: 100 + (i * 37) % 400, min_qty: 0});
+  for (let i = 0; i < 48; i++) items.push({id: 'demo' + ci + 'i' + i, company_id: 'demo', branch_id: branches[i % branches.length].id, item: bases[i % 16] + ' - ' + grades[Math.floor(i / 16)], qty: 20 + (i * 7) % 60, unit_cost: 100 + (i * 37) % 400, min_qty: 0});
   items.forEach((x, i) => { x.item_type = (i < 16 ? 'raw' : 'finished'); });
-  const T0 = items.reduce((a, x) => a + x.qty * x.unit_cost, 0), k = 180000 / T0;
+  const target = Math.round(180000 * f / 1000) * 1000;
+  const T0 = items.reduce((a, x) => a + x.qty * x.unit_cost, 0), k = target / T0;
   items.forEach(x => { x.unit_cost = Math.max(10, Math.round(x.unit_cost * k)); x.min_qty = Math.floor(x.qty * 0.3); });
   const last = items[47]; last.qty = 1; last.unit_cost = 1; last.min_qty = 0;
   const rest = items.slice(0, 47).reduce((a, x) => a + x.qty * x.unit_cost, 0);
-  last.unit_cost = 180000 - rest;
+  last.unit_cost = target - rest;
   items[3].min_qty = items[3].qty + 5; items[10].min_qty = items[10].qty;
+  /* صفوف شيت المبيعات والمشتريات: من نفس أرقام الحركات، عشان الربح في الشهور يطابق الكارت */
+  const salesRows = [], purRows = [];
+  const prods = co.prods || ['منتج أ', 'منتج ب', 'منتج ج'];
+  const mkRows = function(list, t, i, isSale){
+    const key = t.branch_id + '|' + String(t.tx_date).slice(0, 7);
+    if (list._seen && list._seen[key] !== undefined) return;
+    const rowsB = tx.filter(function(x){ return x.branch_id === t.branch_id && String(x.tx_date).slice(0, 7) === String(t.tx_date).slice(0, 7); });
+    const S = rowsB.filter(function(x){ return x.category === 'Sales Revenue' && Number(x.amount) > 0; }).reduce(function(a, x){ return a + Number(x.amount); }, 0);
+    const C = rowsB.filter(function(x){ return COGS_RE.test(String(x.category || '')); }).reduce(function(a, x){ return a + Math.abs(Number(x.amount)); }, 0);
+    list._seen = list._seen || {}; list._seen[key] = 1;
+    if (!S || !C) return;
+    const n = isSale ? 3 : 2, sh = isSale ? [0.55, 0.28, 0.17] : [0.6, 0.4];
+    const parts = splitSum(S, sh), cparts = splitSum(C, sh);
+    const qtys = parts.map(function(amt, j){ return Math.max(1, Math.round(amt / (160 + 70 * j))); });
+    const prices = parts.map(function(amt, j){ return Math.round(amt / qtys[j] * 100) / 100; });
+    const resid = S - qtys.reduce(function(a, q, j){ return a + q * prices[j]; }, 0);
+    prices[n - 1] = Math.round((prices[n - 1] + resid / qtys[n - 1]) * 100) / 100;
+    const costs = cparts.map(function(amt, j){ return Math.round(amt / qtys[j] * 100) / 100; });
+    const residC = C - qtys.reduce(function(a, q, j){ return a + q * costs[j]; }, 0);
+    costs[n - 1] = Math.round((costs[n - 1] + residC / qtys[n - 1]) * 100) / 100;
+    for (let j = 0; j < n; j++){
+      const row = {id: 'demo' + ci + (isSale ? 'sa' : 'pu') + (list.length + 1), company_id: 'demo', branch_id: t.branch_id,
+                   d: t.tx_date, p: prods[(i + j) % prods.length], q: qtys[j], u: prices[j]};
+      if (isSale) { row.c = co.custs[(i + j) % co.custs.length]; row.k = costs[j]; row.pay = 'تحويل بنكي'; }
+      else { row.s = (i + j) % 2 ? co.sup2 : co.sup1; row.k = costs[j]; row.pay = 'تحويل بنكي'; }
+      list.push(row);
+    }
+  };
+  tx.forEach(function(t, i){
+    if (t.category === 'Sales Revenue' && Number(t.amount) > 0) mkRows(salesRows, t, i, true);
+    if (COGS_RE.test(String(t.category || ''))) mkRows(purRows, t, i, false);
+  });
   const src = () => {
     const t = (m) => new Date(Date.now() - m * 60000).toISOString();
     return [
-      {id: 's1', kind: 'tx', url: 'https://docs.google.com/spreadsheets/d/demo-cash-sheet/export?format=csv', enabled: true, last_sync: t(2), last_rows: tx.length, last_status: 'ok'},
-      {id: 's2', kind: 'obl', url: 'https://docs.google.com/spreadsheets/d/demo-dues-sheet/export?format=csv', enabled: true, last_sync: t(2), last_rows: obls.length, last_status: 'ok'},
-      {id: 's3', kind: 'inv', url: 'https://docs.google.com/spreadsheets/d/demo-stock-sheet/export?format=csv', enabled: true, last_sync: t(2), last_rows: items.length, last_status: 'ok'}
+      {id: 'demo' + ci + 's1', company_id: 'demo', kind: 'tx', url: 'https://docs.google.com/spreadsheets/d/demo-cash-sheet/export?format=csv', enabled: true, last_sync: t(2), last_rows: tx.length, last_status: 'ok'},
+      {id: 'demo' + ci + 's2', company_id: 'demo', kind: 'obl', url: 'https://docs.google.com/spreadsheets/d/demo-dues-sheet/export?format=csv', enabled: true, last_sync: t(2), last_rows: obls.length, last_status: 'ok'},
+      {id: 'demo' + ci + 's3', company_id: 'demo', kind: 'inv', url: 'https://docs.google.com/spreadsheets/d/demo-stock-sheet/export?format=csv', enabled: true, last_sync: t(2), last_rows: items.length, last_status: 'ok'},
+      {id: 'demo' + ci + 's4', company_id: 'demo', kind: 'sales', url: 'https://docs.google.com/spreadsheets/d/demo-sales-sheet/export?format=csv', enabled: true, last_sync: t(2), last_rows: salesRows.length, last_status: 'ok'},
+      {id: 'demo' + ci + 's5', company_id: 'demo', kind: 'purchases', url: 'https://docs.google.com/spreadsheets/d/demo-purchases-sheet/export?format=csv', enabled: true, last_sync: t(2), last_rows: purRows.length, last_status: 'ok'}
     ];
   };
   const fa = [
-    {id: 'fa1', company_id: 'demo', name: 'ماكينة تغليف أوتوماتيك', purchase_date: iso(-780), cost: 180000, accumulated_depreciation: 45000, note: 'خط الإنتاج الأول', created_at: new Date().toISOString()},
-    {id: 'fa2', company_id: 'demo', name: 'سيارة نقل دليفري', purchase_date: iso(-430), cost: 240000, accumulated_depreciation: 60000, note: 'توزيع القاهرة الكبرى', created_at: new Date().toISOString()},
-    {id: 'fa3', company_id: 'demo', name: 'أجهزة كمبيوتر للمكتب', purchase_date: iso(-150), cost: 60000, accumulated_depreciation: 25000, note: '3 أجهزة + شبكة', created_at: new Date().toISOString()}
+    {id: 'demo' + ci + 'fa1', company_id: 'demo', branch_id: branches[0].id, name: 'ماكينة تغليف أوتوماتيك', purchase_date: iso(-780), cost: Math.round(180000 * f / 1000) * 1000, accumulated_depreciation: Math.round(45000 * f / 1000) * 1000, note: 'خط الإنتاج الأول', created_at: new Date().toISOString()},
+    {id: 'demo' + ci + 'fa2', company_id: 'demo', branch_id: branches[Math.min(1, bLast)].id, name: 'سيارة نقل دليفري', purchase_date: iso(-430), cost: Math.round(240000 * f / 1000) * 1000, accumulated_depreciation: Math.round(55000 * f / 1000) * 1000, note: 'توزيع الطلبات', created_at: new Date().toISOString()},
+    {id: 'demo' + ci + 'fa3', company_id: 'demo', branch_id: branches[0].id, name: 'أجهزة كمبيوتر للمكتب', purchase_date: iso(-150), cost: Math.round(60000 * f / 1000) * 1000, accumulated_depreciation: Math.round(25000 * f / 1000) * 1000, note: '3 أجهزة + شبكة', created_at: new Date().toISOString()}
   ];
+  /* كل رقم في مقارنة الفروع بيتحسب من نفس الحركات والمخزون والمستحقات، فالمجموع بيساوي رقم الشركة */
+  const cashParts = splitSum(cash, salesW);
+  const branch_overview = branches.map(function(b, i){
+    const rows = tx.filter(function(t){ return t.branch_id === b.id; });
+    const sales = rows.reduce(function(a, t){ return a + (t.category === 'Sales Revenue' && Number(t.amount) > 0 ? Number(t.amount) : 0); }, 0);
+    const profit = rows.reduce(function(a, t){ return a + demoPl(t); }, 0);
+    const stock = items.filter(function(x){ return x.branch_id === b.id; }).reduce(function(a, x){ return a + Number(x.qty) * Number(x.unit_cost); }, 0);
+    const openObl = obls.filter(function(o){ return o.branch_id === b.id && o.status !== 'paid'; });
+    const recv = openObl.filter(function(o){ return o.kind === 'receivable'; }).reduce(function(a, o){ return a + Number(o.amount); }, 0);
+    const pay = openObl.filter(function(o){ return o.kind !== 'receivable'; }).reduce(function(a, o){ return a + Number(o.amount); }, 0);
+    return {branch_id: b.id, company_id: 'demo', name: b.name, code: b.code, city: b.city, manager: b.manager, is_main: b.is_main, status: b.status,
+            sales_total: sales, profit: profit, stock_value: stock, cash: cashParts[i], receivables: recv, payables: pay, tx_count: rows.length};
+  });
+  const burn = Math.round(56000 * f / 1000) * 1000;
   return {
-    companies: [{name: demoSet().company + ' (عرض تجريبي)', currency: DEMO_CUR}],
-    company_metrics: [{company_id: 'demo', cash_on_hand: cash, burn_rate: 56000, runway_months: 4.5, opening_cash: cash - total}],
-    transactions: tx.sort((a, b) => a.tx_date < b.tx_date ? -1 : 1),
-    obligations: obls, inventory_items: items, data_sources: src, fixed_assets: fa
+    companies: [{id: 'demo' + ci, name: demoCoName(co), currency: DEMO_CUR}],
+    company_metrics: [{company_id: 'demo', cash_on_hand: cash, burn_rate: burn, runway_months: burn > 0 ? Math.round(cash / burn * 10) / 10 : 0, opening_cash: cash - total}],
+    transactions: tx.slice().sort(function(a, b){ return a.tx_date < b.tx_date ? 1 : (a.tx_date > b.tx_date ? -1 : 0); }),
+    obligations: obls, inventory_items: items, data_sources: src, fixed_assets: fa,
+    sales: salesRows, purchases: purRows,
+    branches: branches, branch_overview: branch_overview, branch_limit: branches.length + 1
   };
 }
-function makeDemoClient(){
-  const T = buildDemoData();
-  const q = (t) => { let single = false; const o = {};
-    ['select','eq','ilike','order','limit','in','neq','gte','lte','range'].forEach(f => { o[f] = () => o; });
+let DEMO_T = null;
+function makeDemoClient(ci){
+  const T = buildDemoData(ci === undefined ? DEMO_COMPANY : ci);
+  DEMO_T = T;
+  const eqMatch = function(r, col, val){
+    if (col === 'company_id') return true;   /* كل صفوف العرض التجريبي لشركة العرض نفسها */
+    if (r[col] === undefined || r[col] === null) return false;
+    return String(r[col]) === String(val);
+  };
+  const orMatch = function(r, expr){
+    return String(expr).split(',').some(function(part){
+      const m = part.trim().match(/^([\w.]+)\.(eq|is|in)\.(.*)$/);
+      if (!m) return true;
+      const col = m[1], op = m[2], v = m[3];
+      if (op === 'eq') return String(r[col]) === String(v);
+      if (op === 'is' && v === 'null') return r[col] === null || r[col] === undefined;
+      return true;
+    });
+  };
+  const q = (t) => {
+    let single = false, eqs = [], ors = [], rng = null, lim = null;
+    const o = {};
+    ['select','order','in','neq','gte','lte','ilike','not','is','filter','match'].forEach(f => { o[f] = () => o; });
+    o.eq = (col, val) => { eqs.push([col, val]); return o; };
+    o.or = (expr) => { ors.push(expr); return o; };
+    o.limit = (v) => { lim = Number(v) || null; return o; };
+    o.range = (a, b) => { rng = [Number(a) || 0, Number(b)]; return o; };
     o.single = () => { single = true; return o; };
+    /* أي كتابة في العرض التجريبي بترجع خطأ من غير ما تلمس قاعدة البيانات */
     ['insert','update','delete','upsert'].forEach(f => { o[f] = () => ({then: (res, rej) => Promise.resolve({data: null, error: {message: 'عرض تجريبي'}}).then(res, rej)}); });
-    o.then = (res, rej) => { const rows = typeof T[t] === 'function' ? T[t]() : (T[t] || []); return Promise.resolve({data: single ? rows[0] : rows, error: null}).then(res, rej); };
-    return o; };
+    o.then = (res, rej) => {
+      let rows = typeof T[t] === 'function' ? T[t]() : (T[t] || []);
+      rows = rows.filter(r => eqs.every(p => eqMatch(r, p[0], p[1])) && ors.every(e => orMatch(r, e)));
+      const count = rows.length;
+      if (rng) rows = rows.slice(rng[0], rng[1] + 1);
+      if (lim) rows = rows.slice(0, lim);
+      return Promise.resolve({data: single ? (rows[0] || null) : rows, error: null, count: count}).then(res, rej);
+    };
+    return o;
+  };
+  const readRpc = {
+    branch_overview: function(args){ const p = args && args.p_branch; return p ? T.branch_overview.filter(function(x){ return x.branch_id === p; }) : T.branch_overview; }
+  };
   return {
     from: q,
-    rpc: () => Promise.resolve({data: null, error: {message: 'عرض تجريبي'}}),
+    rpc: function(name, args){
+      /* قراءة بس: قوايم الفروع وحدود الباقة. أي حاجة تانية بترجع خطأ عرض تجريبي */
+      if (name === 'account_max_branches') return Promise.resolve({data: T.branch_limit, error: null});
+      if (name === 'account_max_businesses') return Promise.resolve({data: demoCompanies().length, error: null});
+      if (readRpc[name]) return Promise.resolve({data: readRpc[name](args), error: null});
+      return Promise.resolve({data: null, error: {message: 'عرض تجريبي'}});
+    },
     auth: { getSession: () => Promise.resolve({data: {session: null}}), signOut: () => Promise.resolve({}) }
   };
 }
+function demoSalaries(){ return Math.round(38000 * (demoSet().f || 1) / 1000) * 1000; }
+function demoRent(){ return Math.round(18000 * (demoSet().f || 1) / 1000) * 1000; }
+function demoCompanyCash(){ return Math.round(demoSet().cash * (demoSet().f || 1) / 100) * 100; }
+function demoBurn(){ return Math.round(56000 * (demoSet().f || 1) / 1000) * 1000; }
+function demoRunway(){ const b = demoBurn(); return b > 0 ? Math.round(demoCompanyCash() / b * 10) / 10 : '-'; }
+/* ربح البند: مبيعات +، تكلفة بضاعة −، مصاريف تشغيل −، وأي حاجة تانية (أقساط تمويل، سداد، تحصيل) مش من الربح */
+function demoPl(t){
+  const cat = String((t && t.category) || ''), a = Number(t && t.amount) || 0;
+  if (!a) return 0;
+  if (a > 0) return /sales revenue/i.test(cat) ? a : 0;
+  if (COGS_RE.test(cat)) return a;
+  if (FIN_RE.test(cat)) return 0;   /* أقساط التمويل مش مصروف تشغيل: بتقلل الكاش ومش بتقلل الربح */
+  return isOpEx(t) ? a : 0;
+}
+/* شهور العرض التجريبي من نفس الحركات: الربح = مبيعات − تكلفة − مصاريف تشغيل، والكاش = كل اللي دخل وخرج */
+function demoMonths(){
+  const by = {};
+  (allTx || []).forEach(function(t){
+    const k = String(t.tx_date || '').slice(0, 7); if (!k) return;
+    const a = Number(t.amount) || 0, cat = String(t.category || '');
+    const m = by[k] || (by[k] = {month: k, sales: 0, cost: 0, opex: 0, profit: 0, cash_net: 0});
+    if (a > 0 && /sales revenue/i.test(cat)) m.sales += a;
+    else if (COGS_RE.test(cat)) m.cost -= a;
+    else if (isOpEx(t) && !FIN_RE.test(cat)) m.opex -= a;
+    m.profit += demoPl(t);
+    m.cash_net += a;
+  });
+  return Object.keys(by).sort().reverse().map(function(k){ return by[k]; });
+}
 function demoCardNotes(){
-  [['kBurn','التكاليف الثابتة الشهرية: رواتب 38,000 + إيجار 18,000'],['kRun','النقدية 250,000 ÷ 56,000 = حوالي 4.5 شهر لو الإيرادات وقفت']].forEach(([id, t]) => {
-    const h = $(id); if (!h || h.parentNode.querySelector('.demoNote')) return;
-    const d = document.createElement('div'); d.className = 'demoNote text-[11px] text-slate-500 mt-1'; d.textContent = t; h.after(d);
+  [['kBurn','التكاليف الثابتة الشهرية: رواتب ' + fmt(demoSalaries()) + ' + إيجار ' + fmt(demoRent())],
+   ['kRun','النقدية ' + fmt(demoCompanyCash()) + ' ÷ ' + fmt(demoBurn()) + ' = حوالي ' + demoRunway() + ' شهر لو الإيرادات وقفت']].forEach(([id, t]) => {
+    const h = $(id); if (!h) return;
+    let d = h.parentNode.querySelector('.demoNote');
+    if (!d) { d = document.createElement('div'); d.className = 'demoNote text-[11px] text-slate-500 mt-1'; h.after(d); }
+    d.textContent = t;
   });
 }
 
@@ -3780,23 +4041,15 @@ function tplDownloadXlsx(){
 }
 
 /* ---- بيانات العرض التجريبي للمنتجات (وهمية) ---- */
-function buildDemoSales(){
-  const now = new Date(), tdy = now.getDate(), mk = (b) => { const d = new Date(now.getFullYear(), now.getMonth() - b, 1); return d.getFullYear() + '-' + pad(d.getMonth() + 1); };
-  const custs = demoSet().custs;
-  const prevQ = [0.85, 1.0, 1.0, 1.05, 1.0, 1.0, 1.25, 1.5, 1.25], prevU = [1, 1, 1, 1, 1, 1, 0.9, 1, 0.9];
-  const out = [];
-  DEMO_PRODUCT_SALES.forEach((p, i) => {
-    const u = p[1] / p[2], k = u * (100 - p[3]) / 100, one = (p[0] === 'قطع غيار');
-    [[0, 1, 1], [1, prevQ[i], prevU[i]]].forEach(([b, fq, fu]) => {
-      const q = Math.round(p[2] * fq), uu = fu === 1 ? u : Math.round(u * fu * 100) / 100, cs = one ? [custs[(i + 2) % 6]] : [custs[i % 6], custs[(i + 2) % 6]];
-      cs.forEach((c, j) => { const qq = cs.length === 1 ? q : (j === 0 ? Math.round(q * 0.7) : q - Math.round(q * 0.7)); out.push({d: mk(b) + '-' + pad(b === 0 ? Math.max(1, Math.min(5 + j * 9, tdy, 28)) : 5 + j * 9), p: p[0], c: c, q: qq, u: uu, k: k}); });
-    });
-  });
-  return out;
-}
-let _demoSales = null;
 let dbSales = [], dbPurchases = [];
-function getSales(){ if (typeof DEMO !== 'undefined' && DEMO) { if (!_demoSales) _demoSales = buildDemoSales(); return _demoSales; } return dbSales; }
+/* في العرض التجريبي: صفوف شيت المبيعات اللي ورا الأرقام (ومفلترة على الفرع المفتوح) */
+function getSales(){
+  if (typeof DEMO !== 'undefined' && DEMO) {
+    const all = (DEMO_T && DEMO_T.sales) || [];
+    return branchId ? all.filter(function(s){ return s.branch_id === branchId; }) : all;
+  }
+  return dbSales;
+}
 function capWarn(label){ try { if (capList.indexOf(label) < 0) capList.push(label); renderCapBanner(); } catch (e) {} }
 function renderCapBanner(){
   let el = $('capBanner');
@@ -3815,7 +4068,7 @@ function monthsWord(n){ if (n === 1) return 'شهر واحد'; if (n === 2) retu
 function monthsCountText(n){ return monthsWord(n) + ' في الملف'; }
 function renderMonthsCard(){
   const card = $('monthsCard'); if (!card) return;
-  const ms = (DS && DS.months) || [];
+  const ms = DEMO ? demoMonths() : ((DS && DS.months) || []);
   MONTHS = ms;
   if (!ms.length) { card.classList.add('hidden'); return; }
   card.classList.remove('hidden');
@@ -3860,7 +4113,9 @@ function renderMonthsView(){
   tr.appendChild(mkTd((T.cash > 0 ? '+' : '') + fmt(T.cash) + ' ج.م'));
   foot.appendChild(tr);
   const note = $('monthsNote');
-  if (note) note.textContent = 'مجموع عمود الربح = كارت «صافي الربح لحد دلوقتي» (' + ((T.profit > 0 ? '+' : '') + fmt(T.profit) + ' ج.م') + '). صافي حركة الكاش = كل اللي دخل وخرج في الشهر من غير أي استثناء.';
+  if (note) note.textContent = DEMO
+    ? 'الربح = المبيعات − تكلفة البضاعة − مصاريف التشغيل، وربح الشهر الحالي هو رقم كارت «صافي الربح لحد دلوقتي». صافي حركة الكاش = كل اللي دخل وخرج في الشهر، وفيه قسط التمويل اللي مش داخل في الربح، عشان كده بيختلف عنه.'
+    : 'مجموع عمود الربح = كارت «صافي الربح لحد دلوقتي» (' + ((T.profit > 0 ? '+' : '') + fmt(T.profit) + ' ج.م') + '). صافي حركة الكاش = كل اللي دخل وخرج في الشهر من غير أي استثناء.';
 }
 function openMonths(){
   const v = $('monthsView'); if (!v) return;
@@ -4111,13 +4366,39 @@ function setDemoUi(on){
   if (hd) { hd.classList.toggle('md:sticky', !on); hd.classList.toggle('md:top-0', !on); }
   document.querySelectorAll('.curTok').forEach(e => { e.textContent = curSym(); });
   curWatch(true);   /* المراقب شغال في الوضعين: أي إعادة رسم بتتحول لعملة الشركة على طول */
-  if (on) { const cw = $('companySwitchWrap'); if (cw) cw.style.display = 'none'; }
+  renderCompanySwitcher();
   document.querySelectorAll('#demoWaBtn, .demoWa, #demoWaFoot').forEach(a => { a.href = WA_LINK; });
 }
-function enterDemo(){
-  kpiCleared = false; DEMO = true; CUR = DEMO_CUR; sb = makeDemoClient(); companyId = 'demo'; memberships = [];
-  setDemoUi(true); show('app'); orderForWidth();
+function enterDemo(ci){
+  const list = demoCompanies();
+  if (ci !== undefined && ci !== null) DEMO_COMPANY = ci;
+  if (!(DEMO_COMPANY >= 0 && DEMO_COMPANY < list.length)) DEMO_COMPANY = 0;
+  const co = list[DEMO_COMPANY];
+  kpiCleared = false; DEMO = true; CUR = DEMO_CUR;
+  companyId = 'demo' + DEMO_COMPANY; companyName = demoCoName(co); window.curRole = 'gm';
+  memberships = list.map(function(c, i){ return {companyId: 'demo' + i, name: demoCoName(c), role: 'gm'}; });
+  accountLimit = memberships.length;
+  branchId = null;
+  sb = makeDemoClient(DEMO_COMPANY);
+  setDemoUi(true); show('app'); orderForWidth(); renderCompanySwitcher();
   load().then((t) => { if (t !== loadSeq) return; updateHero(); if (!txDetailsOpen) toggleTxDetails(); if (!oblDetailsOpen) toggleOblDetails(); if (!invDetailsOpen) toggleInvDetails(); if (!catDetailsOpen) toggleCatDetails(); });
+}
+/* التبديل بين شركات العرض التجريبي: بيانات وهمية تانية، ومن غير أي اتصال بقاعدة البيانات */
+async function demoSwitchCompany(id){
+  const list = demoCompanies();
+  const i = list.findIndex(function(c, k){ return ('demo' + k) === id; });
+  if (i < 0 || ('demo' + i) === companyId) { renderCompanySwitcher(); return; }
+  DEMO_COMPANY = i;
+  resetCompanyState();
+  companyId = 'demo' + i; companyName = demoCoName(list[i]); window.curRole = 'gm';
+  sb = makeDemoClient(i);
+  const t = $('title'); if (t) t.textContent = companyName;
+  renderCompanySwitcher();
+  switchStatus('بنبدّل على «' + companyName + '»...');
+  await load();
+  updateHero();
+  switchStatus('اتبدّلت على «' + list[i].name + '» (عرض تجريبي)');
+  setTimeout(function(){ const el = $('companySwitchMsg'); if (el && el.textContent.indexOf('اتبدّلت على') === 0) el.textContent = ''; }, 5000);
 }
 function showLogin(){
   DEMO = false; sb = realSb; companyId = null; setDemoUi(false);
@@ -4289,6 +4570,11 @@ function renderMySub(sub, pay, owner){
 }
 
 /* ==================== الفروع ==================== */
+function brDemoMsg(){
+  const m = $('brMsg'); if (!m) return;
+  m.className = 'text-xs font-bold text-amber-700';
+  m.textContent = 'ده عرض تجريبي — إضافة الفروع وإيقافها وتحويل المخزون بيتاحوا بعد تفعيل حسابك.';
+}
 function brEsc(t){ return String(t === null || t === undefined ? '' : t).replace(/[&<>"]/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
 function brMoney(n){ return fmt(Math.round(Number(n) || 0)) + ' ' + curSym(); }
 function brPct(a, b){ return b ? Math.round((Number(a) || 0) / Number(b) * 100) : 0; }
@@ -4301,7 +4587,16 @@ async function fetchBranchLimit(){
 
 async function loadBranches(){
   branches = []; brOverview = [];
-  if (!companyId || DEMO) { renderBranchBar(); return; }
+  if (!companyId) { renderBranchBar(); return; }
+  if (DEMO) {
+    /* فروع وهمية من نفس بيانات العرض التجريبي: قراءة بس */
+    try { const r = await sb.from('branches').select('*').eq('company_id', companyId); if (!r.error) branches = r.data || []; } catch (e) {}
+    branchLimit = Math.max(branches.length + 1, 1);
+    try { const o = await sb.rpc('branch_overview', {p_company: companyId, p_branch: null}); if (!o.error) brOverview = o.data || []; } catch (e) {}
+    if (branchId && !branches.some(function(b){ return b.id === branchId; })) branchId = null;
+    renderBranchBar();
+    return;
+  }
   try {
     const r = await sb.from('branches').select('*').eq('company_id', companyId).order('is_main', {ascending: false}).order('sort_order', {ascending: true});
     if (!r.error) branches = r.data || [];
@@ -4340,11 +4635,16 @@ function renderBranchBar(){
 }
 
 async function setBranch(id){
-  if (DEMO) { demoNotice(); return; }
   if (id === branchId) return;
   branchId = id || null;
-  try { localStorage.setItem('tdq_branch:' + (companyId || ''), branchId || ''); } catch (e) {}
+  if (!DEMO) { try { localStorage.setItem('tdq_branch:' + (companyId || ''), branchId || ''); } catch (e) {} }
   await load();
+  if (DEMO) {
+    /* في العرض التجريبي بنخلي كاش الشركة في الملخص = كاش الفرع المختار، عشان صافي الوضع يطابق كارت الفرع */
+    const o = branchId ? brOverview.find(function(x){ return x.branch_id === branchId; }) : null;
+    if (o) curCash = Number(o.cash) || 0;
+    updateExecutiveInsights();
+  }
 }
 
 async function applyBranchKpis(){
@@ -4392,7 +4692,6 @@ function openBranches(){
 function closeBranches(){ const v = $('branchesView'); if (v) v.classList.add('hidden'); }
 
 async function renderBranchesView(){
-  if (DEMO) { $('brCards').innerHTML = '<p class="text-xs font-bold text-amber-700">الفروع بتتفعّل بعد تفعيل حسابك.</p>'; return; }
   if (!brOverview.length) { try { const o = await sb.rpc('branch_overview', {p_company: companyId, p_branch: null}); if (!o.error) brOverview = o.data || []; } catch (e) {} }
   const rows = brOverview || [];
   const tot = {sales: 0, profit: 0, stock: 0, cash: 0, recv: 0, pay: 0, tx: 0};
@@ -4486,6 +4785,7 @@ function brTransferForm(){
 }
 
 async function doTransfer(){
+  if (DEMO) { brDemoMsg(); return; }
   const msg = $('brMsg');
   const from = ($('brFrom') || {}).value, to = ($('brTo') || {}).value;
   const item = (($('brItem') || {}).value || '').trim(), qty = Number((($('brQty') || {}).value) || 0);
@@ -4543,6 +4843,7 @@ function renderBrManage(){
 }
 
 async function addBranch(){
+  if (DEMO) { brDemoMsg(); return; }
   const msg = $('brMsg');
   const name = (($('brName') || {}).value || '').trim();
   if (!name) { msg.className = 'text-xs font-bold text-rose-600'; msg.textContent = 'اكتب اسم الفرع.'; return; }
@@ -4569,6 +4870,7 @@ async function addBranch(){
 }
 
 async function toggleBranch(id, status){
+  if (DEMO) { brDemoMsg(); return; }
   const msg = $('brMsg');
   try {
     const r = await sb.from('branches').update({status: status}).eq('id', id).eq('company_id', companyId);
