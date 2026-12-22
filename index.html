@@ -671,6 +671,12 @@ textarea.inp{height:auto;padding:10px 12px;line-height:1.7}
 
 /* ---------- إصلاحات العرض على الموبايل ---------- */
 .tbl-x table{min-width:520px}
+@media (max-width:520px){
+  .tbl-x table{min-width:0}
+  .tbl table{font-size:10.5px}
+  .tbl th{font-size:9px;padding:7px 6px}
+  .tbl td{padding:7px 6px}
+}
 .field{height:42px}
 .field input{height:100%;width:100%;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:12.5px;color:var(--ink);direction:rtl;text-align:right}
 .field input::placeholder{color:var(--ink-40)}
@@ -1306,7 +1312,7 @@ body{overflow-x:hidden}
         <div id="answer" style="font-size:12px;line-height:1.9;margin-top:10px;white-space:pre-wrap"></div>
       </div>
 
-      <p class="hint" style="text-align:center;margin-top:14px">أرقام العرض التجريبي · شركة النور للتجارة</p>
+      <p class="hint demoOnly" id="demoFoot" style="text-align:center;margin-top:14px">أرقام العرض التجريبي · شركة النور للتجارة</p>
     </section>
 <!-- ================= الفروع ================= -->
     <section class="screen" data-screen="branches">
@@ -1348,7 +1354,7 @@ body{overflow-x:hidden}
       <div class="kv" style="margin-top:10px">
         <div class="k"><span>صافي الربح</span><b class="num" id="brdProfit">—</b></div>
         <div class="k"><span>قيمة المخزون</span><b class="num" id="brdStock">—</b></div>
-        <div class="k"><span>النقدية</span><b class="num" id="brdCash">—</b></div>
+        <div class="k"><span>النقدية من الحركات</span><b class="num" id="brdCash">—</b></div>
         <div class="k"><span>عدد الحركات</span><b class="num" id="brdTx">—</b></div>
         <div class="k"><span>مستحقات لينا</span><b class="num" id="brdRecv">—</b></div>
         <div class="k"><span>التزامات علينا</span><b class="num" id="brdPay">—</b></div>
@@ -5669,12 +5675,12 @@ async function applyBranchKpis(){
   }
   if (!o) return;
   const set = function(id, v){ const e = $(id); if (e) e.textContent = v; };
-  set('kCash', brMoney(o.cash)); set('hCash', brMoney(o.cash));
+  set('kCash', brMoney(brTxCash(o))); set('hCash', brMoney(brTxCash(o)));
   set('invVal', brMoney(o.stock_value)); set('hInv', brMoney(o.stock_value));
   const prof = (Number(o.profit) > 0 ? '+' : '') + brMoney(o.profit);
   set('kProfit', prof); set('hProfit', prof);
   set('kProfitSub', 'ربح الفرع المباشر · مبيعاته ناقص تكلفته ومصاريفه');
-  const net = Number(o.cash) + Number(o.receivables) - Number(o.payables);
+  const net = brTxCash(o) + Number(o.receivables) - Number(o.payables);
   set('hNet', brMoney(net));
   const kp = $('kProfit'); if (kp) kp.className = (Number(o.profit) >= 0 ? 'pos-t' : 'neg-t');
   renderHomeBranches();
@@ -5702,11 +5708,14 @@ function openBranches(){
 }
 function closeBranches(){ go('home'); }
 
+/* نقدية الفرع من حركاته بس — الرصيد الافتتاحي المسجل على الفرع مش جزء من نقدية الشركة */
+function brTxCash(x){ return (Number(x && x.cash) || 0) - (Number(x && x.opening_cash) || 0); }
+
 async function renderBranchesView(){
   if (!brOverview.length) { try { const o = await sb.rpc('branch_overview', {p_company: companyId, p_branch: null}); if (!o.error) brOverview = o.data || []; } catch (e) {} }
   const rows = brOverview || [];
   const tot = {sales: 0, profit: 0, stock: 0, cash: 0, recv: 0, pay: 0, tx: 0};
-  rows.forEach(function(x){ tot.sales += Number(x.sales_total) || 0; tot.profit += Number(x.profit) || 0; tot.stock += Number(x.stock_value) || 0; tot.cash += Number(x.cash) || 0; tot.recv += Number(x.receivables) || 0; tot.pay += Number(x.payables) || 0; tot.tx += Number(x.tx_count) || 0; });
+  rows.forEach(function(x){ tot.sales += Number(x.sales_total) || 0; tot.profit += Number(x.profit) || 0; tot.stock += Number(x.stock_value) || 0; tot.cash += brTxCash(x); tot.recv += Number(x.receivables) || 0; tot.pay += Number(x.payables) || 0; tot.tx += Number(x.tx_count) || 0; });
 
   const sub = $('brSub');
   if (sub) sub.textContent = rows.length + ' ' + (rows.length === 1 ? 'فرع' : 'فروع') + ' · ' + curSym();
@@ -5726,7 +5735,7 @@ async function renderBranchesView(){
       '</button>' +
       '<div style="padding:0 14px 12px">' +
         '<div style="height:4px;border-radius:99px;background:rgba(11,18,32,.06);overflow:hidden"><i style="display:block;height:100%;width:' + Math.max(4, share) + '%;background:' + brColor(i) + ';border-radius:99px"></i></div>' +
-        '<div class="micro muted" style="margin-top:6px">' + share + '% من مبيعات الشركة · باع ' + fmt(x.sales_total) + ' · كاش ' + fmt(x.cash) + (isTop ? ' · أعلى فرع في المبيعات' : '') + '</div>' +
+        '<div class="micro muted" style="margin-top:6px">' + share + '% من مبيعات الشركة · باع ' + fmt(x.sales_total) + ' · كاش ' + fmt(brTxCash(x)) + (Number(x.opening_cash) > 0 ? ' · رصيد افتتاحي ' + fmt(x.opening_cash) + ' (مش داخل كاش الشركة)' : '') + (isTop ? ' · أعلى فرع في المبيعات' : '') + '</div>' +
       '</div>' +
     '</div>';
   }).join('') || '<p class="hint">مفيش فروع لسه.</p>';
@@ -5737,7 +5746,7 @@ async function renderBranchesView(){
     const cell = function(v, cls){ return '<td class="n num ' + (cls || '') + '">' + v + '</td>'; };
     let t1 = '<div class="tbl tbl-x"><table>' + head(['الفرع', 'مبيعات', 'ربح', 'كاش']) + '<tbody>';
     rows.forEach(function(x){
-      t1 += '<tr><td>' + brEsc(x.name) + '</td>' + cell(fmt(x.sales_total)) + cell((Number(x.profit) > 0 ? '+' : '') + fmt(x.profit), Number(x.profit) >= 0 ? 'pos-t' : 'neg-t') + cell(fmt(x.cash)) + '</tr>';
+      t1 += '<tr><td>' + brEsc(x.name) + '</td>' + cell(fmt(x.sales_total)) + cell((Number(x.profit) > 0 ? '+' : '') + fmt(x.profit), Number(x.profit) >= 0 ? 'pos-t' : 'neg-t') + cell(fmt(brTxCash(x))) + '</tr>';
     });
     t1 += '<tr class="total"><td>الشركة</td>' + cell(fmt(tot.sales)) + cell((tot.profit > 0 ? '+' : '') + fmt(tot.profit), 'pos-t') + cell(fmt(tot.cash)) + '</tr></tbody></table></div>';
     let t2 = '<div class="tbl tbl-x" style="margin-top:10px"><table>' + head(['الفرع', 'مخزون', 'لينا', 'علينا']) + '<tbody>';
@@ -5745,7 +5754,7 @@ async function renderBranchesView(){
       t2 += '<tr><td>' + brEsc(x.name) + '</td>' + cell(fmt(x.stock_value)) + cell(fmt(x.receivables)) + cell(fmt(x.payables)) + '</tr>';
     });
     t2 += '<tr class="total"><td>الشركة</td>' + cell(fmt(tot.stock)) + cell(fmt(tot.recv)) + cell(fmt(tot.pay)) + '</tr></tbody></table></div>';
-    wrap.innerHTML = t1 + t2 + '<div class="banner info" style="margin-top:10px"><span>المقارنة بتتحسب من نفس الحركات والمخزون والمستحقات، فمجموع الفروع بيساوي رقم الشركة بالظبط.</span></div>';
+    wrap.innerHTML = t1 + t2 + '<div class="banner info" style="margin-top:10px"><span>المقارنة بتتحسب من نفس الحركات والمخزون والمستحقات. عمود «كاش» هنا هو نقدية الفرع من حركاته، ومجموعه بيساوي نقدية الشركة. الرصيد الافتتاحي المسجل على الفرع بيتعرض في كارت الفرع ومش داخل نقدية الشركة.</span></div>';
   }
 
   renderBrInventory();
@@ -5848,9 +5857,9 @@ function renderBrManage(){
       '<label>الكود<input id="brCode" class="inp" placeholder="BR-02"></label>' +
       '<label>المدينة<input id="brCity" class="inp" placeholder="المدينة"></label>' +
       '<label>المسؤول<input id="brMgr" class="inp" placeholder="المسؤول"></label>' +
-      '<label>رصيد افتتاحي للكاش<input id="brOpen" class="inp num" type="number" placeholder="0"></label>' +
+      '<label>رصيد افتتاحي مسجل على الفرع<input id="brOpen" class="inp num" type="number" placeholder="0"></label>' +
       '<div style="align-self:end"><button type="button" class="btn-sm2 btn-brand" onclick="addBranch()">أضف الفرع</button></div>' +
-      '<p class="hint" style="grid-column:1/-1">الفرع الجديد بيبدأ فاضي — مفيش بيانات قديمة بتتنقل عليه لوحده.</p></div>';
+      '<p class="hint" style="grid-column:1/-1">الفرع الجديد بيبدأ فاضي — مفيش بيانات قديمة بتتنقل عليه لوحده. الرصيد الافتتاحي بيتسجل على الفرع للعرض بس ومش بيتحسب في نقدية الشركة؛ نقدية الشركة بتتحسب من حركات الشيت.</p></div>';
   }
   h += '</div>';
   box.innerHTML = h;
@@ -6071,7 +6080,7 @@ function fillBranchDetail(id){
   set($('brdShare'), o ? ('من إجمالي ' + fmt(tot) + ' ' + curSym() + ' للشركة · ' + brPct(o.sales_total, tot) + '% من المبيعات') : '');
   set($('brdProfit'), o ? ((Number(o.profit) > 0 ? '+' : '') + fmt(o.profit)) : '—');
   set($('brdStock'), o ? fmt(o.stock_value) : '—');
-  set($('brdCash'), o ? fmt(o.cash) : '—');
+  set($('brdCash'), o ? fmt(brTxCash(o)) : '—');
   set($('brdTx'), o ? fmt(o.tx_count) : '—');
   set($('brdRecv'), o ? fmt(o.receivables) : '—');
   set($('brdPay'), o ? fmt(o.payables) : '—');
@@ -6084,6 +6093,7 @@ function fillBranchDetail(id){
   if (Number(o.receivables) > 0) parts.push('عنده ' + fmt(o.receivables) + ' ' + curSym() + ' مستحقات لينا — تحصيلها بيحوّلها كاش.');
   else parts.push('مفيش مستحقات مسجلة عليه.');
   if (Number(o.payables) > 0) parts.push('وعليه ' + fmt(o.payables) + ' ' + curSym() + ' التزامات.');
+  if (Number(o.opening_cash) > 0) parts.push('رصيد افتتاحي مسجل على الفرع ' + fmt(o.opening_cash) + ' ' + curSym() + ' — مش بيتحسب في نقدية الشركة؛ نقدية الشركة بتتحسب من الحركات والشيت.');
   note.textContent = parts.join(' ');
 }
 
