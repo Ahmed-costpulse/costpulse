@@ -1493,7 +1493,7 @@ body{overflow-x:hidden}
         <div class="acctcard" style="margin-bottom:10px">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
             <h3>الاشتراك</h3>
-            <span class="chip chip-brand">خطة Pro</span>
+            <span class="chip chip-brand hidden" id="subPlanChip">خطة Pro</span>
           </div>
           <div id="mySubBody" style="margin-top:10px">
             <p class="small muted">جاري التحميل…</p>
@@ -4025,6 +4025,8 @@ function updateExecutiveInsights(){
   }
   const marginPct = lastInc > 0 ? ((lastInc - lastExp) / lastInc) * 100 : null;
 
+  /* شركة جديدة من غير أي بيانات: مفيش قرارات على أصفار */
+  const noData = !DEMO && !(allTx && allTx.length) && !openObl.length && !(invItems && invItems.length) && !lastMonthKey && Number(curCash) === 0;
   const alerts = [];
   if (cashAfterDue < 0) {
     alerts.push({lvl:'high', title:'عجز سيولة متوقع بعد سداد الالتزامات', desc:'النقدية المتاحة (' + fmt(curCash) + ' ج.م) أقل من الالتزامات والضرائب المستحقة (' + fmt(totalObl) + ' ج.م) بفارق ' + fmt(Math.abs(cashAfterDue)) + ' ج.م.'});
@@ -4109,11 +4111,21 @@ function updateExecutiveInsights(){
     }
   ];
 
+  rList.textContent = '';
+  if (noData) {
+    rBadge.textContent = '0 نشط';
+    rBadge.className = 'chip';
+    rBanner.className = 'banner info';
+    rBanner.style.marginBottom = '10px';
+    rBanner.textContent = 'مفيش قرارات لسه — اربط شيت المبيعات والمصروفات عشان نطلع قرارات على أرقامك.';
+    const _h = document.createElement('div'); _h.className = 'hint';
+    _h.textContent = 'القرارات بتظهر أول ما يبقى في حركات أو مستحقات أو مخزون.';
+    rList.appendChild(_h);
+  } else {
   rBadge.textContent = recs.length + ' نشط';
   rBanner.className = 'banner info';
   rBanner.style.marginBottom = '10px';
   rBanner.textContent = 'صافي السيولة ' + fmt(netCash) + ' ج.م.';
-  rList.textContent = '';
   recs.forEach(rc => {
     const box = document.createElement('div'); box.className = 'alertcard rec';
     const h = document.createElement('h3'); h.textContent = rc.title;
@@ -4122,23 +4134,24 @@ function updateExecutiveInsights(){
     meta.append(line('القرار', rc.decision), line('أثر السيولة', rc.cashImpact), line('أثر صافي الربح', rc.profitImpact), line('شرط التنفيذ', rc.rule));
     box.append(h, meta); rList.appendChild(box);
   });
+  }
 
   /* أهم قرار اليوم على الرئيسية */
   const dc = $('homeDecisionChip'), dt = $('homeDecisionTitle'), db = $('homeDecisionBody');
   if (dc && dt && db) {
     const topAlert = alerts.filter(a => a.lvl === 'high')[0] || alerts.filter(a => a.lvl === 'warn')[0] || null;
-    if (topAlert) {
+    if (!noData && topAlert) {
       dc.textContent = topAlert.lvl === 'high' ? 'عاجل' : 'متابعة';
       dt.textContent = topAlert.title;
       db.textContent = topAlert.desc;
-    } else if (recs[0]) {
+    } else if (!noData && recs[0]) {
       dc.textContent = 'قرار';
       dt.textContent = recs[0].title.replace(/^\d+\.\s*/, '');
       db.textContent = recs[0].decision + ' ' + recs[0].cashImpact;
     } else {
       dc.textContent = 'مستقر';
       dt.textContent = 'مفيش قرار عاجل النهاردة';
-      db.textContent = 'السيولة والمستحقات في النطاق الآمن. راجع أداء الشهور والفروع تحت.';
+      db.textContent = noData ? 'اربط شيت المبيعات والمصروفات عشان نطلع قرارات على أرقامك.' : 'السيولة والمستحقات في النطاق الآمن. راجع أداء الشهور والفروع تحت.';
     }
   }
 }
@@ -5100,7 +5113,19 @@ function renderMonthsCard(){
   const card = $('monthsCard'); if (!card) return;
   const ms = DEMO ? demoMonths() : ((DS && DS.months) || []);
   MONTHS = ms;
-  if (!ms.length) { card.classList.add('hidden'); return; }
+  if (!ms.length) {
+    card.classList.add('hidden');
+    const _mp = $('mProfit'); if (_mp) _mp.textContent = '-';
+    const _mc = $('monthsChip'); if (_mc) _mc.textContent = '—';
+    const _ms = $('mSub'); if (_ms) _ms.textContent = '';
+    const _mb = $('monthBars'); if (_mb) _mb.textContent = '';
+    const _ml = $('monthLbls'); if (_ml) _ml.textContent = '';
+    const _mt = $('monthsToggle'); if (_mt) _mt.textContent = 'التفاصيل';
+    const _mv = $('monthsView'); if (_mv) _mv.classList.remove('on');
+    const _mr = $('monthsRows'); if (_mr) _mr.textContent = '';
+    const _mf = $('monthsTotal'); if (_mf) _mf.textContent = '';
+    return;
+  }
   card.classList.remove('hidden');
   const last = ms[0] || {}, pv = Number(last.profit || 0);
   const el = $('mProfit');
@@ -5517,8 +5542,10 @@ function renderMySub(sub, pay, owner){
   var body = $('mySubBody'); if (!body) return;
   var p = pay || {};
   var html = '';
+  var chipEl = $('subPlanChip');
 
   if (!sub) {
+    if (chipEl) chipEl.classList.add('hidden');
     html += '<div class="banner warn"><span><b>مفيش اشتراك مسجل على حسابك لحد دلوقتي.</b><br>كلّم إدارة تدفق وهي بتفعّل اشتراكك بعد استلام الدفعة. مش بيتفعل تلقائي، ومفيش خصم من أي كارت.</span></div>' +
       '<a href="' + WA_LINK + '" target="_blank" rel="noopener" class="btn-sm2 btn-pos" style="display:inline-flex;margin-top:10px">كلّم إدارة تدفق على واتساب</a>';
     if (owner) {
@@ -5529,6 +5556,7 @@ function renderMySub(sub, pay, owner){
   }
 
   var plan = PLAN_AR[String(sub.plan_code || '').toLowerCase()] || sub.plan_code || '—';
+  if (chipEl) { chipEl.textContent = 'خطة ' + plan; chipEl.classList.remove('hidden'); }
   var cycle = sub.billing_cycle === 'annual' ? 'سنوي' : 'شهري';
   var status = SUB_STATUS_AR[sub.status] || sub.status || '—';
   var left = sub.current_period_end ? Math.round((new Date(sub.current_period_end) - new Date()) / 864e5) : null;
