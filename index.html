@@ -1600,7 +1600,7 @@ body{overflow-x:hidden}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
           <div>
             <b style="font-size:12.5px">شيتاتك المربوطة</b>
-            <p class="hint" style="margin-top:2px">اربطها مرة واحدة، والمنصة بتقراها وتتحدّث لوحدها. الرفع اليدوي بديل سريع.</p>
+            <p class="hint" style="margin-top:2px">اللينك (Google Sheet أو ملف Excel على OneDrive) بيتقرا ويتحدّث لوحده. الملف المرفوع لقطة بتتحدّث لما تضغط «تحديث الملف».</p>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <label class="btn-sm2 btn-brand" style="cursor:pointer">رفع ملف يدوياً (CSV / Excel)<input id="file" type="file" accept=".csv,.xlsx,.xls" class="hidden" onchange="upload(this)"></label>
@@ -1651,6 +1651,24 @@ body{overflow-x:hidden}
           </div>
         </details>
 
+        <div class="card" id="xlCard" style="padding:14px;margin-top:10px">
+          <b style="font-size:12.5px">ملف Excel على OneDrive — يتحدّث لوحده</b>
+          <p class="hint" style="margin-top:4px">سيب الملف على OneDrive زي ما هو، وشاركه «أي حد معاه اللينك» (Anyone with the link)، والصق اللينك هنا. المنصة بتقراه كل ما يتحدّث، زي جوجل شيت بالظبط.</p>
+          <div style="display:grid;gap:8px;margin-top:10px">
+            <select id="xlKind" class="sel" style="width:100%;height:40px">
+              <option value="tx">حركات فلوس</option>
+              <option value="obl">مستحقات والتزامات</option>
+              <option value="inv">المخزون</option>
+              <option value="sales">المبيعات</option>
+              <option value="purchases">المشتريات</option>
+            </select>
+            <input id="xlUrl" class="inp" dir="ltr" placeholder="لينك المشاركة من OneDrive (1drv.ms) أو SharePoint">
+            <select id="xlBranch" class="sel" style="width:100%;height:40px"><option value="">كل الفروع (الرئيسي)</option></select>
+            <button type="button" class="btn-sm2 btn-brand" onclick="xlLinkSave()">ربط ملف Excel وقراءة الأعمدة</button>
+            <p id="xlMsg" class="msgbox"></p>
+          </div>
+        </div>
+
         <div id="extraPanel" class="hidden card" style="padding:14px;margin-top:10px">
           <b style="font-size:12px">التحديث التلقائي للخمس شيتات</b>
           <p class="hint" style="margin-top:4px">كل شيت من الخمسة ليه لينك مشاركة، الصقه واضغط «ربط اللينك» مرة واحدة. أسماء المنتجات والموردين والعملاء لازم تتكتب بنفس الشكل في كل الشيتات، والقالب فيه العناوين بس، اكتب بياناتك تحتها من غير ما تمسح حاجة.</p>
@@ -1695,6 +1713,10 @@ body{overflow-x:hidden}
                 <option value="purchases">المشتريات</option>
               </select>
             </label>
+            <label class="hint" id="headRowBox">صف العناوين في الملف
+              <select id="headRowSel" onchange="headRowChange()" class="sel" style="width:100%;height:40px;margin-top:5px"></select>
+              <span class="hint" id="headRowHint" style="display:block;margin-top:5px"></span>
+            </label>
             <div id="modeBox" style="display:grid;gap:8px;background:rgba(11,18,32,.03);border:1px solid var(--line);border-radius:12px;padding:11px;font-size:11.5px;line-height:1.7">
               <label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="upMode" value="replace" checked onchange="refreshImpact()" style="margin-top:3px"><span><b>تحديث كامل (الأنسب):</b> يستبدل حركات نفس الفترة بالملف الجديد، فالتعديل والمسح في الملف بيظهروا.</span></label>
               <label style="display:flex;gap:8px;align-items:flex-start"><input type="radio" name="upMode" value="merge" onchange="refreshImpact()" style="margin-top:3px"><span><b>إضافة وتحديث بس:</b> يضيف الجديد ويحدّث اللي ليه نفس الرقم المرجعي، ومابيمسحش حاجة.</span></label>
@@ -1707,10 +1729,20 @@ body{overflow-x:hidden}
                 <option value="upcoming">التزامات جاية</option>
               </select>
             </label>
+            <label id="txDirBox" class="hint hidden">اتجاه المبالغ في الملف
+              <select id="txDir" onchange="txDirChange()" class="sel" style="width:100%;height:40px;margin-top:5px">
+                <option value="auto">تلقائي — من عمود النوع أو مدين/دائن</option>
+                <option value="expense">كل المبالغ مصروفات (فلوس خارجة)</option>
+                <option value="income">كل المبالغ إيرادات (فلوس داخلة)</option>
+                <option value="signed">الإشارة بتحدد (السالب مصروف)</option>
+              </select>
+              <span class="hint" style="display:block;margin-top:5px">لو الملف مصروفات ومكتوبة أرقام موجبة، اختار «مصروفات» — تنزل بالسالب ومتبقاش إيراد.</span>
+            </label>
             <label id="impBranchBox" class="hint hidden">الفرع اللي الملف بتاعه
               <select id="impBranch" onchange="impBranchSave()" class="sel" style="width:100%;height:40px;margin-top:5px"></select>
               <span class="hint" style="display:block;margin-top:5px">الصفوف كلها بتنزل على الفرع ده. ولو الملف فيه عمود «الفرع» مكتوب فيه كود الفرع (زي BR-02) أو اسمه، العمود بيكسب والصفوف بتتوزّع على فروعها.</span>
             </label>
+            <p id="txDirAsk" class="banner warn hidden" style="display:none"></p>
             <div id="mapFields" style="display:grid;gap:8px"></div>
             <label class="hint">ترتيب التواريخ المكتوبة نص (زي 01/03/2026)
               <select id="dateOrder" onchange="renderPreview()" class="sel" style="width:100%;height:40px;margin-top:5px">
@@ -2800,6 +2832,54 @@ async function createCompany(){
   } else boot();
 }
 
+/* ===== تكلفة المشتريات: بتدخل التكلفة في الشهور اللي شيت المبيعات مفيهوش فيها تكلفة وحدة ===== */
+let PUR_COGS = {byMonth: {}, byBranch: {}, total: 0, added: {}, addedTotal: 0};
+async function loadPurchaseCogs(){
+  PUR_COGS = {byMonth: {}, byBranch: {}, total: 0, added: {}, addedTotal: 0};
+  if (DEMO || !companyId) return;
+  let rows = [];
+  try { rows = await fetchPaged((a, b) => bs(sb.from('purchases').select('purchase_date,qty,unit_cost,branch_id').eq('company_id', companyId)).order('purchase_date', {ascending: false}).range(a, b), 5000); } catch (e) { return; }
+  (rows || []).forEach(function(x){
+    const k = String(x.purchase_date || '').slice(0, 7); if (!k) return;
+    const v = (Number(x.qty) || 0) * (Number(x.unit_cost) || 0); if (!v) return;
+    PUR_COGS.byMonth[k] = (PUR_COGS.byMonth[k] || 0) + v;
+    PUR_COGS.total += v;
+    const b = x.branch_id || '';
+    if (!PUR_COGS.byBranch[b]) PUR_COGS.byBranch[b] = {};
+    PUR_COGS.byBranch[b][k] = (PUR_COGS.byBranch[b][k] || 0) + v;
+  });
+}
+function applyPurchaseCogs(){
+  if (!PUR_COGS.total) return;
+  const added = {};
+  if (DS && DS.months) {
+    DS.months.forEach(function(m){
+      const k = String(m.month || ''); if (!k) return;
+      if (Number(m.cost) > 0) return;           /* شيت المبيعات فيه تكلفة وحدة — مش بنضيف تاني */
+      const v = PUR_COGS.byMonth[k]; if (!v) return;
+      m.cost = Number(m.cost || 0) + v; m.profit = Number(m.profit || 0) - v; added[k] = v;
+    });
+    Object.keys(PUR_COGS.byMonth).forEach(function(k){
+      if (added[k]) return;
+      if (DS.months.some(function(m){ return String(m.month) === k; })) return;
+      DS.months.push({month: k, sales: 0, cost: PUR_COGS.byMonth[k], opex: 0, profit: -PUR_COGS.byMonth[k], cash_net: 0, other_income: 0});
+      added[k] = PUR_COGS.byMonth[k];
+    });
+    DS.months.sort(function(a, b){ return String(b.month).localeCompare(String(a.month)); });
+    const tot = Object.keys(added).reduce(function(a, k){ return a + added[k]; }, 0);
+    if (tot) {
+      DS.profit_total = Number(DS.profit_total || 0) - tot;
+      if (DS.last_sales_month && added[DS.last_sales_month]) DS.profit_last = Number(DS.profit_last || 0) - added[DS.last_sales_month];
+      PUR_COGS.added = added; PUR_COGS.addedTotal = tot;
+    }
+  }
+  (brOverview || []).forEach(function(o){
+    const byB = PUR_COGS.byBranch[o.branch_id]; if (!byB) return;
+    let v = 0;
+    Object.keys(added).forEach(function(k){ v += (byB[k] || 0); });
+    if (v) o.profit = Number(o.profit || 0) - v;
+  });
+}
 async function load(){ const t = ++loadSeq; try { await loadInner(); } catch (e) { problem($('msg'), e.message); } return t; }
 async function loadInner(){
   if (!DEMO) { kpiCleared = true; ['kCash','kBurn','kRun','kProfit','hCash','hBurn','hRun','hProfit','oNet','hNet','invVal','hInv','hFA','oRec','oPay','oTax','oUp','invCnt','invLow','invDays'].forEach(function(id){ var el = $(id); if (el) el.textContent = '—'; }); }
@@ -2820,6 +2900,7 @@ async function loadInner(){
   const {data: m} = await sb.from('company_metrics').select('*').eq('company_id', companyId).single();
   DS = null; capList = []; renderCapBanner();
   try { const dsr = await sb.rpc('dashboard_summary', {p_company: companyId}); if (!dsr.error && dsr.data) DS = dsr.data; } catch (e) { DS = null; }
+  if (!DEMO) { try { await loadPurchaseCogs(); applyPurchaseCogs(); } catch (e) {} }
   const txPage1 = await fetchTxPage(0);
   txDisplay = txPage1.rows || [];
   txTotal = (txPage1.total === null || txPage1.total === undefined) ? txDisplay.length : txPage1.total;
@@ -2944,7 +3025,61 @@ const MAPF = [
  ['ref','الرقم المرجعي (اختياري)',/(reference|ref|المرجع|مرجع|رقم العملية)/i],
  ['br','الفرع (لو موجود)',/(الفرع|فرع|branch)/i]
 ];
-let mapRows = [], mapBad = 0, mapKey = '', mapSource = null;
+let mapRows = [], mapBad = 0, mapKey = '', mapSource = null, mapHeadRow = 0, txDir = 'auto';
+/* ===== صف العناوين: الشيتات الحقيقية فيها سطر عنوان وسطر فاضي قبل العناوين ===== */
+const HEAD_HINT_RE = /(تاريخ|date|بيان|وصف|تفاصيل|desc|مبلغ|amount|قيمة|value|مدين|debit|دائن|credit|نوع|type|تصنيف|category|بند|منتج|صنف|product|item|عميل|customer|مورد|supplier|كمية|qty|quantity|سعر|price|تكلفة|cost|فرع|branch|مرجع|reference|حالة|status|استحقاق|due|مدفوع|paid|إجمالي|اجمالي|total|اسم|name|جهة|party|باركود|sku|وحدة|unit|ملاحظ|note)/i;
+function cellNum(v){
+  if (typeof v === 'number') return isFinite(v);
+  const t = String(v === null || v === undefined ? '' : v).trim();
+  if (!t) return false;
+  return /^[-+(]?[\d\u0660-\u0669][\d\u0660-\u0669.,\u066b\s)%]*$/.test(t);
+}
+function rowCells(r){ return (r || []).map(function(c){ return String(c === null || c === undefined ? '' : c).trim(); }).filter(Boolean); }
+function detectHeaderRow(rows){
+  const lim = Math.min((rows || []).length, 12);
+  let best = -1, bestScore = -1;
+  for (let i = 0; i < lim; i++) {
+    const cells = rowCells(rows[i]);
+    if (cells.length < 2) continue;
+    let hits = 0, nums = 0, dates = 0;
+    cells.forEach(function(c){
+      if (HEAD_HINT_RE.test(c)) hits++;
+      if (cellNum(c)) nums++;
+      if (/^\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}$/.test(c)) dates++;
+    });
+    const next = rowCells(rows[i + 1]);
+    const nextNums = next.filter(cellNum).length;
+    let score = hits * 3 - nums * 3 - dates * 3 + (next.length >= 2 ? 1 : 0) + (nextNums >= 1 ? 2 : 0);
+    if (!hits) score -= 4;
+    if (score > bestScore) { bestScore = score; best = i; }
+  }
+  return bestScore >= 2 ? best : 0;
+}
+function headRow(){ return mapRows[mapHeadRow] || []; }
+function bodyRows(){ return mapRows.slice(mapHeadRow + 1); }
+function headRowLabel(i){
+  const cells = rowCells(mapRows[i]).slice(0, 3).map(function(c){ return String(c).slice(0, 18); });
+  return 'صف ' + (i + 1) + (cells.length ? ' — ' + cells.join(' · ') : ' (فاضي)');
+}
+function fillHeadRowSel(){
+  const sel = $('headRowSel'); if (!sel) return;
+  const lim = Math.min(mapRows.length, 12);
+  sel.textContent = '';
+  for (let i = 0; i < lim; i++) { const o = document.createElement('option'); o.value = String(i); o.textContent = headRowLabel(i); sel.appendChild(o); }
+  sel.value = String(mapHeadRow);
+  const hint = $('headRowHint');
+  if (hint) hint.textContent = mapHeadRow ? ('اتجاهلنا أول ' + mapHeadRow + ' صف قبل العناوين.') : 'العناوين في أول صف.';
+}
+function headRowChange(){
+  mapHeadRow = Number(($('headRowSel') || {}).value) || 0;
+  const gk = guessKind(headRow()); if (gk) $('fileKind').value = gk;
+  openMapper();
+  const m = $('msg'); if (m) { m.className = 'text-sm font-bold text-slate-500'; m.textContent = 'العناوين بقت في صف ' + (mapHeadRow + 1) + (gk ? ' — النوع: ' + KIND_NAMES[gk] : '') + '.'; }
+}
+function txDirChange(){
+  txDir = ($('txDir') || {}).value || 'auto';
+  renderPreview();
+}
 function digits(s){ return String(s).replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632).replace(/[۰-۹]/g, d => d.charCodeAt(0) - 1776); }
 function toNum(v){
   if (typeof v === 'number') return isFinite(v) ? v : NaN;
@@ -2988,7 +3123,7 @@ function autoCat(desc, isIncome){
   return isIncome ? 'Other Income' : 'Other';
 }
 const REV_AR = Object.fromEntries(Object.entries(AR).map(([k, v]) => [v, k]));
-function normRow(r, m, order){
+function normRow(r, m, order, dir){
   const g = i => (i < 0 ? '' : r[i]);
   const date = toDate(g(m.date), order), desc = String(g(m.desc) === undefined ? '' : g(m.desc)).trim();
   let amount = NaN;
@@ -2998,8 +3133,12 @@ function normRow(r, m, order){
     if (!isNaN(d) || !isNaN(c)) amount = (isNaN(c) ? 0 : Math.abs(c)) - (isNaN(d) ? 0 : Math.abs(d));
   }
   const tv = String(g(m.type) === undefined ? '' : g(m.type)).trim();
-  const type = /expense|مصروف|مدين|سحب|خارج|صادر/i.test(tv) ? 'Expense' : (/income|إيراد|ايراد|دائن|إيداع|ايداع|داخل|وارد|دخل/i.test(tv) ? 'Income' : '');
+  let type = /expense|مصروف|مدين|سحب|خارج|صادر/i.test(tv) ? 'Expense' : (/income|إيراد|ايراد|دائن|إيداع|ايداع|داخل|وارد|دخل/i.test(tv) ? 'Income' : '');
+  /* اتجاه المبالغ: لو الملف مفيهوش عمود نوع، الاتجاه اللي المستخدم اختاره هو اللي يحكم */
+  if (!type) { if (dir === 'expense') type = 'Expense'; else if (dir === 'income') type = 'Income'; }
   if (!date || !desc || !isFinite(amount)) return null;
+  if (type === 'Expense') amount = -Math.abs(amount);
+  else if (type === 'Income') amount = Math.abs(amount);
   return {date: date, desc: desc, amount: Math.round(amount * 100) / 100, type: type, cat: (REV_AR[String(g(m.cat) === undefined ? '' : g(m.cat)).trim()] || String(g(m.cat) === undefined ? '' : g(m.cat)).trim()) || autoCat(desc, type === 'Income' ? true : (type === 'Expense' ? false : amount > 0)), ref: String(g(m.ref) === undefined ? '' : g(m.ref)).trim(), br: (m.br >= 0 ? String(g(m.br) === undefined ? '' : g(m.br)).trim().slice(0, 40) : '')};
 }
 
@@ -3263,14 +3402,17 @@ const MAPV = [
 const KIND_NAMES = {tx: 'حركات فلوس', obl: 'مستحقات والتزامات', inv: 'مخزون', sales: 'مبيعات', purchases: 'مشتريات'};
 function guessKind(head){
   const h = head.map(x => String(x === null || x === undefined ? '' : x).trim()), has = re => h.some(x => re.test(x));
-  const hasItem = has(/(الصنف|المنتج|item|product|sku)/i), hasQty = has(/(الكمية|كمية|qty|quantity|الرصيد|stock)/i);
+  const hasItem = has(/(الصنف|الاصناف|الأصناف|المنتج|منتج|item|product|sku|البيان|الوصف|details)/i), hasQty = has(/(الكمية|كمية|qty|quantity|الرصيد|stock|العدد)/i);
   const hasCust = has(/(العميل|عميل|customer|client)/i), hasSup = has(/(المورد|مورد|supplier|vendor)/i);
-  const hasPrice = has(/(سعر البيع|سعر الوحدة|السعر|unit\s*price|price)/i);
-  if (hasSup && hasItem && hasQty) return 'purchases';
-  if (hasCust && hasItem && hasQty && hasPrice) return 'sales';
+  const hasBuy = has(/(سعر الشراء|سعر التكلفة|تكلفة الوحدة|تكلفة|unit\s*cost|cost|شراء)/i);
+  const hasSell = has(/(سعر البيع|سعر الوحدة|السعر|سعر|unit\s*price|price)/i);
+  const hasDate = has(/(التاريخ|تاريخ|date)/i), hasAmount = has(/(المبلغ|مبلغ|amount|مدين|debit|دائن|credit|value)/i);
   if (has(/(استحقاق|due)/i) && has(/(الجهة|العميل|المورد|party|customer|supplier|vendor)/i)) return 'obl';
+  if (hasQty && hasDate && (hasSup || (hasBuy && !hasSell))) return 'purchases';
+  if (hasQty && hasDate && (hasCust || hasSell)) return 'sales';
   if (hasItem && hasQty) return 'inv';
-  if (has(/(التاريخ|date)/i) && has(/(البيان|الوصف|description|desc|المبلغ|amount)/i)) return 'tx';
+  if (hasDate && (has(/(البيان|الوصف|description|desc)/i) || hasAmount)) return 'tx';
+  if (hasQty && hasSell) return 'sales';
   return '';
 }
 function invTypeOf(v){
@@ -3443,11 +3585,11 @@ function colLabel(h, i){ const t = String(h === null || h === undefined ? '' : h
 const kindNow = () => $('fileKind').value;
 const MAPS = [
  ['d','التاريخ *',/(تاريخ|date)/i],
- ['p','المنتج *',/(المنتج|الصنف|product|item)/i],
+ ['p','المنتج (اختياري)',[/^(المنتج|منتج|الصنف|صنف|product|item|sku)$/i,/(البيان|الوصف|details|desc)/i]],
  ['c','العميل',/(العميل|عميل|customer|client)/i],
  ['q','الكمية *',/(الكمية|كمية|qty|quantity)/i],
- ['u','سعر البيع *',/(سعر البيع|سعر الوحدة|السعر|unit\s*price|price)/i],
- ['k','تكلفة الوحدة',/(تكلفة|cost)/i],
+ ['u','سعر البيع *',/(سعر البيع|سعر الوحدة|السعر|سعر|unit\s*price|price)/i],
+ ['k','تكلفة الوحدة',/(تكلفة الوحدة|تكلفة|unit\s*cost|cost)/i],
  ['pay','الدفع',/(الدفع|طريقة الدفع|payment)/i],
  ['due','تاريخ الاستحقاق',/(الاستحقاق|due)/i],
  ['br','الفرع (لو موجود)',/(الفرع|فرع|branch)/i]
@@ -3455,7 +3597,7 @@ const MAPS = [
 const MAPP = [
  ['d','التاريخ *',/(تاريخ|date)/i],
  ['s','المورد *',/(المورد|مورد|supplier|vendor)/i],
- ['p','المنتج *',/(المنتج|الصنف|product|item)/i],
+ ['p','المنتج (اختياري)',[/^(المنتج|منتج|الصنف|صنف|product|item|sku)$/i,/(البيان|الوصف|details|desc)/i]],
  ['q','الكمية *',/(الكمية|كمية|qty|quantity)/i],
  ['u','تكلفة الوحدة *',/(تكلفة|سعر الوحدة|السعر|cost|price)/i],
  ['pay','الدفع',/(الدفع|طريقة الدفع|payment)/i],
@@ -3487,9 +3629,13 @@ function branchErrMsg(m){
   return t;
 }
 function openMapper(){
-  const kind = kindNow(), F = fieldsNow(), head = mapRows[0], box = $('mapFields'), used = new Set(); box.textContent = '';
+  const kind = kindNow(), F = fieldsNow(), head = headRow(), box = $('mapFields'), used = new Set(); box.textContent = '';
   try { importBranchFill(); } catch (e) {}
+  try { fillHeadRowSel(); } catch (e) {}
   $('modeBox').classList.toggle('hidden', kind !== 'tx'); $('defKindBox').classList.toggle('hidden', kind !== 'obl');
+  const tdb = $('txDirBox'); if (tdb) tdb.classList.toggle('hidden', kind !== 'tx');
+  const tds = $('txDir'); if (tds) tds.value = txDir;
+  try { txDirHint(); } catch (e) {}
   F.forEach(([key, label, re]) => {
     const wrap = document.createElement('label'); wrap.className = 'block';
     const t = document.createElement('div'); t.className = 'text-xs font-bold text-slate-600 mb-1'; t.textContent = label;
@@ -3501,7 +3647,7 @@ function openMapper(){
     wrap.append(t, sel); box.appendChild(wrap);
   });
   mapKey = 'tdq_map3:' + kind + ':' + head.map(h => String(h).trim()).join('|');
-  try { const sv = JSON.parse(localStorage.getItem(mapKey) || 'null'); if (sv) { F.forEach(([k]) => { if (sv[k] !== undefined && sv[k] < head.length) $('map_' + k).value = String(sv[k]); }); if (sv._order) $('dateOrder').value = sv._order; } } catch (e) {}
+  try { const sv = JSON.parse(localStorage.getItem(mapKey) || 'null'); if (sv) { F.forEach(([k]) => { if (sv[k] !== undefined && sv[k] < head.length) $('map_' + k).value = String(sv[k]); }); if (sv._order) $('dateOrder').value = sv._order; if (sv._dir && $('txDir')) { $('txDir').value = sv._dir; txDir = sv._dir; } } } catch (e) {}
   $('mapper').classList.remove('hidden'); renderPreview(); $('mapper').scrollIntoView({behavior: 'smooth'});
 }
 function curMap(){ const m = {}; fieldsNow().forEach(([k]) => { m[k] = Number($('map_' + k).value); }); return m; }
@@ -3531,51 +3677,85 @@ function validateRow(kind, r, m){
 }
 function normSale(r, m, order){
   const g = i => (i < 0 ? '' : r[i]), str = v => String(v === undefined || v === null ? '' : v).trim();
-  const d = toDate(g(m.d), order), p = str(g(m.p)).slice(0, 80);
+  const d = toDate(g(m.d), order), p = (m.p >= 0 ? str(g(m.p)) : '').slice(0, 80);
   const q = m.q >= 0 ? toNum(g(m.q)) : NaN, u = m.u >= 0 ? toNum(g(m.u)) : NaN;
-  if (!d || !p || !isFinite(q) || !isFinite(u) || q < 0 || u < 0) return null;
+  if (!d || !isFinite(q) || !isFinite(u) || q < 0 || u < 0) return null;
   const k = m.k >= 0 ? toNum(g(m.k)) : NaN, c = m.c >= 0 ? str(g(m.c)).slice(0, 80) : '', pay = m.pay >= 0 ? str(g(m.pay)) : '', due = m.due >= 0 ? toDate(g(m.due), order) : '';
   const brv = m.br >= 0 ? str(g(m.br)).slice(0, 40) : '';
   return {d: d, p: p, c: c, q: q, u: u, k: isFinite(k) ? k : null, pay: pay, due: due || '', br: brv};
 }
 function normPur(r, m, order){
   const g = i => (i < 0 ? '' : r[i]), str = v => String(v === undefined || v === null ? '' : v).trim();
-  const d = toDate(g(m.d), order), sp = str(g(m.s)).slice(0, 80), p = str(g(m.p)).slice(0, 80);
+  const d = toDate(g(m.d), order), sp = str(g(m.s)).slice(0, 80), p = (m.p >= 0 ? str(g(m.p)) : '').slice(0, 80);
   const q = m.q >= 0 ? toNum(g(m.q)) : 1, u = m.u >= 0 ? toNum(g(m.u)) : NaN;
-  if (!d || !sp || !p || !isFinite(u) || u < 0 || !isFinite(q) || q < 0) return null;
+  if (!d || !sp || !isFinite(u) || u < 0 || !isFinite(q) || q < 0) return null;
   const pay = m.pay >= 0 ? str(g(m.pay)) : '';
   const brv = m.br >= 0 ? str(g(m.br)).slice(0, 40) : '';
   return {d: d, s: sp, p: p, q: q, u: u, pay: pay, br: brv};
 }
 function collectRows(){
   const m = curMap(), order = $('dateOrder').value, kind = kindNow(), out = []; let bad = 0; const invalid = [];
-  mapRows.slice(1).forEach((r, i) => {
+  bodyRows().forEach((r, i) => {
+    const rowno = mapHeadRow + i + 2;
     if (r.some(c => /^\s*مثال/.test(String(c)))) return;
     const v = validateRow(kind, r, m);
-    if (v.err.length) { invalid.push({row: i + 2, err: v.err}); return; }
+    if (v.err.length) { invalid.push({row: rowno, err: v.err}); return; }
     const brv = (m.br !== undefined && m.br >= 0) ? String(r[m.br] === undefined || r[m.br] === null ? '' : r[m.br]).trim() : '';
-    if (brv && !branchByCode(brv)) { invalid.push({row: i + 2, err: [{field: 'الفرع', value: brv, allowed: 'الفرع ده مش موجود. المتاح: ' + branchCodeList()}]}); return; }
+    if (brv && !branchByCode(brv)) { invalid.push({row: rowno, err: [{field: 'الفرع', value: brv, allowed: 'الفرع ده مش موجود. المتاح: ' + branchCodeList()}]}); return; }
     let n;
     if (kind === 'obl') n = normObl(r, m, order, $('defKind').value);
     else if (kind === 'inv') n = normInv(r, m);
     else if (kind === 'sales') n = normSale(r, m, order);
     else if (kind === 'purchases') n = normPur(r, m, order);
-    else n = normRow(r, m, order);
+    else n = normRow(r, m, order, txDir);
     if (n) out.push(n); else bad++;
   });
   return {out: out, bad: bad, invalid: invalid};
 }
+function txDirNeeded(){
+  if (kindNow() !== 'tx') return false;
+  const m = curMap();
+  if (m.type >= 0) return false;                     /* فيه عمود نوع */
+  if (m.debit >= 0 || m.credit >= 0) return false;    /* مدين/دائن */
+  if (txDir === 'expense' || txDir === 'income' || txDir === 'signed') return false;
+  /* مفيش أي حاجة تحدد الاتجاه: لو كل المبالغ موجبة يبقى مش واضح — نسأل */
+  if (m.amount < 0) return false;
+  return bodyRows().every(function(r){ const v = toNum(r[m.amount]); return !isFinite(v) || v >= 0; });
+}
+function txDirHint(){
+  const el = $('txDirAsk'); if (!el) return;
+  el.style.display = '';
+  if (txDirNeeded()) {
+    el.style.display = 'block'; el.className = 'banner warn';
+    el.textContent = 'حدد «اتجاه المبالغ» اللي فوق: «كل المبالغ مصروفات (فلوس خارجة)» لو ده ملف مصروفات — والصفوف تنزل بالسالب ومفيش حاجة تتحسب إيراد. أو «كل المبالغ إيرادات» لو ده ملف دخل.';
+  } else if (kindNow() === 'tx' && txDir === 'expense') {
+    el.style.display = 'block'; el.className = 'banner info';
+    el.textContent = 'كل الصفوف هتنزل مصروفات (بالسالب) — حتى لو المبلغ مكتوب موجب في الملف.';
+  } else if (kindNow() === 'tx' && txDir === 'income') {
+    el.style.display = 'block'; el.className = 'banner info';
+    el.textContent = 'كل الصفوف هتنزل إيرادات (بالموجب).';
+  } else { el.style.display = 'none'; el.className = 'banner info hidden'; el.textContent = ''; }
+}
 const PREV = {
-  tx: {need: m => m.date < 0 || m.desc < 0 || (m.amount < 0 && m.debit < 0 && m.credit < 0), msg: 'اختار على الأقل: التاريخ والبيان والمبلغ (أو مدين/دائن).', head: ['التاريخ', 'البيان', 'المبلغ', 'النوع', 'التصنيف', 'المرجع'], row: r => [r.date, r.desc, r.amount, r.type, r.cat, r.ref]},
+  tx: {need: m => m.date < 0 || m.desc < 0 || (m.amount < 0 && m.debit < 0 && m.credit < 0) || txDirNeeded(), msg: 'اختار على الأقل: التاريخ والبيان والمبلغ (أو مدين/دائن).', head: ['التاريخ', 'البيان', 'المبلغ', 'النوع', 'التصنيف', 'المرجع'], row: r => [r.date, r.desc, r.amount, r.type, r.cat, r.ref]},
   obl: {need: m => m.party < 0 || m.amount < 0, msg: 'اختار على الأقل: الاسم والمبلغ.', head: ['النوع', 'الاسم', 'المبلغ', 'الاستحقاق', 'الحالة'], row: r => [OBL[r.k][0], r.p, r.a, r.d, r.s === 'paid' ? 'مدفوع' : 'مفتوح']},
   inv: {need: m => m.item < 0 || m.qty < 0 || m.cost < 0, msg: 'اختار على الأقل: الصنف والكمية وسعر الشراء / التكلفة.', head: ['الصنف', 'الكمية', 'سعر الشراء / التكلفة', 'سعر البيع', 'حد الطلب'], row: r => [r.i, r.q, r.c, r.p === null ? '' : r.p, r.m === null ? '' : r.m]},
-  sales: {need: m => m.d < 0 || m.p < 0 || m.q < 0 || m.u < 0, msg: 'اختار على الأقل: التاريخ والمنتج والكمية وسعر البيع.', head: ['التاريخ', 'المنتج', 'العميل', 'الكمية', 'سعر البيع', 'التكلفة', 'الدفع'], row: r => [r.d, r.p, r.c, r.q, r.u, r.k === null ? '' : r.k, r.pay]},
-  purchases: {need: m => m.d < 0 || m.s < 0 || m.p < 0 || m.q < 0 || m.u < 0, msg: 'اختار على الأقل: التاريخ والمورد والمنتج والكمية وتكلفة الوحدة.', head: ['التاريخ', 'المورد', 'المنتج', 'الكمية', 'تكلفة الوحدة', 'الدفع'], row: r => [r.d, r.s, r.p, r.q, r.u, r.pay]}
+  sales: {need: m => m.d < 0 || m.q < 0 || m.u < 0, msg: 'اختار على الأقل: التاريخ والكمية وسعر البيع (المنتج اختياري).', head: ['التاريخ', 'المنتج', 'العميل', 'الكمية', 'سعر البيع', 'التكلفة', 'الدفع'], row: r => [r.d, r.p, r.c, r.q, r.u, r.k === null ? '' : r.k, r.pay]},
+  purchases: {need: m => m.d < 0 || m.s < 0 || m.q < 0 || m.u < 0, msg: 'اختار على الأقل: التاريخ والمورد والكمية وتكلفة الوحدة (المنتج اختياري).', head: ['التاريخ', 'المورد', 'المنتج', 'الكمية', 'تكلفة الوحدة', 'الدفع'], row: r => [r.d, r.s, r.p, r.q, r.u, r.pay]}
 };
 function renderPreview(){
   const m = curMap(), st = $('mapStat'), hd = $('mapHead'), bd = $('mapBody'), kind = kindNow(), cfg = PREV[kind]; hd.textContent = ''; bd.textContent = '';
-  if (cfg.need(m)) { st.className = 'text-sm font-bold text-amber-600'; st.textContent = cfg.msg; $('mapGo').disabled = true; $('mapImpact').textContent = ''; return; }
+  if (cfg.need(m)) {
+    const dirAsk = (kind === 'tx' && txDirNeeded());
+    st.className = 'text-sm font-bold ' + (dirAsk ? 'text-amber-700' : 'text-amber-600');
+    st.textContent = dirAsk
+      ? 'المبالغ كلها موجبة ومفيش عمود «النوع» — مش واضح دي مصروفات ولا إيرادات. اختار من «اتجاه المبالغ» اللي فوق: «كل المبالغ مصروفات (فلوس خارجة)» — والملف ينزل مصروفات بالسالب، ومفيش حاجة تتحسب إيراد.'
+      : cfg.msg;
+    try { txDirHint(); } catch (e) {}
+    $('mapGo').disabled = true; $('mapImpact').textContent = ''; return;
+  }
   const res = collectRows(); mapBad = res.bad;
+  try { txDirHint(); } catch (e) {}
   const tr = document.createElement('tr');
   cfg.head.forEach(h => { const th = document.createElement('th'); th.className = 'p-2 bg-slate-50'; th.textContent = h; tr.appendChild(th); }); hd.appendChild(tr);
   res.out.slice(0, 5).forEach(r => { const row = document.createElement('tr'); cfg.row(r).forEach(v => { const td = document.createElement('td'); td.className = 'p-2 border-t border-slate-100'; td.textContent = v; row.appendChild(td); }); bd.appendChild(row); });
@@ -3623,6 +3803,7 @@ function mapCancel(){ $('mapper').classList.add('hidden'); mapRows = []; mapSour
 async function upload(inp){
   if (DEMO) { demoNotice(); return; }
   const f = inp.files[0]; if (!f) return;
+  if (pendingRefresh) { const k = pendingRefresh; pendingRefresh = null; MANUAL_FILES[k] = f; await runManualFile(f, k, true); inp.value = ''; return; }
   if (f !== lastFile) { lastFile = f; mapTabPick = null; }
   const msg = $('msg'); msg.className = 'text-sm font-bold text-slate-500'; msg.textContent = 'جاري قراءة الملف...';
   try {
@@ -3631,14 +3812,19 @@ async function upload(inp){
     mapRows = await readRows(f);
     showTabPicker();
     if (mapRows.length < 2) throw new Error('Excel sheet is empty');
-    const gk = guessKind(mapRows[0]); mapSource = null; $('mapGo').textContent = 'رفع';
-    if (!gk) { $('fileKind').value = 'tx'; openMapper(); msg.className = 'text-sm font-bold text-amber-700'; msg.textContent = 'مقدرتش أتعرّف على نوع الملف من عناوين الأعمدة — اختار النوع الصح من قايمة "نوع الملف" قبل الرفع.'; return; }
-    $('fileKind').value = gk; openMapper(); msg.textContent = 'اتعرّفت على الملف كـ: ' + KIND_NAMES[gk] + ' (تقدر تغيّره من قايمة نوع الملف).';
+    mapHeadRow = detectHeaderRow(mapRows);
+    txDir = 'auto'; if ($('txDir')) $('txDir').value = 'auto';
+    const gk = guessKind(headRow()); mapSource = null; $('mapGo').textContent = 'رفع';
+    if (!gk) { $('fileKind').value = 'tx'; openMapper(); msg.className = 'text-sm font-bold text-amber-700'; msg.textContent = 'مقدرتش أتعرّف على نوع الملف من عناوين الأعمدة — اتأكد إن صف العناوين صح من «صف العناوين في الملف»، أو اختار النوع الصح من قايمة "نوع الملف" قبل الرفع.'; return; }
+    $('fileKind').value = gk; openMapper();
+    msg.className = 'text-sm font-bold text-slate-500';
+    msg.textContent = 'اتعرّفت على الملف كـ: ' + KIND_NAMES[gk] + (mapHeadRow ? ' — والعناوين في صف ' + (mapHeadRow + 1) + ' (اتخطينا أول ' + mapHeadRow + ' صف)' : '') + ' (تقدر تغيّر النوع أو صف العناوين من المعالج).';
   } catch (e) { problem(msg, e.message); }
   inp.value = '';
 }
 async function mapUpload(){
   if (DEMO) { demoNotice(); return; }
+  if (txDirNeeded()) { const m0 = $('msg'); m0.className = 'text-sm font-bold text-amber-700'; m0.textContent = 'حدد «اتجاه المبالغ» الأول — «كل المبالغ مصروفات» أو «كل المبالغ إيرادات» — عشان الملف ما ينزلش مصروفات كإيراد.'; return; }
   const res = collectRows(); if (!res.out.length) return;
   if (mapSource) { await saveSource(); return; }
   const msg = $('msg'), oblMode = kindNow() === 'obl';
@@ -3657,18 +3843,27 @@ async function mapUpload(){
         if (up.error) typeFail.push(String(it.i) + ' (' + up.error.message + ')');
       }
       text = 'تم تحديث المخزون: اتمسح ' + data.deleted + ' واتضاف ' + data.inserted + ' صنف';
+      try { saveManualSource('inv', (lastFile && lastFile.name) || '', res.out.length); } catch (e) {}
       if (typeFail.length) throw new Error('الأصناف اتحفظت، لكن نوع ' + typeFail.length + ' صنف مش اتحفظ: ' + typeFail.join('، ') + ' — جرّب ترفع الملف تاني.');
       try { await markManual('inv'); } catch (e) {}
     } else if (kindNow() === 'sales' || kindNow() === 'purchases') {
       const k = kindNow();
-      const r = await sb.rpc('replace_sales_purchases', {p_company: companyId, p_kind: k, p_rows: res.out, p_branch: importBranchId()}); if (r.error) throw new Error(r.error.message);
+      let r = await sb.rpc('replace_sales_purchases', {p_company: companyId, p_kind: k, p_rows: res.out, p_branch: importBranchId()});
+      if (r.error && /product|not-null|null value|violates/i.test(String(r.error.message))) {
+        /* المنتج عمود اختياري: لو القاعدة رفضت الفاضي نكتب بديل واضح بدل ما نقف */
+        const rows2 = res.out.map(function(x){ return Object.assign({}, x, {p: x.p || 'غير محدد'}); });
+        r = await sb.rpc('replace_sales_purchases', {p_company: companyId, p_kind: k, p_rows: rows2, p_branch: importBranchId()});
+      }
+      if (r.error) throw new Error(r.error.message);
       data = r.data || {};
       text = 'تم تحديث ' + KIND_AR[k] + ': اتمسح ' + (data.deleted || 0) + ' واتضاف ' + (data.inserted || 0) + ' سطر';
       try { await markManual(k); } catch (e) {}
+      try { saveManualSource(k, (lastFile && lastFile.name) || '', res.out.length); } catch (e) {}
     } else if (oblMode) {
       const r = await sb.rpc('replace_obligations', {p_company: companyId, p_rows: res.out, p_branch: importBranchId()}); if (r.error) throw new Error(r.error.message); data = r.data;
       text = 'تم تحديث المستحقات: اتمسح ' + data.deleted + ' واتضاف ' + data.inserted;
       try { await markManual('obl'); } catch (e) {}
+      try { saveManualSource('obl', (lastFile && lastFile.name) || '', res.out.length); } catch (e) {}
     } else {
       const replace = modeNow() === 'replace', seen = {}, occ = {}, rows = [];
       for (const r of res.out) {
@@ -3682,9 +3877,10 @@ async function mapUpload(){
       const r = await sb.rpc('replace_period', {p_company: companyId, p_from: from, p_to: to, p_rows: rows, p_replace: replace, p_branch: importBranchId()}); if (r.error) throw new Error(r.error.message); data = r.data;
       text = 'تم التحديث: اتمسح ' + data.deleted + '، واتضاف أو اتحدّث ' + data.inserted + ' حركة';
       try { await markManual('tx'); } catch (e) {}
+      try { saveManualSource('tx', (lastFile && lastFile.name) || '', res.out.length); } catch (e) {}
     }
     msg.className = 'text-sm font-bold text-emerald-600'; msg.textContent = text;
-    try { const mm = curMap(); mm._order = $('dateOrder').value; localStorage.setItem(mapKey, JSON.stringify(mm)); } catch (e) {}
+    try { const mm = curMap(); mm._order = $('dateOrder').value; mm._dir = txDir; localStorage.setItem(mapKey, JSON.stringify(mm)); } catch (e) {}
     mapCancel(); load();
   } catch (e) { problem(msg, branchErrMsg(e.message)); $('mapGo').disabled = false; }
 }
@@ -3701,8 +3897,8 @@ async function srcPreview(){
   try {
     const sheet = $('srcSheet').value.trim(), j = await callSync({action: 'preview', url: url, sheet: sheet});
     if (!j.rows || j.rows.length < 2) throw new Error('SHEET_NO_ROWS');
-    mapRows = j.rows; mapSource = {url: url, sheet: sheet}; msg.textContent = (j.sheets && j.sheets.length > 1) ? 'الصفحات في الملف: ' + j.sheets.join('، ') + (sheet ? '' : ' (اتقرت أول صفحة)') : '';
-    const gk = guessKind(mapRows[0]); $('fileKind').value = ($('srcKind').value === 'tx' && gk !== 'tx') ? gk : $('srcKind').value; openMapper(); $('mapGo').textContent = 'حفظ وربط الشيت';
+    mapRows = j.rows; mapSource = {url: url, sheet: sheet}; mapHeadRow = 0; mapFromXl = false; msg.textContent = (j.sheets && j.sheets.length > 1) ? 'الصفحات في الملف: ' + j.sheets.join('، ') + (sheet ? '' : ' (اتقرت أول صفحة)') : '';
+    const gk = guessKind(headRow()); $('fileKind').value = ($('srcKind').value === 'tx' && gk !== 'tx') ? gk : $('srcKind').value; openMapper(); $('mapGo').textContent = 'حفظ وربط الشيت';
   } catch (e) { problem(msg, e.message); }
 }
 async function saveSource(){
@@ -3710,7 +3906,7 @@ async function saveSource(){
   const msg = $('msg');
   msg.className = 'text-sm font-bold text-slate-500'; msg.textContent = 'جاري ربط الشيت...'; $('mapGo').disabled = true;
   try {
-    const F = fieldsNow(), head = mapRows[0].map(h => String(h).trim()), m = curMap(), names = {};
+    const F = fieldsNow(), head = headRow().map(h => String(h).trim()), m = curMap(), names = {};
     F.forEach(([k]) => { names[k] = m[k] >= 0 ? head[m[k]] : null; });
     Object.keys(names).forEach(k => {
       if (names[k] === '') throw new Error('SHEET_HEADER_EMPTY');
@@ -3719,11 +3915,12 @@ async function saveSource(){
     if (mapSource.sheet) names._sheet = mapSource.sheet;
     const mode = kindNow() === 'tx' ? modeNow() : 'replace';
     const dups = srcRows.filter(x => x.kind === kindNow());
-    const ins = await sb.from('data_sources').insert({company_id: companyId, kind: kindNow(), url: mapSource.url, mapping: names, date_order: $('dateOrder').value, def_kind: $('defKind').value, mode: mode, branch_id: ($('srcBranch') && $('srcBranch').value) ? $('srcBranch').value : null}).select().single();
+    const brPick = (mapFromXl && $('xlBranch')) ? ($('xlBranch').value || null) : (($('srcBranch') && $('srcBranch').value) || null);
+    const ins = await sb.from('data_sources').insert({company_id: companyId, kind: kindNow(), url: mapSource.url, mapping: names, date_order: $('dateOrder').value, def_kind: $('defKind').value, mode: mode, branch_id: brPick}).select().single();
     if (ins.error) throw new Error(ins.error.message);
     for (const d of dups) await sb.from('data_sources').delete().eq('id', d.id);
     let note = '';
-    try { const j = await callSync({action: 'sync', source_id: ins.data.id, branch_id: ($('srcBranch') && $('srcBranch').value) || null}); note = ' وأول تحديث تم (' + j.rows + ' صف).'; } catch (e) { note = ' (أول تحديث فشل، شوف الحالة تحت)'; }
+    try { const j = await callSync({action: 'sync', source_id: ins.data.id, branch_id: brPick}); note = ' وأول تحديث تم (' + j.rows + ' صف).'; } catch (e) { note = ' (أول تحديث فشل، شوف الحالة تحت)'; }
     msg.className = 'text-sm font-bold text-emerald-600'; msg.textContent = 'تم ربط الشيت. من دلوقتي بيتحدّث لوحده.' + note;
     $('srcUrl').value = ''; mapCancel(); load();
   } catch (e) { problem(msg, e.message); $('mapGo').disabled = false; }
@@ -3841,6 +4038,124 @@ async function resumeSource(kind){
     s.enabled = true; await callSync({action: 'sync_all'}); await load();
   } catch (e) { problem($('srcMsg'), e.message); renderManualLine(); }
 }
+/* ===== الملفات المرفوعة: مصدر بلقطة + زرار تحديث ===== */
+let MANUAL_FILES = {}, pendingRefresh = null, mapFromXl = false;
+function manualSrcKey(){ return 'tdq_manual_src:' + (companyId || ''); }
+function getManualSrc(){ try { return JSON.parse(localStorage.getItem(manualSrcKey()) || '{}') || {}; } catch (e) { return {}; } }
+function setManualSrc(o){ try { localStorage.setItem(manualSrcKey(), JSON.stringify(o || {})); } catch (e) {} }
+function saveManualSource(kind, name, rows){
+  if (!kind) return;
+  let names = null;
+  try { const map = curMap(); names = {}; const head = headRow().map(function(h){ return String(h).trim(); }); fieldsNow().forEach(function(f){ const i = map[f[0]]; names[f[0]] = (i >= 0 && head[i] !== undefined) ? head[i] : null; }); } catch (e) { names = null; }
+  const o = getManualSrc();
+  o[kind] = {name: name || ((o[kind] && o[kind].name) || ''), at: new Date().toISOString(), rows: Number(rows) || 0, names: names, headRow: mapHeadRow, dir: txDir, order: (($('dateOrder') || {}).value) || 'dmy', mode: (kind === 'tx' ? modeNow() : 'replace')};
+  setManualSrc(o);
+}
+function manualSrcList(){
+  const o = getManualSrc();
+  return Object.keys(o).filter(function(k){ return o[k] && o[k].at; }).map(function(k){ const x = o[k]; return {kind: k, name: x.name || 'ملف مرفوع', at: x.at, rows: Number(x.rows) || 0}; });
+}
+function renderManualSources(ul){
+  const list = manualSrcList(); if (!ul || !list.length) return;
+  list.forEach(function(x){
+    const li = document.createElement('li'); li.className = 'sheetmini';
+    const top = document.createElement('div'); top.className = 'top';
+    const t = document.createElement('b'); t.textContent = (KIND_LABEL[x.kind] || x.kind) + ' — ملف مرفوع';
+    const chip = document.createElement('span'); chip.className = 'chip chip-warn'; chip.style.height = '22px'; chip.style.fontSize = '10px';
+    chip.textContent = 'لقطة';
+    top.append(t, chip);
+    const u = document.createElement('div'); u.className = 'u'; u.textContent = x.name;
+    const d = document.createElement('div'); d.className = 'micro muted'; d.style.marginTop = '2px';
+    d.textContent = 'آخر تحديث ' + new Date(x.at).toLocaleString('ar-EG') + (x.rows ? ' · ' + x.rows + ' صف' : '');
+    const btns = document.createElement('div'); btns.style.display = 'flex'; btns.style.gap = '6px'; btns.style.marginTop = '8px';
+    const rf = document.createElement('button'); rf.type = 'button'; rf.className = 'btn-sm2 btn-brand'; rf.style.height = '28px'; rf.style.fontSize = '10.5px';
+    rf.textContent = 'تحديث الملف'; rf.onclick = function(){ manualRefresh(x.kind); };
+    const del = document.createElement('button'); del.type = 'button'; del.className = 'btn-sm2 btn-quiet'; del.style.height = '28px'; del.style.fontSize = '10.5px';
+    del.textContent = 'إزالة'; del.onclick = function(){ const o = getManualSrc(); delete o[x.kind]; setManualSrc(o); renderSrcListOnly(); };
+    btns.append(rf, del);
+    li.append(top, u, d, btns); ul.appendChild(li);
+  });
+}
+function manualRefresh(kind){
+  const f = MANUAL_FILES[kind];
+  if (f) { runManualFile(f, kind, true); return; }
+  pendingRefresh = kind;
+  const inp = $('file'); if (!inp) return;
+  const m = $('msg'); if (m) { m.className = 'text-sm font-bold text-slate-500'; m.textContent = 'اختار نفس الملف (' + ((getManualSrc()[kind] || {}).name || '') + ') عشان نقراه تاني بنفس ربط الأعمدة.'; }
+  try { inp.value = ''; inp.click(); } catch (e) {}
+}
+function nameToIndex(head, names){
+  const m = {};
+  if (!names) return m;
+  Object.keys(names).forEach(function(k){
+    const nm = names[k]; if (!nm) { m[k] = -1; return; }
+    m[k] = head.findIndex(function(h){ return String(h).trim() === String(nm).trim(); });
+  });
+  return m;
+}
+async function runManualFile(f, kind, isRefresh){
+  const msg = $('msg');
+  msg.className = 'text-sm font-bold text-slate-500'; msg.textContent = 'جاري قراءة الملف...';
+  try {
+    if (f.size > 30000000) throw new Error('الملف كبير جداً (الحد 30 ميجا) — قسّمه على ملفين وارفعهم واحد ورا التاني.');
+    mapRows = await readRows(f);
+    if (mapRows.length < 2) throw new Error('Excel sheet is empty');
+    const saved = getManualSrc()[kind] || {};
+    mapHeadRow = (saved.headRow !== undefined && Number(saved.headRow) < mapRows.length) ? Number(saved.headRow) : detectHeaderRow(mapRows);
+    txDir = saved.dir || 'auto';
+    mapSource = null; $('fileKind').value = kind;
+    lastFile = f; MANUAL_FILES[kind] = f;
+    openMapper();
+    if (saved.names) {
+      const head = headRow(), idx = nameToIndex(head, saved.names), F = fieldsNow();
+      F.forEach(function(f2){ const i = idx[f2[0]]; if (i !== undefined && i >= 0 && i < head.length) $('map_' + f2[0]).value = String(i); });
+      if (saved.order && $('dateOrder')) $('dateOrder').value = saved.order;
+      if (saved.dir && $('txDir')) { $('txDir').value = saved.dir; txDir = saved.dir; }
+      renderPreview();
+      $('mapGo').textContent = 'تحديث الملف';
+    }
+    msg.className = 'text-sm font-bold text-slate-500';
+    msg.textContent = isRefresh ? 'قرينا الملف تاني بنفس ربط الأعمدة — راجع الأرقام واضغط «تحديث الملف».' : 'راجع الأعمدة واضغط «رفع».';
+  } catch (e) { problem(msg, e.message); }
+}
+/* ===== لينك Excel على OneDrive / SharePoint: نفس مسار المزامنة بتاع جوجل شيت ===== */
+function xlDirectUrl(u){
+  const t = String(u || '').trim();
+  if (!t) return '';
+  if (/docs\.google\.com\/spreadsheets/i.test(t)) return t;
+  if (/1drv\.ms|onedrive\.live\.com|sharepoint\.com|onedrive\.com/i.test(t)) {
+    if (/[?&]download=1/.test(t)) return t;
+    return t + (t.indexOf('?') >= 0 ? '&' : '?') + 'download=1';
+  }
+  return t;
+}
+async function xlLinkSave(){
+  if (DEMO) { demoNotice(); return; }
+  const msg = $('xlMsg'), kind = ($('xlKind') || {}).value || 'tx', url = xlDirectUrl(($('xlUrl') || {}).value);
+  if (!url) { msg.className = 'msgbox'; msg.textContent = 'الصق لينك الملف الأول.'; return; }
+  msg.className = 'msgbox'; msg.textContent = 'جاري قراءة الملف من OneDrive...';
+  try {
+    const j = await callSync({action: 'preview', url: url, sheet: ''});
+    if (!j.rows || j.rows.length < 2) throw new Error('SHEET_NO_ROWS');
+    mapRows = j.rows; mapSource = {url: url, sheet: ''}; mapHeadRow = 0; txDir = 'auto'; mapFromXl = true;
+    $('fileKind').value = kind; openMapper(); $('mapGo').textContent = 'حفظ وربط الشيت';
+    msg.className = 'msgbox'; msg.textContent = 'قرينا الملف. راجع الأعمدة في المعالج واضغط «حفظ وربط الشيت» — بعد كده بيتحدّث لوحده زي جوجل شيت.';
+  } catch (e) {
+    const t = String((e && e.message) || e);
+    msg.className = 'msgbox';
+    msg.textContent = /login_required|unauthenticated|accessDenied|itemNotFound|401|403|404/i.test(t)
+      ? 'مش قادرين نقرا الملف. اتأكد إن المشاركة في OneDrive على «أي حد معاه اللينك» (Anyone with the link) وإن اللينك مظبوط.'
+      : ('مش قادرين نقرا الملف: ' + t.slice(0, 160));
+  }
+}
+function xlBranchFill(){
+  const sel = $('xlBranch'); if (!sel) return;
+  const list = branchOptionsList(), cur = sel.value;
+  sel.textContent = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'كل الفروع (الرئيسي)'; sel.appendChild(o0);
+  list.forEach(function(b){ const o = document.createElement('option'); o.value = b.id; o.textContent = (b.code ? b.code + ' — ' : '') + b.name; sel.appendChild(o); });
+  sel.value = (cur && list.some(function(b){ return b.id === cur; })) ? cur : (branchId || '');
+}
 function renderManualLine(){
   const box = $('manualSrcBox'); if (!box) return;
   const m = getManual(), keys = Object.keys(m).filter(k => m[k]);
@@ -3887,6 +4202,7 @@ function renderSrcListOnly(){
     const del = document.createElement('button'); del.type = 'button'; del.className = 'btn-sm2 btn-quiet'; del.style.marginTop = '8px'; del.style.height = '28px'; del.style.fontSize = '10.5px'; del.textContent = 'فصل الشيت'; del.onclick = () => srcDel(x.id);
     li.appendChild(del); ul.appendChild(li);
   });
+  try { renderManualSources(ul); } catch (e) {}
 }
 function renderSrcStatus(){
   setTimeout(updateHero, 0);
@@ -3922,6 +4238,7 @@ function renderSrcStatus(){
   const top = $('srcChipTop');
   if (top) top.textContent = srcRows.length ? (srcRows.length + ' مربوطة') : 'مفيش ربط';
   renderManualLine();
+  try { xlBranchFill(); } catch (e) {}
   renderAcctSummary();
 }
 async function autoSync(){
@@ -5179,9 +5496,10 @@ function renderMonthsView(){
   tr.appendChild(mkTd((T.cash > 0 ? '+' : '') + fmt(T.cash)));
   foot.appendChild(tr);
   const note = $('monthsNote');
+  const purNote = (!DEMO && PUR_COGS && PUR_COGS.addedTotal) ? ' · تكلفة الشهور اللي مفيهاش «تكلفة الوحدة» في شيت المبيعات محسوبة من شيت المشتريات (' + fmt(PUR_COGS.addedTotal) + ' ' + curSym() + ').' : '';
   if (note) note.textContent = DEMO
     ? 'الربح = المبيعات − تكلفة البضاعة − مصاريف التشغيل، وربح الشهر الحالي هو رقم كارت «صافي الربح لحد دلوقتي». صافي حركة الكاش = كل اللي دخل وخرج في الشهر، وفيه قسط التمويل اللي مش داخل في الربح، عشان كده بيختلف عنه.'
-    : 'مجموع عمود الربح = كارت «صافي الربح لحد دلوقتي» (' + ((T.profit > 0 ? '+' : '') + fmt(T.profit) + ' ' + curSym()) + '). صافي حركة الكاش = كل اللي دخل وخرج في الشهر من غير أي استثناء.';
+    : 'مجموع عمود الربح = كارت «صافي الربح لحد دلوقتي» (' + ((T.profit > 0 ? '+' : '') + fmt(T.profit) + ' ' + curSym()) + '). صافي حركة الكاش = كل اللي دخل وخرج في الشهر من غير أي استثناء.' + purNote;
 }
 function openMonths(){
   const v = $('monthsView'); if (!v) return;
