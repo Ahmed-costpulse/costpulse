@@ -3057,9 +3057,13 @@ function detectHeaderRow(rows){
 }
 function headRow(){ return mapRows[mapHeadRow] || []; }
 function bodyRows(){ return mapRows.slice(mapHeadRow + 1); }
+function srcRowNo(i){
+  const n = (readRows.meta && readRows.meta.rowNums && readRows.meta.rowNums[i]);
+  return (n === undefined || n === null) ? (i + 1) : n;
+}
 function headRowLabel(i){
   const cells = rowCells(mapRows[i]).slice(0, 3).map(function(c){ return String(c).slice(0, 18); });
-  return 'صف ' + (i + 1) + (cells.length ? ' — ' + cells.join(' · ') : ' (فاضي)');
+  return 'صف ' + srcRowNo(i) + (cells.length ? ' — ' + cells.join(' · ') : ' (فاضي)');
 }
 function fillHeadRowSel(){
   const sel = $('headRowSel'); if (!sel) return;
@@ -3068,7 +3072,7 @@ function fillHeadRowSel(){
   for (let i = 0; i < lim; i++) { const o = document.createElement('option'); o.value = String(i); o.textContent = headRowLabel(i); sel.appendChild(o); }
   sel.value = String(mapHeadRow);
   const hint = $('headRowHint');
-  if (hint) hint.textContent = mapHeadRow ? ('اتجاهلنا أول ' + mapHeadRow + ' صف قبل العناوين.') : 'العناوين في أول صف.';
+  if (hint) hint.textContent = mapHeadRow ? ('العناوين في صف ' + srcRowNo(mapHeadRow) + ' من الملف — اللي قبله اتجاهل.') : ('العناوين في صف ' + srcRowNo(0) + ' من الملف.');
 }
 function headRowChange(){
   mapHeadRow = Number(($('headRowSel') || {}).value) || 0;
@@ -3521,8 +3525,11 @@ async function readRows(f){
   const pick = (mapTabPick && names.indexOf(mapTabPick) >= 0) ? mapTabPick : names[0];
   const ws = wb.Sheets[pick];
   if (!ws) throw new Error('Excel sheet is empty');
-  readRows.meta = {names: names, used: pick};
-  return XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: ''}).filter(r => r.some(c => String(c).trim() !== ''));
+  const allRows = XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: ''});
+  const kept = [], nums = [];
+  allRows.forEach(function(r, i){ if (r.some(function(c){ return String(c).trim() !== ''; })) { kept.push(r); nums.push(i + 1); } });
+  readRows.meta = {names: names, used: pick, rowNums: nums};
+  return kept;
 }
 function showTabPicker(){
   const meta = readRows.meta || {names: [], used: ''};
@@ -3654,12 +3661,17 @@ function curMap(){ const m = {}; fieldsNow().forEach(([k]) => { m[k] = Number($(
 const OBL_KIND_OK = ['عميل', 'مورد', 'لينا', 'علينا', 'ضريبة', 'التزام', 'receivable', 'payable', 'tax', 'upcoming'];
 const OBL_ST_OK = ['مفتوح', 'مدفوع', 'open', 'paid'];
 const TX_TYPE_OK = ['دخل', 'إيداع', 'ايداع', 'داخل', 'وارد', 'إيراد', 'ايراد', 'دائن', 'income', 'مصروف', 'مدين', 'سحب', 'خارج', 'صادر', 'expense'];
+function cellRaw(r, m, k){ return (m[k] === undefined || m[k] < 0) ? '' : r[m[k]]; }
+function dateCellText(v, ord){
+  if (v instanceof Date) return toDate(v, ord) || '';
+  return String(v === undefined || v === null ? '' : v).trim();
+}
 function validateRow(kind, r, m){
   const g = k => (m[k] === undefined || m[k] < 0) ? '' : String(r[m[k]] === undefined || r[m[k]] === null ? '' : r[m[k]]).trim();
   const err = [];
   const dOrd = ($('dateOrder') && $('dateOrder').value) || 'dmy';
   const dKeys = (kind === 'tx') ? ['date'] : ['d', 'due'];
-  dKeys.forEach(function(dk){ const raw = g(dk); if (raw && !toDate(raw, dOrd)) err.push({field: 'التاريخ', value: raw, allowed: 'التاريخ ده مش موجود في التقويم — اكتبه صح (يوم/شهر/سنة)'}); });
+  /* التاريخ ما يوقفش الملف: الصف اللي تاريخه مش مقروء بيتخطى لوحده، والباقي بينزل */
   if (kind === 'obl') {
     const kv = g('kind');
     const cashWord = /^(دخل|مصروف|إيداع|ايداع|سحب|وارد|صادر|إيراد|ايراد|income|expense)$/i.test(kv);
@@ -3694,12 +3706,18 @@ function normPur(r, m, order){
   return {d: d, s: sp, p: p, q: q, u: u, pay: pay, br: brv};
 }
 function collectRows(){
-  const m = curMap(), order = $('dateOrder').value, kind = kindNow(), out = []; let bad = 0; const invalid = [];
+  const m = curMap(), order = $('dateOrder').value, kind = kindNow(), out = []; let bad = 0; const invalid = [], skipped = [];
   bodyRows().forEach((r, i) => {
-    const rowno = mapHeadRow + i + 2;
+    const rowno = srcRowNo(mapHeadRow + 1 + i);
     if (r.some(c => /^\s*مثال/.test(String(c)))) return;
     const v = validateRow(kind, r, m);
     if (v.err.length) { invalid.push({row: rowno, err: v.err}); return; }
+    const dk0 = (kind === 'tx') ? 'date' : 'd';
+    const dcell = cellRaw(r, m, dk0);
+    if (dcell !== '' && dcell !== null && dcell !== undefined && !toDate(dcell, order)) {
+      bad++; skipped.push({row: rowno, why: 'التاريخ «' + (dateCellText(dcell, order) || String(dcell).slice(0, 18)) + '» مش مقروء — الصف اتخطى والباقي نزل'});
+      return;
+    }
     const brv = (m.br !== undefined && m.br >= 0) ? String(r[m.br] === undefined || r[m.br] === null ? '' : r[m.br]).trim() : '';
     if (brv && !branchByCode(brv)) { invalid.push({row: rowno, err: [{field: 'الفرع', value: brv, allowed: 'الفرع ده مش موجود. المتاح: ' + branchCodeList()}]}); return; }
     let n;
@@ -3710,7 +3728,7 @@ function collectRows(){
     else n = normRow(r, m, order, txDir);
     if (n) out.push(n); else bad++;
   });
-  return {out: out, bad: bad, invalid: invalid};
+  return {out: out, bad: bad, invalid: invalid, skipped: skipped};
 }
 function txDirNeeded(){
   if (kindNow() !== 'tx') return false;
@@ -3768,6 +3786,10 @@ function renderPreview(){
     if (inv.length > 3) { const d = document.createElement('div'); d.className = 'text-[11px] font-bold text-rose-700 mt-1'; d.textContent = 'و' + (inv.length - 3) + ' صف كمان.'; st.appendChild(d); }
   } else {
     st.textContent = 'صفوف صالحة: ' + res.out.length + (res.bad ? ' | هتتخطى: ' + res.bad : '') + (unk ? ' | تصنيفها "أخرى": ' + unk : '') + (res.out.length ? ' (المعاينة: أول 5 صفوف)' : '');
+    if (res.skipped && res.skipped.length) {
+      res.skipped.slice(0, 3).forEach(function(x){ const d = document.createElement('div'); d.className = 'text-[11px] font-bold text-amber-700 mt-1'; d.textContent = 'صف ' + x.row + ': ' + x.why; st.appendChild(d); });
+      if (res.skipped.length > 3) { const d = document.createElement('div'); d.className = 'text-[11px] font-bold text-amber-700 mt-1'; d.textContent = 'و' + (res.skipped.length - 3) + ' صف كمان بنفس السبب.'; st.appendChild(d); }
+    }
   }
   $('mapGo').disabled = !res.out.length || inv.length > 0; refreshImpact();
 }
@@ -5402,7 +5424,10 @@ function tplDownloadXlsx(){
     const ix = head.findIndex(h => String(h).trim() === nm);
     if (ix >= 0) specs.push({col: XLSX.utils.encode_col(ix), first: 2, last: 20000, list: dd[nm], title: nm});
   });
-  if (specs.length) { try { bytes = tplAddLists(bytes, specs); } catch (e) {} }
+  if (specs.length) {
+    try { bytes = tplAddLists(bytes, specs); }
+    catch (e) { console.error('TPL_DD_FAIL', e && e.message, specs.map(function(s){ return s.title; }).join(',')); }
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
   a.download = t[0] + '.xlsx'; document.body.appendChild(a); a.click(); a.remove();
