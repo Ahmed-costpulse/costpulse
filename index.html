@@ -3890,7 +3890,9 @@ async function mapUpload(){
   try {
     let data, text;
     if (kindNow() === 'inv') {
-      const r = await sb.rpc('replace_inventory', {p_company: companyId, p_rows: res.out, p_branch: importBranchId()}); if (r.error) throw new Error(r.error.message); data = r.data;
+      const brNow = importBranchId();
+      await clearMovedBranch('inv', brNow, null, null);
+      const r = await sb.rpc('replace_inventory', {p_company: companyId, p_rows: res.out, p_branch: brNow}); if (r.error) throw new Error(r.error.message); data = r.data;
       const typed = res.out.filter(x => x.t);
       const ITEM_TYPE_DB = {'إنتاجي': 'finished', 'خام': 'raw', 'finished': 'finished', 'raw': 'raw'};
       const typeFail = [];
@@ -3904,24 +3906,30 @@ async function mapUpload(){
       try { saveManualSource('inv', (lastFile && lastFile.name) || '', res.out.length); } catch (e) {}
       if (typeFail.length) throw new Error('الأصناف اتحفظت، لكن نوع ' + typeFail.length + ' صنف مش اتحفظ: ' + typeFail.join('، ') + ' — جرّب ترفع الملف تاني.');
       try { await markManual('inv'); } catch (e) {}
+      try { rememberBranch('inv', brNow, null, null); } catch (e) {}
     } else if (kindNow() === 'sales' || kindNow() === 'purchases') {
-      const k = kindNow();
-      let r = await sb.rpc('replace_sales_purchases', {p_company: companyId, p_kind: k, p_rows: res.out, p_branch: importBranchId()});
+      const k = kindNow(), brNow = importBranchId();
+      await clearMovedBranch(k, brNow, null, null);
+      let r = await sb.rpc('replace_sales_purchases', {p_company: companyId, p_kind: k, p_rows: res.out, p_branch: brNow});
       if (r.error && /product|not-null|null value|violates/i.test(String(r.error.message))) {
         /* المنتج عمود اختياري: لو القاعدة رفضت الفاضي نكتب بديل واضح بدل ما نقف */
         const rows2 = res.out.map(function(x){ return Object.assign({}, x, {p: x.p || 'غير محدد'}); });
-        r = await sb.rpc('replace_sales_purchases', {p_company: companyId, p_kind: k, p_rows: rows2, p_branch: importBranchId()});
+        r = await sb.rpc('replace_sales_purchases', {p_company: companyId, p_kind: k, p_rows: rows2, p_branch: brNow});
       }
       if (r.error) throw new Error(r.error.message);
       data = r.data || {};
       text = 'تم تحديث ' + KIND_AR[k] + ': اتمسح ' + (data.deleted || 0) + ' واتضاف ' + (data.inserted || 0) + ' سطر';
       try { await markManual(k); } catch (e) {}
       try { saveManualSource(k, (lastFile && lastFile.name) || '', res.out.length); } catch (e) {}
+      try { rememberBranch(k, brNow, null, null); } catch (e) {}
     } else if (oblMode) {
-      const r = await sb.rpc('replace_obligations', {p_company: companyId, p_rows: res.out, p_branch: importBranchId()}); if (r.error) throw new Error(r.error.message); data = r.data;
+      const brNow = importBranchId();
+      await clearMovedBranch('obl', brNow, null, null);
+      const r = await sb.rpc('replace_obligations', {p_company: companyId, p_rows: res.out, p_branch: brNow}); if (r.error) throw new Error(r.error.message); data = r.data;
       text = 'تم تحديث المستحقات: اتمسح ' + data.deleted + ' واتضاف ' + data.inserted;
       try { await markManual('obl'); } catch (e) {}
       try { saveManualSource('obl', (lastFile && lastFile.name) || '', res.out.length); } catch (e) {}
+      try { rememberBranch('obl', brNow, null, null); } catch (e) {}
     } else {
       const replace = modeNow() === 'replace', seen = {}, occ = {}, rows = [];
       for (const r of res.out) {
@@ -3932,10 +3940,13 @@ async function mapUpload(){
         rows.push({d: r.date, s: r.desc, a: a, t: a < 0 ? 'Expense' : 'Income', c: r.cat || 'Uncategorized', r: ref, br: r.br || ''});
       }
       const ds = rows.map(x => x.d).sort(), from = ds[0], to = ds[ds.length - 1];
-      const r = await sb.rpc('replace_period', {p_company: companyId, p_from: from, p_to: to, p_rows: rows, p_replace: replace, p_branch: importBranchId()}); if (r.error) throw new Error(r.error.message); data = r.data;
-      text = 'تم التحديث: اتمسح ' + data.deleted + '، واتضاف أو اتحدّث ' + data.inserted + ' حركة';
+      const brNow = importBranchId();
+      const moved = await clearMovedBranch('tx', brNow, from, to);
+      const r = await sb.rpc('replace_period', {p_company: companyId, p_from: from, p_to: to, p_rows: rows, p_replace: replace, p_branch: brNow}); if (r.error) throw new Error(r.error.message); data = r.data;
+      text = 'تم التحديث: اتمسح ' + data.deleted + '، واتضاف أو اتحدّث ' + data.inserted + ' حركة' + (moved ? ' (وامسح ' + moved + ' حركة كانت على الفرع القديم)' : '');
       try { await markManual('tx'); } catch (e) {}
       try { saveManualSource('tx', (lastFile && lastFile.name) || '', res.out.length); } catch (e) {}
+      try { rememberBranch('tx', brNow, from, to); } catch (e) {}
     }
     msg.className = 'text-sm font-bold text-emerald-600'; msg.textContent = text;
     try { const mm = curMap(); mm._order = $('dateOrder').value; mm._dir = txDir; localStorage.setItem(mapKey, JSON.stringify(mm)); } catch (e) {}
@@ -4043,6 +4054,7 @@ function srcBranchFill(){
   const sel = $('srcBranch'); if (!sel) return;
   const list = branchOptionsList(); if (!list.length) return;
   const cur = sel.value; sel.textContent = '';
+  const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'كل الفروع (الرئيسي)'; sel.appendChild(o0);
   list.forEach(function(b){ const o = document.createElement('option'); o.value = b.id; o.textContent = (b.code ? b.code + ' — ' : '') + b.name; sel.appendChild(o); });
   sel.value = (cur && list.some(function(b){ return b.id === cur; })) ? cur : (branchId || (list.find(function(b){ return b.is_main; }) || {}).id || list[0].id);
 }
@@ -4115,7 +4127,7 @@ async function slotLinkSave(kind){
     });
     slotSay(kind, 'جاري ربط الشيت...', '');
     const dups = srcRows.filter(x => x.kind === kind);
-    const ins = await sb.from('data_sources').insert({company_id: companyId, kind: kind, url: url, mapping: names, date_order: ($('dateOrder') || {}).value || 'dmy', def_kind: ($('defKind') || {}).value || 'upcoming', mode: 'replace'}).select().single();
+    const ins = await sb.from('data_sources').insert({company_id: companyId, kind: kind, url: url, mapping: names, date_order: ($('dateOrder') || {}).value || 'dmy', def_kind: ($('defKind') || {}).value || 'upcoming', mode: 'replace', branch_id: (($('srcBranch') && $('srcBranch').value) || null)}).select().single();
     if (ins.error) throw new Error(ins.error.message);
     for (const d of dups) await sb.from('data_sources').delete().eq('id', d.id);
     inp.value = '';
@@ -4153,6 +4165,29 @@ let MANUAL_FILES = {}, pendingRefresh = null, mapFromXl = false;
 function manualSrcKey(){ return 'tdq_manual_src:' + (companyId || ''); }
 function getManualSrc(){ try { return JSON.parse(localStorage.getItem(manualSrcKey()) || '{}') || {}; } catch (e) { return {}; } }
 function setManualSrc(o){ try { localStorage.setItem(manualSrcKey(), JSON.stringify(o || {})); } catch (e) {} }
+/* لو الملف ده كان اترفع قبل كده على فرع تاني، امسح صفوف الفرع القديم الأول عشان مايتكررش */
+function rememberBranch(kind, br, from, to){
+  const o = getManualSrc(); if (!o || !o[kind]) return;
+  o[kind].br = br || null; o[kind].from = from || null; o[kind].to = to || null; setManualSrc(o);
+}
+async function clearMovedBranch(kind, brNow, from, to){
+  const prev = (getManualSrc() || {})[kind] || {};
+  if (prev.br === undefined) return 0;
+  const oldBr = prev.br || null;
+  if ((oldBr || '') === (brNow || '')) return 0;
+  const TBL = {tx: 'transactions', sales: 'sales', purchases: 'purchases', obl: 'obligations', inv: 'inventory_items'}[kind];
+  const DATE = {tx: 'tx_date', sales: 'sale_date', purchases: 'purchase_date'}[kind];
+  if (!TBL) return 0;
+  try {
+    let q = sb.from(TBL).delete({count: 'exact'}).eq('company_id', companyId);
+    q = oldBr ? q.eq('branch_id', oldBr) : q.is('branch_id', null);
+    const f = from || prev.from, t = to || prev.to;
+    if (DATE && f && t) q = q.gte(DATE, f).lte(DATE, t);
+    const r = await q;
+    if (r.error) return 0;
+    return Number(r.count || 0);
+  } catch (e) { return 0; }
+}
 function saveManualSource(kind, name, rows){
   if (!kind) return;
   let names = null;
@@ -4264,7 +4299,7 @@ function xlBranchFill(){
   sel.textContent = '';
   const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'كل الفروع (الرئيسي)'; sel.appendChild(o0);
   list.forEach(function(b){ const o = document.createElement('option'); o.value = b.id; o.textContent = (b.code ? b.code + ' — ' : '') + b.name; sel.appendChild(o); });
-  sel.value = (cur && list.some(function(b){ return b.id === cur; })) ? cur : (branchId || '');
+  sel.value = (cur && list.some(function(b){ return b.id === cur; })) ? cur : (branchId || (list.find(function(b){ return b.is_main; }) || {}).id || list[0].id || '');
 }
 function renderManualLine(){
   const box = $('manualSrcBox'); if (!box) return;
@@ -4349,6 +4384,7 @@ function renderSrcStatus(){
   if (top) top.textContent = srcRows.length ? (srcRows.length + ' مربوطة') : 'مفيش ربط';
   renderManualLine();
   try { xlBranchFill(); } catch (e) {}
+  try { srcBranchFill(); } catch (e) {}
   renderAcctSummary();
 }
 async function autoSync(){
