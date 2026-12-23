@@ -227,6 +227,13 @@ img,svg{display:block;max-width:100%}
 .price-list{position:relative;margin-top:26px;display:grid;gap:11px}
 .price-list li{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:rgba(255,255,255,.82);line-height:1.6}
 .price-list svg{flex:0 0 auto;margin-top:3px;color:#6EE7B7}
+.promax{position:relative;margin-top:24px;background:linear-gradient(135deg,#1B1B2F 0%,#2A2560 60%,#3B2FA8 100%);border-radius:var(--r5);padding:30px 34px;color:#fff;display:grid;grid-template-columns:minmax(260px,340px) 1fr;gap:30px;align-items:center;overflow:hidden;box-shadow:var(--shadow-hero)}
+.promax::before{content:"";position:absolute;inset:-40% -10% auto auto;width:460px;height:460px;background:radial-gradient(circle,rgba(110,231,183,.22),transparent 65%)}
+.promax .pm-l{position:relative}
+.promax .pt{font-size:13px;font-weight:800;color:#A9A4FF}
+.promax .price-amt b{font-size:46px}
+.promax .price-list{position:relative;margin-top:0}
+@media (max-width:900px){.promax{grid-template-columns:1fr;gap:18px}}
 .pay-card{background:var(--paper);border:1px solid var(--line);border-radius:var(--r4);padding:26px}
 .pay-card h3{font-size:16px;font-weight:800}
 .pay-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;border-bottom:1px dashed var(--line)}
@@ -307,6 +314,12 @@ body.nomotion .screen.in,body.nomotion .rise{animation:none!important}
 .tri b{display:block;font-size:14px;font-weight:800;letter-spacing:-.01em}
 .tri span{display:block;font-size:9.5px;font-weight:700;color:rgba(255,255,255,.5);margin-top:2px;white-space:nowrap}
 .tri .up{color:#6EE7B7}
+.wgrid{position:relative;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.09);display:grid;grid-template-columns:1fr 1fr 1fr}
+.wgrid>div{padding:0 10px;border-left:1px solid rgba(255,255,255,.08)}
+.wgrid>div:first-child{padding-right:0}
+.wgrid>div:nth-child(3n){border-left:0;padding-left:0}
+.wgrid b{display:block;font-size:14px;font-weight:800;letter-spacing:-.01em;white-space:nowrap}
+.wgrid span{display:block;font-size:9.5px;font-weight:700;color:rgba(255,255,255,.5);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* decision card */
 .decision{margin-top:12px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r4);padding:16px}
@@ -903,8 +916,8 @@ body{overflow-x:hidden}
 <section class="section" id="pricing"><div class="wrap">
   <div class="sec-head">
     <span class="eyebrow">السعر</span>
-    <h2>خطة واحدة، ورقم واحد في الشهر.</h2>
-    <p>من غير مستويات ومن غير مفاجآت. الدفع يدوي — InstaPay أو فودافون كاش — والاشتراك بيتفعل بعد مراجعة الدفعة.</p>
+    <h2>خطتين، ورقم واحد في الشهر.</h2>
+    <p>من غير مفاجآت. الدفع يدوي — InstaPay أو فودافون كاش — والاشتراك بيتفعل بعد مراجعة الدفعة.</p>
   </div>
   <div class="price-wrap">
     <div class="price-card">
@@ -927,6 +940,20 @@ body{overflow-x:hidden}
       <div class="pay-row"><div class="l"><span class="pay-badge" style="background:#25D366">WA</span> إرسال الإثبات</div><div class="v num">01016503763</div></div>
       <div class="pay-note">مفيش خصم تلقائي من كارت، ومفيش تجديد صامت. الدفع يدوي، والاشتراك بيتفعل يدوياً بعد مراجعة الدفعة.</div>
     </div>
+  </div>
+  <div class="promax">
+    <div class="pm-l">
+      <div class="pt">برو ماكس · شهري</div>
+      <div class="price-amt"><b class="num">2,000</b><span>ج.م / شهر</span></div>
+      <div style="position:relative;margin-top:8px;font-size:12.5px;color:rgba(255,255,255,.62);font-weight:700">أو 20,000 ج.م في السنة</div>
+      <div style="position:relative;margin-top:20px"><a class="btn btn-primary" style="width:100%;justify-content:center" href="https://wa.me/201016503763?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%D8%8C%20%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B9%D8%B1%D9%81%20%D8%AA%D9%81%D8%A7%D8%B5%D9%8A%D9%84%20%D8%A8%D8%B1%D9%88%20%D9%85%D8%A7%D9%83%D8%B3" target="_blank" rel="noopener">اطلب برو ماكس</a></div>
+    </div>
+    <ul class="price-list">
+      <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>أي تعديل في أي بند بيرجع لصاحب المنصة يعدله لك</span></li>
+      <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>أجهزة غير محدودة</span></li>
+      <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>أنشطة غير محدودة</span></li>
+      <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>فروع غير محدودة</span></li>
+    </ul>
   </div>
 </div></section>
 
@@ -1159,6 +1186,7 @@ body{overflow-x:hidden}
           <div><b class="num" id="hRun">-</b><span>العمر النقدي</span></div>
           <div><b class="num" id="hInv">-</b><span>قيمة المخزون</span></div>
         </div>
+        <div class="wgrid hidden" id="wGrid"></div>
       </div>
 
       <div class="decision">
@@ -1538,7 +1566,7 @@ body{overflow-x:hidden}
       <div class="listcard" style="margin-bottom:10px">
         <button class="lrow" type="button" id="myDevicesBtn" onclick="toggleMyDevices()">
           <span class="av">DV</span>
-          <span class="tx"><b>أجهزتي</b><span>الأجهزة اللي داخلة على حسابك — وإزالة أي جهاز مش بتستخدمه</span></span>
+          <span class="tx"><b>أجهزتي</b><span>الأجهزة اللي داخلة على حسابك — وخروج أي جهاز مش بتستخدمه</span></span>
           <span class="val"><b class="num" id="acctDevVal">—</b><span>جهاز</span></span>
           <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
         </button>
@@ -1559,14 +1587,14 @@ body{overflow-x:hidden}
           <h3>أجهزتي</h3>
           <span class="chip" id="devRuleChip">الحد حسب الخطة</span>
         </div>
-        <p class="hint" id="devRuleLine" style="margin-top:6px">كل شركة بتسمح بعدد أجهزة معتمد حسب خطتها. إزالة جهاز بتفضي مكان لجهاز جديد، والاعتماد نفسه بيتغير من دعم Tadaffuq.</p>
+        <p class="hint" id="devRuleLine" style="margin-top:6px">كل شركة بتسمح بعدد أجهزة معتمد حسب خطتها. خروج جهاز بيفضي مكان لجهاز جديد، والاعتماد نفسه بيتغير من دعم Tadaffuq.</p>
         <div id="devConfirm" class="banner warn hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px">
           <div>
             <p id="devConfirmText" style="font-size:12px;font-weight:800"></p>
             <p style="font-size:11px;margin-top:3px">هيتقفل عليه الدخول للشركة دي بس، مش كل الشركات.</p>
           </div>
           <div style="display:flex;gap:8px">
-            <button class="btn-sm2" id="devConfirmGo" type="button" onclick="confirmRemoveDevice()">إزالة</button>
+            <button class="btn-sm2" id="devConfirmGo" type="button" onclick="confirmRemoveDevice()">خروج من الجهاز ده</button>
             <button class="btn-sm2" type="button" onclick="cancelRemoveDevice()">إلغاء</button>
           </div>
         </div>
@@ -2197,6 +2225,15 @@ function showUpgradeNotice(){
   switchStatus('وصلت للحد الأقصى لعدد الأنشطة في حسابك. إضافة نشاط تاني محتاجة خطة Pro — كلّمنا على واتساب.', 'error');
 }
 
+async function ensureMainBranch(cid){
+  try {
+    const chk = await sb.from('branches').select('id').eq('company_id', cid).limit(1);
+    if (chk.error || (chk.data && chk.data.length)) return false;
+    const r = await sb.rpc('create_branch', {p_company: cid, p_name: 'الفرع الرئيسي', p_code: 'BR-01', p_city: null, p_manager: null, p_opening: 0});
+    return !r.error;
+  } catch (e) { return false; }
+}
+
 async function addBusiness(){
   if (DEMO) { demoNotice(); return; }
   const name = String(prompt('اسم النشاط (الشركة) الجديد:') || '').trim();
@@ -2215,7 +2252,7 @@ async function addBusiness(){
     memberships = mem.list;
     accountLimit = await fetchAccountLimit();
     const created = memberships.find(function(m){ return m.companyId === r.data; }) || memberships[memberships.length - 1];
-    if (created) { resetCompanyState(); applyCompany(created); await load(); switchStatus('اتعمل «' + created.name + '» واتبدّلت عليه'); }
+    if (created) { await ensureMainBranch(created.companyId); resetCompanyState(); applyCompany(created); await load(); switchStatus('اتعمل «' + created.name + '» واتبدّلت عليه'); }
     const up = $('companyUpgradeLink'); if (up) up.classList.add('hidden');
     renderCompanySwitcher();
   } catch (e) {
@@ -2874,12 +2911,7 @@ async function createCompany(){
   if (created) {
     companyId = created.companyId;
     try { localStorage.setItem('tadaffuq_company_id', created.companyId); } catch (e) {}
-    try {
-      const chk = await sb.from('branches').select('id').eq('company_id', created.companyId).limit(1);
-      if (!chk.error && (!chk.data || !chk.data.length)) {
-        await sb.rpc('create_branch', {p_company: created.companyId, p_name: 'الفرع الرئيسي', p_code: 'BR-01', p_city: null, p_manager: null, p_opening: 0});
-      }
-    } catch (e) {}
+    try { await ensureMainBranch(created.companyId); } catch (e) {}
   }
   boot();
 }
@@ -3064,6 +3096,7 @@ async function loadInner(){
   loadSources().catch(e => problem($('srcMsg'), e.message));
   renderLatestTx();
   await applyBranchKpis();
+  try { renderCardWidgets(); } catch (e) {}
 }
 
 const MAPF = [
@@ -5980,7 +6013,7 @@ function subPrice(sub){
   if (p) return sub.billing_cycle === 'annual' ? p.y : p.m;
   return Number(sub.amount_egp || 0);
 }
-const PLAN_AR = {normal: 'عادي', pro: 'Pro'};
+const PLAN_AR = {normal: 'عادي', pro: 'Pro', pro_max: 'برو ماكس'};
 const SUB_STATUS_AR = {active: 'نشط', trialing: 'تجربة', past_due: 'متأخر', canceled: 'ملغي'};
 const PROOF_AR = {whatsapp: 'واتساب', email: 'إيميل', in_app: 'من جوه المنصة', other: 'حسب تعليمات إدارة تدفق'};
 const OWNER_DASH_URL = 'https://ahmed-costpulse.github.io/tadaffuq-super-admin/';
@@ -6590,10 +6623,10 @@ function devFriendlyName(row, isCur){
 }
 function devErrAr(msg){
   var m = String(msg || '');
-  if (m.indexOf('you can only remove your own devices') >= 0) return 'الجهاز ده مش تابع لحسابك، مش هينفع تشيله.';
-  if (m.indexOf('cannot remove the device you are using') >= 0) return 'مش هينفع تشيل الجهاز اللي انت عليه دلوقتي.';
-  if (m.indexOf('this is your only approved device') >= 0) return 'ده جهازك المعتمد الوحيد في الشركة دي — لو شيلته هتقفل على نفسك.';
-  if (m.indexOf('device not found') >= 0) return 'الجهاز ده اتشال خلاص.';
+  if (m.indexOf('you can only remove your own devices') >= 0) return 'الجهاز ده مش تابع لحسابك، مش هينفع تخرجه.';
+  if (m.indexOf('cannot remove the device you are using') >= 0) return 'مش هينفع تخرج الجهاز اللي انت عليه دلوقتي.';
+  if (m.indexOf('this is your only approved device') >= 0) return 'ده جهازك المعتمد الوحيد في الشركة دي — لو خرجته هتقفل على نفسك.';
+  if (m.indexOf('device not found') >= 0) return 'الجهاز ده خرج خلاص.';
   return m || 'مش قادر أشيل الجهاز دلوقتي.';
 }
 async function loadMyDevices(){
@@ -6658,7 +6691,7 @@ async function loadMyDevices(){
           + '<span>' + nameOf(cid) + ' · ' + (isCur ? 'انت شغال منه دلوقتي · ' : '') + 'آخر ظهور ' + when + '</span></span>'
           + '<span class="val"><b style="font-size:11px">' + badge + '</b></span>'
           + (can
-              ? '<button type="button" class="btn-sm2" style="margin-inline-start:6px" data-dev="' + r.id + '" data-co="' + nameOf(cid) + '" onclick="removeMyDevice(this)">إزالة</button>'
+              ? '<button type="button" class="btn-sm2" style="margin-inline-start:6px" data-dev="' + r.id + '" data-co="' + nameOf(cid) + '" onclick="removeMyDevice(this)">خروج من الجهاز ده</button>'
               : '<span class="small muted" style="font-size:11px;margin-inline-start:6px">' + (isCur ? '' : 'مش هينفع') + '</span>')
           + '</div>';
       });
@@ -6684,7 +6717,7 @@ function removeMyDevice(btn){
   devPending = {id: id, label: label, company: comp};
   var box = document.getElementById('devConfirm');
   var txt = document.getElementById('devConfirmText');
-  if (txt) txt.textContent = 'هتشيل جهاز «' + label + '» من شركة «' + comp + '»؟';
+  if (txt) txt.textContent = 'هتخرج جهاز «' + label + '» من شركة «' + comp + '»؟';
   if (box) { box.classList.remove('hidden'); box.style.display = 'flex'; box.scrollIntoView({block: 'center'}); }
 }
 async function cancelRemoveDevice(){
@@ -6700,7 +6733,7 @@ async function confirmRemoveDevice(){
   if (go) go.disabled = false;
   if (r.error) { toast(devErrAr(r.error.message)); return; }
   await cancelRemoveDevice();
-  toast('الجهاز اتشال.');
+  toast('الجهاز خرج من الشركة دي.');
   await loadMyDevices();
 }
 
@@ -6787,6 +6820,117 @@ document.querySelectorAll('[data-spark]').forEach(function(svg){
 watchMessages();
 
 boot();
+</script>
+<script>
+/* ===== بنود كارت الرئيسية — بتتفعل من صاحب المنصة، وكل بند بياخد خانته في الكارت ===== */
+var CARD_BASE_KEYS = ['cash','profit','runway','inventory'];
+var cardWidgetKeys = null, cardWidgetFor = '', cardWidgetTier = 'base';
+var cardDataCache = null, cardDataFor = '';
+
+function cwMoney(v){ return (v===null||v===undefined||!isFinite(v)) ? '—' : ((v>0?'+':'') + fmt(v) + ' ج.م'); }
+function cwPct(v){ return (v===null||v===undefined||!isFinite(v)) ? '—' : ((v>0?'+':'') + (Math.round(v*10)/10) + '%'); }
+function cwMonths(d){ return (d && d.months) ? d.months.slice() : []; }
+function cwSalesTotal(d){ return cwMonths(d).reduce(function(a,m){ return a + Number(m.sales||0); }, 0); }
+function cwCurMonth(){ var n = new Date(); return n.getFullYear() + '-' + ('0' + (n.getMonth()+1)).slice(-2); }
+
+var CARD_CATALOG = [
+  {k:'sales', l:'المبيعات', f:function(d){ return cwMoney(cwSalesTotal(d)); }},
+  {k:'month_sales', l:'مبيعات الشهر الحالي', f:function(d){
+      var c = cwCurMonth(), m = cwMonths(d).filter(function(x){ return x.month === c; })[0];
+      return cwMoney(m ? Number(m.sales||0) : 0); }},
+  {k:'avg_invoice', l:'متوسط الفاتورة', f:function(d){
+      var n = Number(d.sales_count||0); return n > 0 ? cwMoney(cwSalesTotal(d)/n) : '—'; }},
+  {k:'receivables', l:'الذمم المدينة', f:function(d){ return cwMoney(Number(d.rec||0)); }},
+  {k:'margin', l:'هامش الربح', f:function(d){
+      var s = cwSalesTotal(d); return s > 0 ? cwPct(Number(d.profit_total||0)/s*100) : '—'; }},
+  {k:'top_expense', l:'أعلى بند مصاريف', f:function(d){
+      if (d.top_expense_amount === null || d.top_expense_amount === undefined) return '—';
+      return cwMoney(-Math.abs(Number(d.top_expense_amount))); }},
+  {k:'mom', l:'مقارنة بالشهر اللي فات', f:function(d){
+      var m = cwMonths(d); if (m.length < 2) return '—';
+      var a = Number(m[0].profit||0), b = Number(m[1].profit||0);
+      if (!b) return '—';
+      return cwPct((a-b)/Math.abs(b)*100); }},
+  {k:'payables', l:'الالتزامات اللي عليك', f:function(d){ return cwMoney(Number(d.pay||0)); }},
+  {k:'expenses', l:'المصروفات', f:function(d){
+      var o = cwMonths(d).reduce(function(a,x){ return a + Number(x.opex||0); }, 0);
+      return cwMoney(-Math.abs(o)); }},
+  {k:'tx_count', l:'عدد الحركات', f:function(d){ return fmt(Number(d.tx_count||0)); }},
+  {k:'collection_rate', l:'نسبة التحصيل', f:function(d){
+      return (d.collection_rate === null || d.collection_rate === undefined) ? '—' : cwPct(Number(d.collection_rate)); }},
+  {k:'oldest_due', l:'أقدم مديونية', f:function(d){
+      return (d.oldest_due_days === null || d.oldest_due_days === undefined) ? '—' : (fmt(Number(d.oldest_due_days)) + ' يوم'); }},
+  {k:'up30', l:'المستحق خلال 30 يوم', f:function(d){ return cwMoney(Number(d.up30||0)); }},
+  {k:'branch_revenue', l:'إيراد كل فرع', f:function(d){
+      if (d.branch_top_name) return cwMoney(Number(d.branch_top_sales||0));
+      return cwMoney(Number(d.branch_top_sales||0)); }},
+  {k:'growth', l:'نسبة النمو', f:function(d){
+      var m = cwMonths(d); if (m.length < 2) return '—';
+      var a = Number(m[0].sales||0), b = Number(m[1].sales||0);
+      if (!b) return '—';
+      return cwPct((a-b)/b*100); }},
+  {k:'tax', l:'الضريبة المستحقة', f:function(d){ return cwMoney(Number(d.tax||0)); }}
+];
+
+function cwSubLabel(it, d){
+  if (it.k === 'top_expense' && d.top_expense_cat) return it.l + ' · ' + d.top_expense_cat;
+  if (it.k === 'branch_revenue' && d.branch_top_name) return it.l + ' · ' + d.branch_top_name;
+  return it.l;
+}
+
+function renderCardWidgets(){
+  var g = document.getElementById('wGrid');
+  if (!g) return;
+  if (!companyId || DEMO) { g.classList.add('hidden'); g.innerHTML = ''; return; }
+  loadCardWidgets().catch(function(){});
+}
+
+async function loadCardWidgets(){
+  var g = document.getElementById('wGrid');
+  if (!g || !companyId) return;
+  if (cardWidgetFor !== companyId) {
+    var arr = null, tier = 'base';
+    try {
+      var r = await sb.from('companies').select('home_widgets, plan_tier').eq('id', companyId).single();
+      if (!r.error && r.data) {
+        if (Object.prototype.toString.call(r.data.home_widgets) === '[object Array]') arr = r.data.home_widgets;
+        if (r.data.plan_tier) tier = String(r.data.plan_tier);
+      }
+    } catch (e) {}
+    cardWidgetKeys = (arr && arr.length) ? arr.slice() : null;
+    cardWidgetTier = tier;
+    cardWidgetFor = companyId;
+  }
+  var keys = (cardWidgetKeys || []).filter(function(k){
+    return CARD_BASE_KEYS.indexOf(k) < 0 &&
+           CARD_CATALOG.some(function(c){ return c.k === k; }) &&
+           (cardWidgetTier === 'pro_max' || CARD_BASE_KEYS.indexOf(k) >= 0);
+  });
+  if (!keys.length) { g.classList.add('hidden'); g.innerHTML = ''; return; }
+
+  var d = null;
+  try {
+    if (cardDataFor !== companyId || !cardDataCache) {
+      var res = await sb.rpc('company_card_metrics', { p_company: companyId });
+      if (!res.error && res.data) { cardDataCache = res.data; cardDataFor = companyId; }
+    }
+    d = cardDataCache;
+  } catch (e) {}
+  if (!d) { g.classList.add('hidden'); return; }
+
+  var html = '';
+  keys.forEach(function(k){
+    var it = CARD_CATALOG.filter(function(c){ return c.k === k; })[0];
+    if (!it) return;
+    var val = '—';
+    try { val = it.f(d); } catch (e) { val = '—'; }
+    html += '<div class="wcell" data-wk="' + k + '"><b class="num">' + val + '</b><span>' + cwSubLabel(it, d) + '</span></div>';
+  });
+  if (!html) { g.classList.add('hidden'); g.innerHTML = ''; return; }
+  g.innerHTML = html;
+  g.classList.remove('hidden');
+}
+
 </script>
 </body>
 </html>
