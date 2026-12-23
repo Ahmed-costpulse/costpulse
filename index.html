@@ -6881,8 +6881,22 @@ function cwSubLabel(it, d){
 function renderCardWidgets(){
   var g = document.getElementById('wGrid');
   if (!g) return;
-  if (!companyId || DEMO) { g.classList.add('hidden'); g.innerHTML = ''; return; }
+  if (!companyId) { g.classList.add('hidden'); g.innerHTML = ''; return; }
+  if (DEMO) { renderDemoCardWidgets(g); return; }
   loadCardWidgets().catch(function(){});
+}
+
+/* العرض التجريبي: بند واحد مفعّل (المبيعات) تحت الخانات الثابتة — عرض بس، من غير أي قراءة أو كتابة على السيرفر */
+function renderDemoCardWidgets(g){
+  try {
+    var ms = (MONTHS && MONTHS.length) ? MONTHS : demoMonths();
+    var v = 0;
+    ms.forEach(function(m){ v += Number(m.sales || 0); });
+    g.innerHTML = '<div class="wcell" data-wk="sales"><b class="num">' + cwMoney(v) + '</b><span>المبيعات</span></div>';
+    g.classList.remove('hidden');
+  } catch (e) {
+    g.classList.add('hidden'); g.innerHTML = '';
+  }
 }
 
 async function loadCardWidgets(){
