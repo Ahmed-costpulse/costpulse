@@ -724,6 +724,109 @@ body{overflow-x:hidden}
 .authcard .btn-pos{background:var(--pos);color:#fff}
 .authcard .linkq{color:#A9A4FF}
 </style>
+<style id="wz-css">
+/* ===== ثروتي + الشركات — طبقة التصميم (wz) ===== */
+.tabs{grid-template-columns:repeat(7,1fr)!important}
+.tabs button{font-size:8.6px!important}
+.wz{color:#12141F}
+.wz .pills{display:flex;gap:2px;margin:2px 0 12px;padding:2px;background:#E9EDF4;border-radius:10px;overflow-x:auto;scrollbar-width:none}
+.wz .pills::-webkit-scrollbar{display:none}
+.wz .pills button{flex:1 0 auto;border:0;background:transparent;border-radius:8px;padding:6px 8px;font-family:inherit;font-size:12px;font-weight:600;color:#6E7588;cursor:pointer;white-space:nowrap;line-height:1.5}
+.wz .pills button.on{background:#fff;color:#10224B;box-shadow:0 1px 2px rgba(16,34,75,.10)}
+.wz .hcard{background:linear-gradient(180deg,#10224B 0%,#16305F 100%);border-radius:16px;padding:19px 18px 17px;color:#fff;box-shadow:0 18px 38px rgba(16,34,75,.28)}
+.wz .hcard .lbl{font-size:11px;font-weight:400;color:rgba(255,255,255,.70)}
+.wz .hnum{font-size:42px;font-weight:700;color:#fff;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:10px}
+.wz .hnum .cur{font-size:15px;font-weight:400;color:rgba(255,255,255,.55);margin-inline-start:8px;letter-spacing:0}
+.wz .hcard .delta{display:inline-flex;align-items:center;gap:6px;color:#8FE9BE;background:rgba(143,233,190,.14);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:400;margin-top:8px}
+.wz .hcard .cap{color:rgba(255,255,255,.70)}
+.wz .hr{height:1px;background:#ECEFF3;margin:17px 0 15px}
+.wz .hcard .hr{background:rgba(255,255,255,.14)}
+.wz .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.wz .two .n{font-size:18px;font-weight:700;color:#1E1B4B;font-variant-numeric:tabular-nums;margin-top:8px}
+.wz .hcard .two .n{color:#fff}
+.wz .hcard .two .neg .n{color:#FFB4AC}
+.wz .cap{font-size:11px;font-weight:400;color:#9AA0B0;margin-top:4px}
+.wz .lbl{font-size:11px;font-weight:400;color:#8A90A0}
+.wz .sec2{margin-top:20px}
+.wz .sec2 .hd{display:flex;align-items:baseline;justify-content:space-between;margin:0 2px 10px}
+.wz .sec2 .hd h3{font-size:13px;font-weight:600;color:#1E1B4B;margin:0}
+.wz .sec2 .hd .grp{display:flex;align-items:baseline;gap:9px}
+.wz .sec2 .hd .gt{font-size:18px;font-weight:600;color:#1E1B4B;font-variant-numeric:tabular-nums}
+.wz .sec2 .hd .gs{font-size:11px;font-weight:400;color:#9AA0B0}
+.wz .card2{background:#fff;border:1px solid #E9EDF4;box-shadow:0 1px 2px rgba(16,34,75,.035);border-radius:16px;padding:4px 14px}
+.wz .card2.pad{padding:14px}
+.wz .row2{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #F2F4F7;cursor:pointer}
+.wz .row2:last-child{border-bottom:0}
+.wz .row2.nolink{cursor:default}
+.wz .ic2{width:32px;height:32px;border-radius:50%;background:#F1F3F8;display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:#5A6180}
+.wz .ic2 svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.wz .ic2.c-prop{background:rgba(47,111,237,.12);color:#2F6FED}
+.wz .ic2.c-co{background:rgba(108,92,224,.12);color:#6C5CE0}
+.wz .ic2.c-gold{background:rgba(184,134,43,.13);color:#B8862B}
+.wz .ic2.c-car{background:rgba(18,143,158,.12);color:#128F9E}
+.wz .ic2.c-stk{background:rgba(30,158,106,.12);color:#1E9E6A}
+.wz .ic2.c-cash{background:rgba(107,116,136,.13);color:#6B7488}
+.wz .ic2.c-debt{background:rgba(194,86,78,.12);color:#C2564E}
+.wz .nm2{font-size:13px;font-weight:600;color:#1E1B4B}
+.wz .amt2{font-size:13px;font-weight:600;color:#1E1B4B;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wz .cv{text-align:left}
+.wz .cv .amt2{font-size:18px}
+.wz .st{display:inline-block;font-size:10px;font-weight:600;border-radius:999px;padding:2px 8px;margin-inline-start:6px;vertical-align:1px}
+.wz .st.on{background:rgba(47,111,237,.12);color:#2F6FED}
+.wz .st.off{background:#EEF1F6;color:#6B7488}
+.wz .st.warn{background:#FBF4E2;color:#8A6A18}
+.wz .st.pos{background:rgba(30,158,106,.12);color:#1E9E6A}
+.wz .arow{display:flex;align-items:baseline;justify-content:space-between;font-size:13px;font-weight:400;color:#6E7588;padding:3px 0}
+.wz .arow b{font-weight:600;color:#1E1B4B;font-variant-numeric:tabular-nums}
+.wz .btn{width:100%;margin-top:12px;background:#fff;border:1px solid #DFE3EB;border-radius:12px;padding:13px;font-family:inherit;font-size:13px;font-weight:600;color:#1E1B4B;cursor:pointer}
+.wz .btnpri{background:#10224B;border-color:#10224B;color:#fff;box-shadow:0 8px 20px rgba(16,34,75,.22)}
+.wz .btnrow{display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-top:14px}
+.wz .btnrow .btn{margin-top:0;padding:13px 10px;font-size:13.5px}
+.wz .foot2{font-size:11px;font-weight:400;color:#9AA0B0;text-align:center;margin-top:20px;line-height:1.9}
+.wz .liabline{display:flex;align-items:center;gap:12px;padding:12px 0}
+.wz .liabline .amt2{color:#B4574F}
+.wz .empty{background:#fff;border:1px dashed #D7DCE7;border-radius:16px;padding:18px;text-align:center}
+.wz .empty .t{font-size:13px;font-weight:600;color:#1E1B4B}
+.wz .empty .s{font-size:11px;color:#9AA0B0;margin-top:6px;line-height:1.8}
+.wz .aitext{font-size:14px;font-weight:600;color:#1E1B4B;line-height:2;margin-top:10px;min-height:92px;outline:none}
+.wz .aitext:empty:before{content:attr(data-ph);color:#B9BFCC;font-weight:400}
+.wz .caret2{display:inline-block;width:1.5px;height:15px;background:#2F6FED;vertical-align:-3px;margin-inline-start:3px}
+.wz .aifoot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:12px;border-top:1px solid #ECEFF3}
+.wz .aisend{background:#10224B;color:#fff;border:0;border-radius:999px;padding:8px 18px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;flex:0 0 auto}
+.wz .qbox{background:#FBF7EC;border:1px solid #F0E4C6;border-radius:12px;padding:11px 12px;margin:8px 0 2px}
+.wz .qbox .q1{font-size:13px;font-weight:600;color:#5C4710}
+.wz .qbox .q2{font-size:11px;font-weight:400;color:#8A6A18;margin-top:5px;line-height:1.8}
+.wz .qbox input{width:100%;margin-top:9px;border:1px solid #E4D7B4;background:#fff;border-radius:9px;padding:9px 10px;font-family:inherit;font-size:13px;color:#1E1B4B;outline:none}
+.wz .qbox .qgo{margin-top:8px;background:#10224B;color:#fff;border:0;border-radius:9px;padding:8px 16px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.wz .imp{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px}
+.wz .imp .n2{font-size:19px;font-weight:700;color:#1E1B4B;font-variant-numeric:tabular-nums;margin-top:6px;letter-spacing:-.02em;white-space:nowrap}
+.wz .imp .n2.hi{color:#0E7A55}
+.wz .imp .n2.lo{color:#B4574F}
+.wz .imp .arw{color:#B9BFCC;font-size:16px;margin-top:18px}
+.wz .airow{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #E9EDF4;border-radius:14px;padding:10px 12px;margin-bottom:12px;cursor:pointer;box-shadow:0 1px 2px rgba(16,34,75,.035)}
+.wz .airow .aibtn{width:30px;height:30px;border-radius:50%;background:#10224B;color:#fff;display:flex;align-items:center;justify-content:center;font-size:19px;line-height:1;font-weight:400;flex:0 0 auto}
+.wz .lock{background:#fff;border:1px solid #E9EDF4;border-radius:18px;padding:26px 20px;text-align:center;box-shadow:0 1px 2px rgba(16,34,75,.04);margin-top:8px}
+.wz .lock .lk{width:52px;height:52px;border-radius:50%;background:#EEF2FF;color:#2F6FED;display:flex;align-items:center;justify-content:center;margin:0 auto 14px}
+.wz .lock .lk svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.wz .lock h4{font-size:15px;font-weight:700;color:#1E1B4B;margin:0}
+.wz .lock p{font-size:12px;color:#8A90A0;margin:8px 0 0;line-height:1.9}
+.wz .lock a.go{display:inline-block;margin-top:16px;background:#10224B;color:#fff;border-radius:11px;padding:11px 22px;font-size:13px;font-weight:600;text-decoration:none}
+.wz .spark{width:100%;height:56px;display:block}
+.wz .tgl{display:inline-flex;background:rgba(255,255,255,.12);border-radius:999px;padding:2px}
+.wz .tgl button{border:0;background:transparent;color:rgba(255,255,255,.65);font-family:inherit;font-size:11px;font-weight:600;padding:4px 12px;border-radius:999px;cursor:pointer}
+.wz .tgl button.on{background:#fff;color:#10224B}
+.wz .hdrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.wz .back{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#8A90A0;cursor:pointer;margin:2px 2px 12px;background:none;border:0;font-family:inherit}
+.wz .docrow{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid #F2F4F7}
+.wz .docrow:last-child{border-bottom:0}
+.wz .docrow .ic3{width:34px;height:34px;border-radius:10px;background:#F1F3F8;display:flex;align-items:center;justify-content:center;flex:0 0 auto;color:#5A6180}
+.wz .docrow .ic3 svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.wz .wzmsg{font-size:12px;font-weight:600;color:#B4574F;margin-top:10px;text-align:center}
+
+.wz .d{unicode-bidi:isolate!important;direction:ltr!important;display:inline-block!important}
+.wz .pctnum{unicode-bidi:isolate;direction:ltr;display:inline-block}
+
+</style>
 </head>
 <body>
 <!-- ================= LANDING ================= -->
@@ -1813,6 +1916,23 @@ body{overflow-x:hidden}
       </div>
     </section>
 
+  <section class="screen" data-screen="wealth">
+    <div class="wz" id="wzWealth" data-nocur>
+      <div class="pills" id="wzPills">
+        <button type="button" class="on" data-wzp="overview">النظرة العامة</button>
+        <button type="button" data-wzp="assets">الأصول</button>
+        <button type="button" data-wzp="zakat">الزكاة</button>
+        <button type="button" data-wzp="income">الدخل</button>
+        <button type="button" data-wzp="docs">المستندات</button>
+      </div>
+      <div id="wzBody"></div>
+    </div>
+  </section>
+
+  <section class="screen" data-screen="companies">
+    <div class="wz" id="wzCoBody" data-nocur></div>
+  </section>
+
   </div><!-- /screens -->
 
   <div class="tabs">
@@ -1835,6 +1955,14 @@ body{overflow-x:hidden}
     <button type="button" data-tab="account" onclick="go('account')">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>
       حسابي
+    </button>
+    <button type="button" data-tab="wealth" onclick="go('wealth')">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7h14a2 2 0 0 1 2 2v1"/><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M16 13.5h2"/></svg>
+      ثروتي
+    </button>
+    <button type="button" data-tab="companies" onclick="go('companies')">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="8" width="18" height="11" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg>
+      الشركات
     </button>
   </div>
 
@@ -6945,6 +7073,875 @@ async function loadCardWidgets(){
   g.classList.remove('hidden');
 }
 
+</script>
+<script id="wz-js">
+try{
+/* ================= ثروتي + الشركات ================= */
+(function(){
+'use strict';
+var W = window;
+var $ = function(id){ return document.getElementById(id); };
+var S = {sub:'overview', asset:null, cur:'EGP', access:null, loaded:false, loading:false, uid:null, write:null, demoLock:false, err:'', adding:null, fxDate:'', msg:''};
+var D = {assets:[], liab:[], income:[], inst:[], docs:[], stakes:[], rates:null, snaps:[], companies:[], ledger:[]};
+var CLS = {
+  property:{ar:'عقارات', ic:'c-prop', svg:'<path d="M4 11l8-6 8 6"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>'},
+  company:{ar:'شركات', ic:'c-co', svg:'<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>'},
+  gold:{ar:'دهب', ic:'c-gold', svg:'<path d="M12 3l7 4v10l-7 4-7-4V7z"/><path d="M12 3v18M5 7l14 10M19 7L5 17"/>'},
+  vehicle:{ar:'عربيات', ic:'c-car', svg:'<path d="M5 16h14"/><path d="M6 16v-3l2-4h8l2 4v3"/><circle cx="8" cy="17.5" r="1.6"/><circle cx="16" cy="17.5" r="1.6"/>'},
+  stocks:{ar:'أسهم', ic:'c-stk', svg:'<path d="M4 18l6-6 4 4 6-8"/><path d="M14 8h6v6"/>'},
+  cash:{ar:'كاش', ic:'c-cash', svg:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>'},
+  other:{ar:'أخرى', ic:'c-cash', svg:'<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>'}
+};
+var ORDER = ['property','company','gold','vehicle','stocks','cash','other'];
+function ic2(cls){ var c = CLS[cls] || CLS.other; return '<div class="ic2 ' + c.ic + '"><svg viewBox="0 0 24 24">' + c.svg + '</svg></div>'; }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function num(x){ var v = Number(x); return isFinite(v) ? v : 0; }
+function fmt0(x){ return Math.round(num(x)).toLocaleString('en-US'); }
+function rateUSD(){ return num(D.rates && D.rates.usd_egp) || 48.5; }
+function fxDate(){ return (D.rates && D.rates.on_date) ? dmy(D.rates.on_date) : ''; }
+function dt(d){ return '<span class="d">' + dmy(d) + '</span>'; }
+function dmy(d){ if (!d) return ''; var p = String(d).slice(0,10).split('-'); return p.length === 3 ? (p[2] + '-' + p[1] + '-' + p[0]) : String(d); }
+function conv(v){ return S.cur === 'USD' ? num(v) / rateUSD() : num(v); }
+function money(v){ return fmt0(conv(v)) + (S.cur === 'USD' ? ' $' : ' ج.م'); }
+function moneyFull(v){ return money(v); }
+function short(v){ var x = Math.abs(conv(v)); if (S.cur === 'USD') return fmt0(x) + ' $'; if (x >= 1e6) return (x/1e6).toFixed(2).replace(/\.00$/,'') + ' م'; if (x >= 1e3) return Math.round(x/1e3) + ' ألف'; return fmt0(x); }
+function today(){ var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+
+/* ---------- demo ---------- */
+function demoData(){
+  return {
+    assets:[
+      {id:'a1', name:'شقة في المعادي', cls:'property', value:5000000, currency:'EGP', acquired_on:'2024-05-12'},
+      {id:'a2', name:'فيلا الشيخ زايد', cls:'property', value:6200000, currency:'EGP', acquired_on:'2022-09-01'},
+      {id:'a3', name:'محل مدينة نصر', cls:'property', value:1798000, currency:'EGP', acquired_on:'2021-03-18'},
+      {id:'a4', name:'دهب 390 جم عيار 21', cls:'gold', value:1618500, currency:'EGP', quantity:390, karat:21, acquired_on:'2023-11-02'},
+      {id:'a5', name:'تويوتا كورولا 2022', cls:'vehicle', value:650000, currency:'EGP', acquired_on:'2022-06-20'},
+      {id:'a6', name:'محفظة أسهم', cls:'stocks', value:420000, currency:'EGP', acquired_on:'2024-01-15'},
+      {id:'a7', name:'كاش في البنك', cls:'cash', value:230000, currency:'EGP', acquired_on:'2024-01-01'}
+    ],
+    liab:[
+      {id:'l1', name:'قرض شخصي', kind:'قرض', amount:1000000, currency:'EGP', due_on:'2028-04-01'},
+      {id:'l2', name:'قسط العربية — الرصيد', kind:'قسط', amount:670000, currency:'EGP', due_on:'2027-08-01'}
+    ],
+    income:[
+      {id:'i1', name:'مرتب', amount:25000, currency:'EGP', cadence:'شهري'},
+      {id:'i2', name:'إيجار شقة المعادي', amount:8000, currency:'EGP', cadence:'شهري'},
+      {id:'i3', name:'أرباح شركة تجريبية', amount:42500, currency:'EGP', cadence:'شهري'}
+    ],
+    inst:[
+      {id:'n1', name:'قسط العربية', amount:3750, currency:'EGP', remaining:12, total:48, next_due:'2027-01-05'},
+      {id:'n2', name:'قسط قرض شخصي', amount:5000, currency:'EGP', remaining:24, total:60, next_due:'2027-01-10'}
+    ],
+    docs:[
+      {id:'d1', asset_id:'a1', name:'عقد شقة المعادي.pdf', mime:'application/pdf', size:482000},
+      {id:'d2', asset_id:'a1', name:'إيصال الشراء.jpg', mime:'image/jpeg', size:640000},
+      {id:'d3', asset_id:'a5', name:'رخصة العربية.pdf', mime:'application/pdf', size:210000}
+    ],
+    stakes:[
+      {id:'s1', name:'شركة تجريبية', ownership:100, value:2040000, monthly:42500, on_platform:true, company_id:'demo0', _profit:{amount:120000, month:'11-2026'}},
+      {id:'s2', name:'القطان', ownership:15, value:720000, monthly:15000, on_platform:false},
+      {id:'s3', name:'النور', ownership:40, value:960000, monthly:20000, on_platform:false}
+    ],
+    ledger:[
+      {id:'g1', on_date:'2026-12-21', kind:'income', label:'أرباح شركة تجريبية (30%)', amount:24000},
+      {id:'g2', on_date:'2026-12-22', kind:'expense', label:'مصروف', amount:10000},
+      {id:'g3', on_date:'2026-12-23', kind:'cash_set', label:'رصيد الكاش', amount:15000}
+    ],
+    rates:{usd_egp:48.5, gold_usd_oz:3042, gold_24:4743, on_date:today(), source:'gold-api.com · frankfurter.app'},
+    snaps:[
+      {on_date:'2026-01-01', net_worth:14796000},
+      {on_date:'2026-03-01', net_worth:15280000},
+      {on_date:'2026-06-01', net_worth:16310000},
+      {on_date:'2026-09-01', net_worth:17120000},
+      {on_date:'2026-12-01', net_worth:17966500}
+    ]
+  };
+}
+
+/* ---------- access ---------- */
+function coId(){ try { return (typeof companyId !== 'undefined' && companyId) ? companyId : null; } catch (e) { return null; } }
+function isDemo(){ try { return (typeof DEMO !== 'undefined') && DEMO; } catch (e) { return false; } }
+async function loadAccess(){
+  if (isDemo()) { S.access = S.demoLock ? false : true; return; }
+  S.access = false;
+  try { var r = await sb.rpc('wealth_can_use'); if (!r.error && r.data === true) S.access = true; } catch (e) {}
+}
+
+/* ---------- load ---------- */
+async function loadData(){
+  if (isDemo()) { D = demoData(); S.loaded = true; return; }
+  try { var u = await sb.auth.getUser(); if (u && u.data && u.data.user) S.uid = u.data.user.id; } catch (e) {}
+  var get = async function(t, ord){
+    try { var r = await sb.from(t).select('*').order(ord || 'created_at', {ascending:true}); if (!r.error && r.data) return r.data; } catch (e) {}
+    return [];
+  };
+  var res = await Promise.all([get('wealth_assets'), get('wealth_liabilities'), get('wealth_income'), get('wealth_installments'), get('wealth_documents'), get('wealth_company_stakes'), get('wealth_snapshots','on_date'), get('wealth_ledger','created_at')]);
+  D.assets = res[0]; D.liab = res[1]; D.income = res[2]; D.inst = res[3]; D.docs = res[4]; D.stakes = res[5]; D.snaps = res[6]; D.ledger = res[7] || [];
+  var rr = null;
+  try { rr = await sb.from('wealth_rates').select('*').order('on_date', {ascending:false}).limit(1); } catch (e) {}
+  D.rates = (rr && !rr.error && rr.data && rr.data[0]) ? rr.data[0] : null;
+  try { var cc = await sb.from('companies').select('id,name'); D.companies = (!cc.error && cc.data) ? cc.data : []; } catch (e) { D.companies = []; }
+  S.loaded = true;
+  await ensureRates();
+}
+
+
+/* ---------- daily rates ---------- */
+async function ensureRates(){
+  var t = today();
+  if (D.rates && String(D.rates.on_date).slice(0,10) === t) { S.fxDate = dmy(D.rates.on_date); return; }
+  try {
+    var g = await fetch('https://api.gold-api.com/price/XAU').then(function(r){ return r.json(); });
+    var f = await fetch('https://open.er-api.com/v6/latest/USD').then(function(r){ return r.json(); });
+    var usd = Number(f && f.rates && f.rates.EGP);
+    var oz = Number(g && g.price);
+    if (usd > 0) {
+      var res = await sb.rpc('wealth_store_rate', { p_usd_egp: usd, p_gold_oz: (oz > 0 ? oz : null), p_on: t });
+      var row = null;
+      if (!res.error && res.data) row = (Array.isArray(res.data) ? res.data[0] : res.data);
+      if (row && row.on_date) { D.rates = row; S.fxDate = dmy(row.on_date); return; }
+    }
+  } catch (e) {}
+  if (D.rates) S.fxDate = dmy(D.rates.on_date);
+}
+
+/* ---------- compute ---------- */
+function stakeVal(s){ return num(s.value) || 0; }
+function stakesTotal(){ return D.stakes.reduce(function(a,s){ return a + stakeVal(s); }, 0); }
+function stakeMonth(){ return D.stakes.reduce(function(a,s){ return a + num(s.monthly); }, 0); }
+function assetsTotal(){ return D.assets.reduce(function(a,x){ return a + num(x.value); }, 0) + stakesTotal(); }
+function liabTotal(){ return D.liab.reduce(function(a,x){ return a + num(x.amount); }, 0); }
+function netWorth(){ return assetsTotal() - liabTotal(); }
+function byClass(){
+  var m = {};
+  D.assets.forEach(function(x){ var k = CLS[x.cls] ? x.cls : 'other'; m[k] = (m[k] || 0) + num(x.value); });
+  if (stakesTotal() > 0) m.company = (m.company || 0) + stakesTotal();
+  return m;
+}
+function goldGram(karat){ var g24 = num(D.rates && D.rates.gold_24); if (!g24) return 0; return g24 * (num(karat) || 24) / 24; }
+function prevSnap(){ var s = D.snaps.slice().sort(function(a,b){ return String(a.on_date) < String(b.on_date) ? -1 : 1; }); return s.length ? s[s.length-1] : null; }
+
+/* ---------- write (parser state) ---------- */
+function ensureWrite(){ if (!S.write) S.write = {text:'', rows:[], asked:false, done:false, err:''}; return S.write; }
+
+/* (الجزء الثاني في wz2.js) */
+/* ---------- render: overview ---------- */
+function sparkSVG(){
+  var s = D.snaps.slice().sort(function(a,b){ return String(a.on_date) < String(b.on_date) ? -1 : 1; });
+  if (s.length < 2) return '';
+  var vals = s.map(function(x){ return num(x.net_worth); });
+  var mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals);
+  var span = (mx - mn) || 1, w = 300, h = 56;
+  var pts = vals.map(function(v, i){ return (i * (w / (vals.length - 1))).toFixed(1) + ',' + (h - 6 - ((v - mn) / span) * (h - 14)).toFixed(1); }).join(' ');
+  return '<div class="card2 pad" style="margin-top:20px"><div class="hd" style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:10px"><h3 style="font-size:13px;font-weight:600;color:#1E1B4B;margin:0">الخط الزمني</h3><span class="cap" style="margin:0">' + s.length + ' نقطة</span></div>' +
+    '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none"><polyline points="' + pts + '" fill="none" stroke="#2F6FED" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>' +
+    '<div style="display:flex;justify-content:space-between;margin-top:6px"><span class="cap" style="margin:0">' + dt(s[0].on_date) + '</span><span class="cap" style="margin:0">' + dt(s[s.length-1].on_date) + '</span></div></div>';
+}
+function renderOverview(){
+  var a = assetsTotal(), l = liabTotal(), net = a - l, pv = prevSnap(), prev = pv ? num(pv.net_worth) : 0;
+  var dl = prev ? (net - prev) : 0;
+  var h = '';
+  if (!S.access) return lockCard();
+  h += '<div class="hcard">' +
+    '<div style="display:flex;align-items:center;justify-content:space-between">' +
+      '<div class="lbl">صافي الثروة</div>' +
+      '<div class="tgl"><button type="button" class="' + (S.cur === 'EGP' ? 'on' : '') + '" data-act="cur" data-v="EGP">ج.م</button>' +
+      '<button type="button" class="' + (S.cur === 'USD' ? 'on' : '') + '" data-act="cur" data-v="USD">$</button></div>' +
+    '</div>' +
+    '<div class="hnum">' + fmt0(conv(net)) + '<span class="cur">' + (S.cur === 'USD' ? '$' : 'ج.م') + '</span></div>' +
+    (prev && Math.abs(dl) >= 1 ? '<div class="delta"><span class="d">' + (dl > 0 ? '▲ +' : '▼ −') + fmt0(Math.abs(conv(dl))) + '</span> من ' + dt(pv.on_date) + '</div>' : '') +
+    '<div class="hr"></div>' +
+    '<div class="two">' +
+      '<div><div class="lbl">الأصول</div><div class="n">' + fmt0(conv(a)) + '</div></div>' +
+      '<div class="neg"><div class="lbl">الالتزامات</div><div class="n">−' + fmt0(conv(l)) + '</div></div>' +
+    '</div>' +
+  '</div>';
+
+  h += '<div class="airow" data-act="write" style="margin-top:12px"><div class="aibtn">+</div><div style="flex:1"><div class="nm2">اكتب</div><div class="cap" style="margin-top:2px">قول الجملة وأنا أحوّلها لأصل أو التزام</div></div></div>';
+
+  var m = byClass(), tot = a || 1;
+  h += '<div class="sec2"><div class="hd"><h3>التقسيم</h3><span class="gs">من إجمالي الأصول</span></div><div class="card2">';
+  ORDER.forEach(function(k){
+    if (!m[k]) return;
+    var c = CLS[k] || CLS.other;
+    h += '<div class="row2 nolink">' + ic2(k) + '<div style="flex:1"><div class="nm2">' + c.ar + '</div><div class="cap">' + (Math.round(m[k] / tot * 1000) / 10) + '%</div></div><div class="cv"><div class="amt2">' + fmt0(conv(m[k])) + '</div></div></div>';
+  });
+  if (!Object.keys(m).length) h += '<div style="padding:16px 0"><div class="cap" style="margin:0">لسه مفيش أصول مسجّلة.</div></div>';
+  h += '<div class="liabline" style="border-top:1px solid #F2F4F7"><div class="ic2 c-debt"><svg viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M6 9h12"/></svg></div><div style="flex:1"><div class="nm2">الالتزامات</div><div class="cap">من إجمالي الأصول · ' + (l ? (Math.round(l / tot * 1000) / 10) : 0) + '%</div></div><div class="cv"><div class="amt2">−' + fmt0(conv(l)) + '</div></div></div>';
+  h += '</div></div>';
+
+  if (D.inst.length) {
+    var mtot = D.inst.reduce(function(s,x){ return s + num(x.amount); }, 0);
+    h += '<div class="sec2"><div class="hd"><h3>الأقساط</h3><div class="grp"><span class="gt">' + fmt0(conv(mtot)) + '</span><span class="gs">كل شهر</span></div></div><div class="card2">';
+    D.inst.slice(0, 4).forEach(function(x){
+      h += '<div class="row2 nolink"><div class="ic2 c-debt"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18"/></svg></div><div style="flex:1"><div class="nm2">' + esc(x.name) + '</div><div class="cap">باقي ' + num(x.remaining) + ' قسط' + (x.next_due ? ' · الجاي ' + dt(x.next_due) : '') + '</div></div><div class="cv"><div class="amt2">' + fmt0(conv(x.amount)) + '</div><div class="cap" style="text-align:left">في الشهر</div></div></div>';
+    });
+    h += '</div></div>';
+  }
+
+  var yr = new Date().getFullYear();
+  var sy = D.snaps.filter(function(x){ return String(x.on_date).slice(0,4) === String(yr); }).sort(function(a,b){ return String(a.on_date) < String(b.on_date) ? -1 : 1; });
+  if (sy.length) {
+    var f = num(sy[0].net_worth), la = num(sy[sy.length-1].net_worth), ch = la - f;
+    h += '<div class="sec2"><div class="hd"><h3>تقرير السنة</h3><span class="gs">' + yr + '</span></div><div class="card2 pad">' +
+      '<div class="arow"><span>بداية السنة</span><b>' + fmt0(conv(f)) + '</b></div>' +
+      '<div class="arow"><span>آخر تحديث</span><b>' + fmt0(conv(la)) + '</b></div>' +
+      '<div class="arow" style="border-top:1px solid #ECEFF3;margin-top:6px;padding-top:10px"><span>التغير</span><b style="color:' + (ch >= 0 ? '#0E7A55' : '#B4574F') + '"><span class="d">' + (ch >= 0 ? '+' : '−') + fmt0(conv(Math.abs(ch))) + '</span></b></div>' +
+    '</div></div>';
+  }
+  h += sparkSVG();
+  h += '<div class="foot2">' + (S.cur === 'USD' ? 'بالدولار على سعر ' + rateUSD() + ' من ' + (fxDate() || 'غير مسجل') + '. ' : '') + 'الأرقام دي من اللي إنت سجّلته — مش أسعار لحظية.</div>';
+  return h;
+}
+function lockCard(){
+  return '<div class="lock"><div class="lk"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>' +
+    '<h4>ثروتي جاي مع برو ماكس</h4><p>التاب ده بيفتح مع خطة برو ماكس.</p>' +
+    '<a class="go" href="https://wa.me/201016503763?text=' + encodeURIComponent('أهلاً، عايز أفعّل برو ماكس عشان ثروتي') + '" target="_blank" rel="noopener">اطلب برو ماكس</a></div>';
+}
+
+/* ---------- render: assets ---------- */
+function renderAssets(){
+  if (!S.access) return lockCard();
+  var m = {}, tot = assetsTotal();
+  D.assets.forEach(function(x){ var k = CLS[x.cls] ? x.cls : 'other'; (m[k] = m[k] || []).push(x); });
+  var h = '';
+  if (!D.assets.length) return emptyCard('مفيش أصول لسه', 'ابدأ بأول أصل — اكتب جملة زي «اشتريت شقة في المعادي بـ 5 مليون».');
+  ORDER.forEach(function(k){
+    var list = m[k]; if (!list || !list.length) return;
+    var sum = list.reduce(function(s,x){ return s + num(x.value); }, 0);
+    h += '<div class="sec2"><div class="hd"><h3>' + (CLS[k] || CLS.other).ar + '</h3><div class="grp"><span class="gt">' + fmt0(conv(sum)) + '</span><span class="gs">' + (tot ? Math.round(sum / tot * 1000) / 10 : 0) + '%</span></div></div><div class="card2">';
+    list.forEach(function(x){
+      h += '<div class="row2" data-act="asset" data-id="' + esc(x.id) + '">' + ic2(k) +
+        '<div style="flex:1"><div class="nm2">' + esc(x.name) + '</div><div class="cap">' + (x.acquired_on ? dt(x.acquired_on) : (CLS[k] || CLS.other).ar) + (x.currency && x.currency !== 'EGP' ? ' · ' + x.currency : '') + '</div></div>' +
+        '<div class="cv"><div class="amt2">' + fmt0(conv(x.value)) + '</div></div></div>';
+    });
+    h += '</div></div>';
+  });
+  h += '<div class="btn" data-act="write" style="text-align:center;cursor:pointer">+ أضف أصل</div>';
+  h += '<div class="foot2">كل أصل بعملته — والتحويل بالجنيه بسعر مسجل بتاريخه.</div>';
+  return h;
+}
+function emptyCard(t, s){
+  return '<div class="empty"><div class="t">' + esc(t) + '</div><div class="s">' + esc(s) + '</div><div class="btn" data-act="write" style="text-align:center;cursor:pointer">+ اكتب</div></div>';
+}
+function renderAsset(){
+  var x = null;
+  D.assets.forEach(function(y){ if (String(y.id) === String(S.asset)) x = y; });
+  if (!x) { S.sub = 'assets'; return renderAssets(); }
+  var c = CLS[x.cls] || CLS.other;
+  var docs = D.docs.filter(function(d){ return String(d.asset_id) === String(x.id); });
+  var h = '<button type="button" class="back" data-act="sub" data-sub="assets">→ رجوع للأصول</button>';
+  h += '<div class="card2 pad"><div style="display:flex;align-items:center;gap:12px">' + ic2(x.cls) + '<div style="flex:1"><div class="nm2" style="font-size:15px">' + esc(x.name) + '</div><div class="cap">' + c.ar + (x.acquired_on ? ' · ' + dt(x.acquired_on) : '') + '</div></div></div>' +
+    '<div class="hnum" style="color:#1E1B4B;font-size:34px">' + fmt0(conv(x.value)) + '<span class="cur" style="color:#9AA0B0">' + (x.currency === 'USD' ? '$' : 'ج.م') + '</span></div></div>';
+  h += '<div class="sec2"><div class="hd"><h3>التفاصيل</h3></div><div class="card2 pad">';
+  h += '<div class="arow"><span>التصنيف</span><b>' + c.ar + '</b></div>';
+  if (x.quantity) h += '<div class="arow"><span>الكمية</span><b>' + fmt0(x.quantity) + (x.cls === 'gold' ? ' جم' : '') + '</b></div>';
+  if (x.karat) h += '<div class="arow"><span>العيار</span><b>' + num(x.karat) + '</b></div>';
+  if (x.cls === 'gold' && x.karat) h += '<div class="cap" dir="ltr" style="text-align:right">' + fmt0(x.quantity) + ' × ' + fmt0(goldGram(x.karat)) + ' = ' + fmt0(num(x.quantity) * goldGram(x.karat)) + '</div>';
+  h += '<div class="arow"><span>العملة</span><b>' + (x.currency || 'EGP') + '</b></div>';
+  if (x.acquired_on) h += '<div class="arow"><span>تاريخ الشراء</span><b>' + dt(x.acquired_on) + '</b></div>';
+  h += '</div></div>';
+  h += '<div class="sec2"><div class="hd"><h3>المستندات</h3><span class="gs">' + docs.length + '</span></div><div class="card2">';
+  if (!docs.length) h += '<div style="padding:14px 0"><div class="cap" style="margin:0">مفيش مستندات على الأصل ده.</div></div>';
+  docs.forEach(function(d){
+    h += '<div class="docrow"><div class="ic3"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></div><div style="flex:1"><div class="nm2">' + esc(d.name) + '</div><div class="cap">' + (d.size ? Math.round(num(d.size) / 1024) + ' كيلو' : 'مستند') + '</div></div></div>';
+  });
+  h += '<div style="padding:12px 14px"><button type="button" class="btn" data-act="adddoc" style="margin-top:0">+ أضف مستند</button>' +
+    '<input id="wzDocFile" type="file" accept="application/pdf,image/*" style="display:none" onchange="window.WZ.uploadDoc(this)"></div>';
+  h += '</div></div>';
+  if (S.msg) h += '<div class="wzmsg" style="color:#0E7A55">' + esc(S.msg) + '</div>';
+  h += '<div class="foot2">المستندات مربوطة بالأصل نفسه.</div>';
+  return h;
+}
+
+/* ---------- render: zakat ---------- */
+function renderZakat(){
+  if (!S.access) return lockCard();
+  var m = byClass();
+  var base = num(m.gold) + num(m.cash) + num(m.stocks) + num(m.company);
+  var due = base * 0.025;
+  var g24 = num(D.rates && D.rates.gold_24);
+  var nisab = g24 ? g24 * 85 : 0;
+  var h = '<div class="hcard"><div class="lbl">الزكاة المستحقة</div><div class="hnum">' + fmt0(conv(due)) + '<span class="cur">' + (S.cur === 'USD' ? '$' : 'ج.م') + '</span></div><div class="cap" style="margin-top:8px"><span class="d">2.5%</span> من الوعاء الزكوي</div></div>';
+  h += '<div class="sec2"><div class="hd"><h3>الوعاء الزكوي</h3><div class="grp"><span class="gt">' + fmt0(conv(base)) + '</span></div></div><div class="card2">';
+  [['gold','دهب'],['cash','كاش'],['stocks','أسهم'],['company','حصص شركات']].forEach(function(p){
+    h += '<div class="row2 nolink">' + ic2(p[0]) + '<div style="flex:1"><div class="nm2">' + p[1] + '</div></div><div class="cv"><div class="amt2">' + fmt0(conv(num(m[p[0]]))) + '</div></div></div>';
+  });
+  h += '</div></div>';
+  h += '<div class="sec2"><div class="hd"><h3>النصاب</h3><span class="gs">85 جرام ذهب</span></div><div class="card2 pad">' +
+    '<div class="arow"><span>قيمة النصاب</span><b>' + (nisab ? fmt0(conv(nisab)) : '—') + '</b></div>' +
+    '<div class="arow"><span>وعاءك</span><b>' + fmt0(conv(base)) + '</b></div>' +
+    '<div class="arow"><span>الحالة</span><b>' + (nisab && base >= nisab ? 'فوق النصاب' : 'تحت النصاب') + '</b></div>' +
+    '<div class="cap" style="margin-top:8px">سعر الجرام (عيار 24) ' + (g24 ? fmt0(g24) : '—') + ' ج.م' + (D.rates && D.rates.on_date ? ' · ' + dt(D.rates.on_date) : '') + '</div></div></div>';
+  h += '<div class="foot2">العقارات والعربيات مش داخلة في الوعاء الزكوي هنا.<br>الحساب تقديري — راجع شيخك.</div>';
+  return h;
+}
+
+/* ---------- render: income ---------- */
+function renderIncome(){
+  if (!S.access) return lockCard();
+  var tot = D.income.reduce(function(a,x){ return a + num(x.amount); }, 0);
+  var h = '<div class="hcard"><div class="lbl">الدخل الشهري</div><div class="hnum">' + fmt0(conv(tot)) + '<span class="cur">' + (S.cur === 'USD' ? '$' : 'ج.م') + '</span></div><div class="cap" style="margin-top:8px">' + D.income.length + ' مصدر</div></div>';
+  h += '<div class="sec2"><div class="hd"><h3>المصادر</h3><div class="grp"><span class="gt">' + fmt0(conv(tot)) + '</span><span class="gs">في الشهر</span></div></div><div class="card2">';
+  if (!D.income.length) h += '<div style="padding:14px 0"><div class="cap" style="margin:0">مفيش مصادر دخل مسجلة.</div></div>';
+  D.income.forEach(function(x){
+    h += '<div class="row2 nolink"><div class="ic2 c-stk"><svg viewBox="0 0 24 24"><path d="M4 18l6-6 4 4 6-8"/><path d="M14 8h6v6"/></svg></div><div style="flex:1"><div class="nm2">' + esc(x.name) + '</div><div class="cap">' + esc(x.cadence || 'شهري') + '</div></div><div class="cv"><div class="amt2">' + fmt0(conv(x.amount)) + '</div></div></div>';
+  });
+  h += '</div></div>';
+  h += '<div class="foot2">الدخل مش جزء من صافي الثروة — بيتسجل عشان تعرف بتكسب كام في الشهر.</div>';
+  return h;
+}
+
+/* ---------- render: docs ---------- */
+function renderDocs(){
+  if (!S.access) return lockCard();
+  var h = '<div class="sec2" style="margin-top:0"><div class="hd"><h3>المستندات</h3><span class="gs">' + D.docs.length + '</span></div><div class="card2">';
+  if (!D.docs.length) h += '<div style="padding:14px 0"><div class="cap" style="margin:0">مفيش مستندات لسه — ترفعها من جوه الأصل نفسه.</div></div>';
+  D.docs.forEach(function(d){
+    var an = '';
+    D.assets.forEach(function(a){ if (String(a.id) === String(d.asset_id)) an = a.name; });
+    h += '<div class="docrow"><div class="ic3"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg></div><div style="flex:1"><div class="nm2">' + esc(d.name) + '</div><div class="cap">' + esc(an || 'غير مربوط') + '</div></div></div>';
+  });
+  h += '</div></div>';
+  return h;
+}
+
+/* ---------- ledger (سجل الحركات) ---------- */
+function ledgerCard(){
+  if (!D.ledger || !D.ledger.length) return '';
+  var rows = D.ledger.slice(-8).reverse();
+  var h = '<div class="sec2"><div class="hd"><h3>سجل الحركات</h3><span class="gs">' + D.ledger.length + '</span></div><div class="card2 pad">';
+  rows.forEach(function(x){
+    var amt = num(x.amount), out = (x.kind === 'expense'), neutral = (x.kind === 'cash_set');
+    var lab = neutral ? 'ضبط رصيد الكاش' : (x.label || x.kind);
+    var col = neutral ? '#6B7280' : (out ? '#B42318' : '#0E7A55');
+    var sign = neutral ? '' : (out ? '−' : '+');
+    h += '<div class="arow"><span>' + esc(lab) + '<span class="cap" style="display:block;margin-top:2px">' + dt(x.on_date) + '</span></span>' +
+      '<b style="color:' + col + '" dir="ltr">' + sign + fmt0(conv(amt)) + '</b></div>';
+  });
+  h += '</div></div>';
+  return h;
+}
+/* ---------- render: companies ---------- */
+function renderCompanies(){
+  if (!S.access) return lockCard();
+  var tot = stakesTotal(), mth = stakeMonth();
+  var h = '<div class="hcard"><div class="lbl">إجمالي حصصي في الشركات</div><div class="hnum">' + fmt0(conv(tot)) + '<span class="cur">' + (S.cur === 'USD' ? '$' : 'ج.م') + '</span></div>' +
+    '<div class="cap" style="margin-top:8px">' + D.stakes.length + ' شركات · على المنصة أو برّاها</div><div class="hr"></div>' +
+    '<div class="two"><div><div class="lbl">عدد الشركات</div><div class="n">' + D.stakes.length + '</div></div><div><div class="lbl">اللي بتقبضه شهريًا</div><div class="n">' + fmt0(conv(mth)) + '</div></div></div></div>';
+  h += '<div class="sec2"><div class="hd"><h3>الشركات</h3><div class="grp"><span class="gt">' + fmt0(conv(tot)) + '</span><span class="gs">مجموع الحصص</span></div></div>';
+  if (!D.stakes.length) h += '<div class="empty"><div class="t">مفيش شركات مسجلة</div><div class="s">ضيف شركة وحصتك فيها ونصيبك من الربح.</div></div>';
+  D.stakes.forEach(function(s){
+    var v = stakeVal(s);
+    h += '<div class="card2 pad" style="margin-bottom:10px"><div style="display:flex;align-items:flex-start;gap:12px">' + ic2('company') +
+      '<div style="flex:1"><div class="nm2">' + esc(s.name) + '<span class="st ' + (s.on_platform ? 'on' : 'off') + '">' + (s.on_platform ? 'على المنصة' : 'مساهم فقط') + '</span></div>' +
+      '<div class="cap">نسبة الملكية ' + num(s.ownership) + '%</div></div>' +
+      '<div class="cv"><div class="amt2">' + fmt0(conv(v)) + '</div><div class="cap" style="text-align:left">قيمة الحصة</div></div></div>' +
+      '<div class="hr" style="margin:12px 0 6px"></div>' +
+      '<div class="arow"><span>اللي قبضته منها (شهري)</span><b>' + fmt0(conv(s.monthly)) + '</b></div>' +
+      '<div class="cap" style="margin-top:2px">قيمة الحصة اللي كتبتها — مش محسوبة من أرقام الشركة على المنصة.</div>' +
+
+      '</div>';
+  });
+  h += '<button type="button" class="btn" data-act="addstake">+ أضف شركة</button>';
+  if (S.adding === 'stake') h += stakeForm();
+  h += '</div>';
+  h += '<div class="foot2">حصتي في أي شركة محسوبة كأصل في ثروتي — ومش محسوبة مرتين مع أي رقم جوه الشركة.</div>';
+  return h;
+}
+function stakeForm(){
+  return '<div class="card2 pad" style="margin-top:10px">' +
+    '<div class="cap" style="margin:0 0 8px">شركة جديدة</div>' +
+    '<input id="wzCoName" placeholder="اسم الشركة" style="width:100%;border:1px solid #DFE3EB;border-radius:9px;padding:9px 10px;font-family:inherit;font-size:13px;margin-bottom:8px">' +
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+    '<input id="wzCoPct" inputmode="decimal" placeholder="نسبة الملكية %" style="border:1px solid #DFE3EB;border-radius:9px;padding:9px 10px;font-family:inherit;font-size:13px">' +
+    '<select id="wzCoLink" style="width:100%;border:1px solid #DFE3EB;border-radius:9px;padding:9px 10px;font-family:inherit;font-size:13px;margin-bottom:8px"><option value="">من غير ربط بشركة على المنصة (اختياري)</option>' +
+    (D.companies || []).map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>'; }).join('') + '</select>' +
+    '<input id="wzCoVal" inputmode="decimal" placeholder="قيمة الحصة (اللي إنت بتقولها)" style="border:1px solid #DFE3EB;border-radius:9px;padding:9px 10px;font-family:inherit;font-size:13px">' +
+    '<input id="wzCoMonth" inputmode="decimal" placeholder="اللي بتقبضه منها شهريًا" style="border:1px solid #DFE3EB;border-radius:9px;padding:9px 10px;font-family:inherit;font-size:13px;grid-column:1/-1"></div>' +
+    '<div style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn btnpri" style="margin-top:0" data-act="savestake">حفظ</button><button type="button" class="btn" style="margin-top:0" data-act="canceladd">إلغاء</button></div>' +
+    '<div class="wzmsg" id="wzCoMsg"></div></div>';
+}
+
+/* ---------- Arabic parser ---------- */
+function nrm(s){
+  s = String(s == null ? '' : s);
+  s = s.replace(/[\u0622\u0623\u0625]/g, '\u0627');
+  s = s.replace(/[\u0660-\u0669]/g, function(d){ return String(d.charCodeAt(0) - 0x0660); });
+  s = s.replace(/[\u06F0-\u06F9]/g, function(d){ return String(d.charCodeAt(0) - 0x06F0); });
+  s = s.replace(/[\u064B-\u0652\u0670\u0640]/g, '');
+  s = s.replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ة/g, 'ه');
+  return s.replace(/\s+/g, ' ').trim();
+}
+function pad2(n){ return String(n).length < 2 ? '0' + n : String(n); }
+function ymdOff(k){ var d = new Date(); d.setDate(d.getDate() + k); return d.getFullYear() + '-' + pad2(d.getMonth()+1) + '-' + pad2(d.getDate()); }
+function scanDate(t){
+  if (/امبارح|امس/.test(t)) return ymdOff(-1);
+  if (/النهارده|اليوم|دلوقتي/.test(t)) return today();
+  var m = t.match(/(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
+  if (m) return m[3] + '-' + pad2(m[2]) + '-' + pad2(m[1]);
+  return today();
+}
+var SCALES = {'مليار':1e9, 'مليون':1e6, 'الف':1e3, 'الاف':1e3, 'ك':1e3};
+function scanNums(t){
+  var out = [], re = /(\d+(?:[.,]\d+)?)\s*(مليار|مليون|الاف|الف|ك)?/g, m;
+  while ((m = re.exec(t))) {
+    var raw = m[1];
+    if (/,\d{3}$/.test(raw)) raw = raw.replace(/,/g, '');
+    else raw = raw.replace(',', '.');
+    var v = parseFloat(raw);
+    if (!isFinite(v)) continue;
+    if (m[2]) v = v * SCALES[m[2]];
+    var before = t.slice(Math.max(0, m.index - 12), m.index);
+    out.push({v:v, karat:/عيار\s*$/.test(before), at:m.index, raw:m[0]});
+  }
+  return out;
+}
+var CK = [
+  ['gold', /(دهب|ذهب|جرام|عيار|سبيكه|ليره)/],
+  ['property', /(شقه|عقار|عقارات|فيلا|محل|ارضي|اراضي|شاليه|مبني|عماره|دوبلكس|مخزن|مصنع)/],
+  ['vehicle', /(عربيه|سياره|موتوسيكل|توك توك|شاحنه|اتوبيس|عربيات)/],
+  ['stocks', /(اسهم|سهم|بورصه|محفظه|صناديق|شهادات)/],
+  ['cash', /(كاش|فلوس|نقديه|رصيد|حساب بنكي|وديعه|مدخرات)/],
+  ['company', /(حصه|حصص|مساهم|شركه)/]
+];
+var STOP = ['وقيمتها','بقيمتها','قيمتها','خد','هات','بتاعي','الربح','ارباحي','اشتريت','شريت','جبت','جبنا','جبتلك','سحبت','اسحبت','صرفت','ارباح','ربح','توزيعات','عندي','معايا','امتلك','امتلكت','اضف','اضافه','بقت','بقي','وصلت','زودت','زادت','نزلت','قلت','ارتفعت','وصل','سعرها','قيمتها','تعادل','دفعت','سددت','سداد','قبضت','استلمت','دخلني','علي','عليا','مديون','انا','أنا','النهارده','اليوم','امبارح','امس','دلوقتي','بـ','ب','قرض','سلفه','دين','التزام','قسط','اقساط','حصه','حصص','مساهم','شركه','عيار','جرام','كيلو'];
+var DISP = {'شقه':'شقة','عربيه':'عربية','سياره':'سيارة','محفظه':'محفظة','شركه':'شركة','حصه':'حصة','مبني':'مبنى','اسهم':'أسهم','الاسهم':'الأسهم','ذهب':'ذهب'};
+function dispName(n){
+  return String(n).split(' ').map(function(w){ return DISP[w] || w; }).join(' ');
+}
+function looseName(s){ return nrm(s).replace(/\s+(في|فى)\s+/g, ' ').replace(/\s+/g,' ').trim(); }
+function cleanName(t){
+  var s = ' ' + t + ' ';
+  STOP.forEach(function(w){ s = s.replace(new RegExp('(^| )' + w + '( |$)', 'g'), ' '); });
+  s = s.replace(/ب(?=\d)/g, ' ');
+  s = s.replace(/\d+(?:[.,]\d+)?\s*(مليار|مليون|الاف|الف|ك)?/g, ' ');
+  return s.replace(/\s+/g, ' ').trim();
+}
+function matchAsset(name){
+  var nn = looseName(name);
+  var hit = null;
+  D.assets.forEach(function(a){ if (!hit && looseName(a.name) === nn) hit = a; });
+  if (!hit) D.assets.forEach(function(a){ var an = looseName(a.name); if (!hit && an && nn && (an.indexOf(nn) >= 0 || nn.indexOf(an) >= 0)) hit = a; });
+  return hit;
+}
+function parseSentence(text){
+  var t = nrm(text);
+  var res = {rows:[], err:''};
+  if (!t) { res.err = 'اكتب جملة الأول.'; return res; }
+  var date = scanDate(t);
+  var currency = /دولار|\$|usd/.test(t) ? 'USD' : (/ريال|sar/.test(t) ? 'SAR' : 'EGP');
+  var cls = null;
+  CK.forEach(function(p){ if (!cls && p[1].test(t)) cls = p[0]; });
+  var nums = scanNums(t), karat = null, main = null;
+  nums.forEach(function(x){ if (x.karat) { if (karat === null) karat = x.v; } else if (main === null) main = x.v; });
+  var isReval = /(بقت|بقي|وصلت|وصل سعره|سعرها|قيمتها|تعادل|زودت|زادت|نزلت|قلت|ارتفعت)/.test(t);
+  var isPay = /(دفعت|سددت)/.test(t) && /(قسط|اقساط)/.test(t);
+  var isIncome = /(قبضت|استلمت|دخلني|وارد|ايراد)/.test(t);
+  var isLiab = /(علي |عليا|مديون|قرض|سلفه|دين|التزام|بطاقه ائتمان)/.test(t);
+  var isSell = /(بعت|بعنا|اتباعت|هبيع)/.test(t);
+  if (/(حولت|نقلت|تحويل|حول )/.test(t)) { res.err = 'التحويل بين بندين مش مدعوم — سجّله خطوتين: قلّل من الأول وزود في التاني.'; return res; }
+  if (/(خساره|خسارة|خسرت|خسر )/.test(t)) { res.err = 'الخسارة لوحدها مش بند — اكتب «بقت بكذا» بالقيمة الجديدة للأصل.'; return res; }
+  if (isSell) { res.err = 'البيع مش مدعوم في النسخة دي — سجّل التغيير يدوي أو اكتب «بقت بكذا» لو القيمة اتغيّرت.'; return res; }
+  var name = dispName(cleanName(t));
+  if (!name && /قرض|سلفه|دين/.test(t)) name = 'قرض';
+  if (!name && /قسط|اقساط/.test(t)) name = 'قسط';
+  var row = null;
+
+  var isProfitTake = /(الربح بتاعي|ربحي|خد الربح|هات الربح|خد ارباحي|خد أرباحي)/.test(t);
+  if (isProfitTake) {
+    var pn = dispName(cleanName(t)).replace(/^(من|في)\s+/, '').replace(/\s+(من|في)$/, '').trim();
+    if (!pn) { res.err = 'ربح أي شركة؟ اكتب اسم الشركة.'; return res; }
+    var hits = [];
+    D.stakes.forEach(function(st){ if (looseName(st.name).indexOf(looseName(pn)) >= 0 || looseName(pn).indexOf(looseName(st.name)) >= 0) hits.push(st); });
+    if (!hits.length) { res.err = 'مفيش حصة مسجلة باسم «' + pn + '» — سجّل الحصة الأول (اسم الشركة ونسبتك).'; return res; }
+    if (hits.length > 1) { res.err = 'في أكتر من حصة بالاسم ده — حدد الشركة بدقة.'; return res; }
+    var h0 = hits[0];
+    if (!num(h0.ownership)) { res.err = 'مفيش نسبة مسجلة لـ«' + h0.name + '» — اكتبها الأول.'; return res; }
+    if (!h0.company_id) { res.err = 'حصة «' + h0.name + '» مش مربوطة بشركة على المنصة — اربطها الأول عشان أقدر أقرا الربح.'; return res; }
+    res.rows = [{op:'profit_take', cls:'income', name:h0.name, value:0, ownership:num(h0.ownership), stake_id:h0.id, company_id:h0.company_id, currency:'EGP', date:date}];
+    return res;
+  }
+  var isWithdraw = /(سحبت|اسحبت|سحب)/.test(t);
+  var isSpend = /(صرفت|مصروف|مصاريف)/.test(t);
+  var isProfitWord = /(ارباح|ربح|توزيعات)/.test(t);
+  var isCashSet = /(معايا|معي|عندي)/.test(t) && /(كاش|بنك|رصيد|فلوس)/.test(t) && !/دهب|شقه|عربيه|اسهم|دولار/.test(t);
+
+  if (isCashSet && main) {
+    res.rows = [{op:'cash_set', cls:'cash', name:'كاش', value:main, currency:currency, date:date}];
+    return res;
+  }
+  if (isWithdraw || isSpend) {
+    var nm = dispName(cleanName(t)).replace(/^من\s+/, '').trim();
+    if (!main) { res.err = (isSpend ? 'صرفت كام؟' : 'سحبت كام؟'); return res; }
+    if (isWithdraw && isProfitWord) {
+      res.rows = [{op:'income', cls:'income', name:nm || 'أرباح', value:main, currency:currency, date:date},
+                  {op:'asset', cls:'cash', name:'كاش — ' + (nm || 'أرباح'), value:main, currency:currency, date:date}];
+      return res;
+    }
+    if (isWithdraw && /\sمن\s|^من\s/.test(t) && nm) {
+      res.rows = [{op:'transfer', cls:'transfer', name:nm, value:main, currency:currency, date:date}];
+      return res;
+    }
+    res.rows = [{op:'expense', cls:'expense', name:nm || 'مصروف', value:main, currency:currency, date:date}];
+    return res;
+  }
+
+  var isStake = (/(مساهم|مساهمه|شريك|حصه|حصة)/.test(t) || /(انا في|أنا في)/.test(t)) && /%/.test(t);
+  if (isStake) {
+    var own = null;
+    nums.forEach(function(x){ if (own === null && x.v) own = x.v; });
+    name = String(name || '').replace(/%/g,'').replace(/^في\s+/,'').replace(/\s+في$/,'').trim();
+    if (!name) name = 'شركة';
+    var sval = null; nums.forEach(function(x){ if (!x.karat && sval === null && x.v !== own) sval = x.v; });
+    var link = null;
+    (D.companies || []).forEach(function(cc){ if (!link && looseName(cc.name) === looseName(name)) link = cc.id; });
+    row = {op:'stake', cls:'stake', name:name, ownership:own || 0, monthly:0, value:sval || 0, company_id:link, currency:currency, date:date};
+    if (!own) row.q = 'نسبة الملكية كام في المية؟';
+    res.rows = [row];
+    return res;
+  }
+
+  if (/(قسط|اقساط)/.test(t) && !isPay) {
+    res.err = 'الأقساط بتتسجل من تاب الأقساط. لو ده دفع اكتب زي «دفعت 3,750 قسط العربية».';
+    return res;
+  }
+  if (isPay) {
+    row = {op:'inst_pay', cls:'liability', name:name || 'قسط', value:main || 0, currency:currency, date:date};
+    if (!main) row.q = 'دفعت كام في القسط ده؟';
+    else row.q = '';
+  } else if (isIncome) {
+    row = {op:'income', cls:'income', name:name || 'دخل', value:main || 0, currency:currency, date:date};
+    if (!main) row.q = 'قبضت كام؟';
+    else {
+      res.rows = [row, {op:'asset', cls:'cash', name:'كاش — ' + (name || 'قبض'), value:main, currency:currency, date:date}];
+      return res;
+    }
+  } else if (isLiab) {
+    row = {op:'liability', cls:'liability', name:name || 'التزام', value:main || 0, currency:currency, date:date};
+    if (!main) row.q = 'المبلغ كام؟';
+  } else if (cls === 'gold') {
+    var byGram = /(جرام|جرامات|كيلو|جم)/.test(t);
+    if (!byGram && main) {
+      row = {op:'asset', cls:'gold', name:name || 'دهب', value:main, currency:currency, date:date};
+    } else {
+      row = {op:'asset', cls:'gold', name:name || 'دهب', quantity:main || 0, karat:karat, currency:'EGP', date:date, value:0};
+      if (!main) row.q = 'كام جرام؟';
+      else if (!karat) row.q = 'العيار كام؟ (21 أو 24)';
+      else row.value = Math.round(num(main) * goldGram(karat));
+      if (!row.q && !row.value) row.q = 'سعر الجرام مش مسجل — اكتب القيمة بالجنيه.';
+    }
+  } else if (isReval && cls) {
+    var hit = matchAsset(name);
+    row = {op:'revalue', cls:cls, name:name, value:main || 0, currency:currency, date:date, oldId:hit ? hit.id : null, old:hit ? num(hit.value) : 0};
+    if (!main) row.q = 'بقت بكام؟';
+    else if (!hit) row.q = 'مفيش أصل بالاسم ده — أضيفه كأصل جديد؟';
+  } else if (cls) {
+    row = {op:'asset', cls:cls, name:name || (CLS[cls] || CLS.other).ar, value:main || 0, currency:currency, date:date};
+    if (!main) row.q = 'بكام؟';
+  } else if (main) {
+    row = {op:'asset', cls:'cash', name:name || (currency === 'USD' ? 'كاش دولار' : 'مبلغ'), value:main, currency:currency, date:date};
+  } else {
+    res.err = 'مش قادر أحدد البند — اكتبه بصيغة زي «اشتريت شقة بـ 5 مليون» أو «عليّ قرض 400 ألف».';
+    return res;
+  }
+  res.rows = [row];
+  return res;
+}
+/* ---------- render: write ---------- */
+function rowIcon(r){
+  if (r.op === 'liability' || r.op === 'inst_pay') return ic2('cash').replace('c-cash', 'c-debt');
+  if (r.op === 'income') return ic2('stocks');
+  return ic2(r.cls || 'other');
+}
+function rowLabel(r){
+  if (r.op === 'liability') return 'التزام';
+  if (r.op === 'income') return 'دخل';
+  if (r.op === 'inst_pay') return 'سداد قسط';
+  if (r.op === 'revalue') return 'تحديث قيمة';
+  if (r.op === 'stake') return 'حصة في شركة';
+  if (r.op === 'profit_take') return 'نصيبي من أرباح الشركة';
+  if (r.op === 'expense') return 'مصروف من الكاش';
+  if (r.op === 'transfer') return 'سحب من شركة — نقل';
+  if (r.op === 'cash_set') return 'رصيد الكاش';
+  var c = CLS[r.cls] || CLS.other;
+  return c.ar;
+}
+function rowEffect(r){
+  var v = r.currency === 'USD' ? num(r.value) * rateUSD() : num(r.value);
+  if (r.op === 'asset') return v;
+  if (r.op === 'liability') return -v;
+  if (r.op === 'revalue') return v - num(r.old);
+  return 0;
+}
+function effectTotal(){ var w = ensureWrite(); return w.rows.reduce(function(a, r){ return a + rowEffect(r); }, 0); }
+function hasQ(){ var w = ensureWrite(); return w.rows.some(function(r){ return !!r.q; }); }
+
+function renderWrite(){
+  if (!S.access) return lockCard();
+  var w = ensureWrite();
+  var h = '<button type="button" class="back" data-act="sub" data-sub="overview">→ رجوع</button>';
+  h += '<div class="card2 pad"><div class="lbl">اكتب</div>' +
+    '<div class="aitext" id="wzText" contenteditable="true" data-ph="مثال: اشتريت شقة في المعادي النهاردة بـ 5 مليون">' + esc(w.text) + '</div>' +
+    '<div class="aifoot"><span class="cap" style="margin:0">جملة واحدة تكفي — عربي عادي</span><button type="button" class="aisend" data-act="parse">إرسال</button></div></div>';
+  if (w.err) h += '<div class="wzmsg">' + esc(w.err) + '</div>';
+  if (w.rows.length) {
+    h += '<div class="sec2"><div class="hd"><h3>اللي فهمته</h3><div class="grp"><span class="gs">' + w.rows.length + ' بند</span></div></div><div class="card2" style="padding:4px 14px 14px">';
+    w.rows.forEach(function(r, i){
+      var v = r.op === 'income' ? num(r.value) : rowEffect(r);
+      var showVal = r.op === 'inst_pay' ? num(r.value) : (r.op === 'income' ? num(r.value) : Math.abs(r.op === 'revalue' ? num(r.value) : num(r.value)));
+      h += '<div class="row2" style="align-items:flex-start;' + (i === w.rows.length - 1 ? 'border-bottom:0' : '') + '">' + rowIcon(r) +
+        '<div style="flex:1"><div class="nm2">' + esc(r.name) + (r.q ? '<span class="st warn">محتاج إجابة</span>' : '') + '</div>' +
+        '<div class="cap">' + rowLabel(r) + ' · <span class="d">' + dmy(r.date) + '</span></div></div>' +
+        '<div class="cv"><div class="amt2">' + fmt0(showVal) + '</div><div class="cap" style="text-align:left">' + (r.currency === 'USD' ? '$' : 'ج.م') + '</div></div></div>';
+      if (r.q) {
+        h += '<div class="qbox" style="margin-bottom:12px"><div class="q1">' + esc(r.q) + '</div>' +
+          '<div class="q2">بيسأل بدل ما يخمّن — مفيش حفظ قبل ما تجاوب.</div>' +
+          '<input id="wzAns" inputmode="text" placeholder="اكتب الإجابة"><button type="button" class="qgo" data-act="answer" data-i="' + i + '">تم</button></div>';
+      }
+    });
+    h += '</div></div>';
+
+    var now = netWorth(), eff = effectTotal(), after = now + eff;
+    h += '<div class="sec2"><div class="hd"><h3>لو حفظت</h3><div class="grp"><span class="st ' + (eff > 0 ? 'pos' : (eff < 0 ? 'warn' : 'off')) + '" style="margin:0" dir="ltr">' + (eff > 0 ? '+' : (eff < 0 ? '−' : '')) + fmt0(Math.abs(conv(eff))) + '</span></div></div>' +
+      '<div class="card2 pad"><div class="lbl">صافي الثروة</div><div class="imp" style="margin-top:2px">' +
+      '<div><div class="n2">' + fmt0(conv(now)) + '</div><div class="cap" style="margin-top:5px">دلوقتي</div></div>' +
+      '<div class="arw">←</div>' +
+      '<div><div class="n2 ' + (eff > 0 ? 'hi' : (eff < 0 ? 'lo' : '')) + '">' + fmt0(conv(after)) + '</div><div class="cap" style="margin-top:5px">بعد الحفظ</div></div>' +
+      '</div>' + (eff === 0 ? '<div class="cap" style="margin-top:10px">البند ده مش بيغيّر صافي الثروة — بيتسجل لوحده.</div>' : '') + '</div></div>';
+
+    h += '<div class="btnrow"><button type="button" class="btn btnpri" data-act="save"' + (hasQ() ? ' disabled style="opacity:.45"' : '') + '>حفظ</button><button type="button" class="btn" data-act="sub" data-sub="overview">عدّل</button></div>';
+    if (w.msg) h += '<div class="wzmsg" style="color:#0E7A55">' + esc(w.msg) + '</div>';
+    if (w.savedIds && w.savedIds.length) h += '<button type="button" class="btn" data-act="undo">تراجع عن الحفظ</button>';
+  }
+  if (S.cur === 'USD') h += '<div class="foot2">بالدولار على سعر ' + rateUSD() + ' من ' + (fxDate() || 'غير مسجل') + '.</div>';
+  return h;
+}
+
+/* ---------- save / undo ---------- */
+async function saveWrite(){
+  var w = ensureWrite();
+  if (!w.rows.length || hasQ()) return;
+  w.msg = ''; w.err = '';
+  if (isDemo()) { w.msg = 'اتحفظ (عرض تجريبي — مفيش قاعدة بيانات).'; w.savedIds = ['demo']; render(); return; }
+  var ids = [], err = '';
+  for (var i = 0; i < w.rows.length; i++) {
+    var r = w.rows[i];
+    try {
+      if (r.op === 'asset') {
+        var res = await sb.from('wealth_assets').insert({name:r.name, cls:r.cls, value:num(r.value), currency:r.currency || 'EGP', quantity:r.quantity || null, karat:r.karat || null, acquired_on:r.date}).select('id').single();
+        if (res.error) err = res.error.message; else ids.push({t:'wealth_assets', id:res.data.id});
+      } else if (r.op === 'liability') {
+        var res2 = await sb.from('wealth_liabilities').insert({name:r.name, kind:'التزام', amount:num(r.value), currency:r.currency || 'EGP', due_on:null}).select('id').single();
+        if (res2.error) err = res2.error.message; else ids.push({t:'wealth_liabilities', id:res2.data.id});
+      } else if (r.op === 'income') {
+        var res3 = await sb.from('wealth_income').insert({name:r.name, amount:num(r.value), currency:r.currency || 'EGP', cadence:'شهري'}).select('id').single();
+        if (res3.error) err = res3.error.message; else ids.push({t:'wealth_income', id:res3.data.id});
+      } else if (r.op === 'cash_set' || r.op === 'expense' || r.op === 'transfer') {
+        var cash = null;
+        D.assets.forEach(function(a){ if (!cash && a.cls === 'cash' && String(a.name).indexOf('كاش') === 0) cash = a; });
+        if (!cash) {
+          var c0 = await sb.from('wealth_assets').insert({name:'كاش', cls:'cash', value:0, currency:'EGP'}).select('id').single();
+          if (c0.error) { err = c0.error.message; continue; }
+          cash = {id:c0.data.id, value:0};
+          ids.push({t:'wealth_assets', id:c0.data.id});
+        }
+        var cur = num(cash.value), next = cur, kind = 'cash_set', label = 'رصيد الكاش';
+        if (r.op === 'expense') { next = cur - num(r.value); kind = 'expense'; label = r.name || 'مصروف'; }
+        if (r.op === 'transfer') { next = cur + num(r.value); kind = 'transfer_in'; label = 'سحب من ' + (r.name || 'شركة'); }
+        if (r.op === 'cash_set') { next = num(r.value); }
+        var up = await sb.from('wealth_assets').update({value:next}).eq('id', cash.id);
+        if (up.error) { err = up.error.message; continue; }
+        ids.push({t:'wealth_assets', id:cash.id, reval:true, old:cur});
+        var stakeId = null;
+        if (r.op === 'transfer') {
+          var hitStake = null;
+          D.stakes.forEach(function(s){ if (!hitStake && nrm(s.name).indexOf(nrm(r.name)) >= 0) hitStake = s; });
+          if (hitStake) {
+            stakeId = hitStake.id;
+            var sv = Math.max(0, num(hitStake.value) - num(r.value));
+            await sb.from('wealth_company_stakes').update({value:sv}).eq('id', hitStake.id);
+            ids.push({t:'wealth_company_stakes', id:hitStake.id, reval:true, old:num(hitStake.value), tbl:'wealth_company_stakes'});
+          }
+        }
+        var lg = await sb.from('wealth_ledger').insert({kind:kind, label:label, amount:num(r.value), stake_id:stakeId});
+        if (lg.error) err = lg.error.message;
+      } else if (r.op === 'profit_take') {
+        var ds = await sb.rpc('dashboard_summary', { p_company: r.company_id });
+        if (ds.error || !ds.data) { err = 'مش قادر أقرا ربح الشركة من المنصة.'; continue; }
+        var d0 = ds.data, pf = null;
+        if (d0.last_sales_month && d0.profit_last !== null && d0.profit_last !== undefined) pf = Number(d0.profit_last);
+        else if (d0.months && d0.months.length) pf = Number(d0.months[0].profit || 0);
+        if (pf === null || !isFinite(pf)) { err = 'مفيش بيانات ربح للشركة على المنصة.'; continue; }
+        if (!(pf > 0)) { err = 'الشركة مخسّرة الشهر ده (صافي الربح ' + fmt0(pf) + ') — مفيش أرباح تتوزع.'; continue; }
+        var share = Math.round(pf * num(r.ownership) / 100);
+        if (!(share > 0)) { err = 'نصيبك من ربح الشركة صفر دلوقتي.'; continue; }
+        var ci = await sb.from('wealth_income').insert({name:r.name + ' — أرباح', amount:share, currency:'EGP', cadence:'شهري'}).select('id').single();
+        if (ci.error) { err = ci.error.message; continue; }
+        ids.push({t:'wealth_income', id:ci.data.id});
+        var ca = await sb.from('wealth_assets').insert({name:'كاش — أرباح ' + r.name, cls:'cash', value:share, currency:'EGP', acquired_on:today()}).select('id').single();
+        if (!ca.error) ids.push({t:'wealth_assets', id:ca.data.id});
+        await sb.from('wealth_ledger').insert({kind:'income', label:'أرباح ' + r.name + ' (' + num(r.ownership) + '%)', amount:share, stake_id:r.stake_id || null});
+        w.msg = 'أرباح ' + r.name + ': صافي ربح ' + fmt0(pf) + ' × ' + num(r.ownership) + '% = ' + fmt0(share);
+      } else if (r.op === 'stake') {
+        var res6 = await sb.from('wealth_company_stakes').insert({name:r.name, ownership:num(r.ownership), value:num(r.value)||0, company_id:r.company_id||null, monthly:num(r.monthly)||0, on_platform:false}).select('id').single();
+        if (res6.error) err = res6.error.message; else ids.push({t:'wealth_company_stakes', id:res6.data.id});
+      } else if (r.op === 'revalue' && r.oldId) {
+        var res4 = await sb.from('wealth_assets').update({value:num(r.value)}).eq('id', r.oldId);
+        if (res4.error) err = res4.error.message;
+        else ids.push({t:'wealth_assets', id:r.oldId, reval:true, old:r.old});
+      } else if (r.op === 'inst_pay') {
+        var match = null;
+        D.inst.forEach(function(x){ if (!match && nrm(x.name).indexOf(nrm(r.name).replace(/^قسط\s*/, '')) >= 0) match = x; });
+        if (match) {
+          var res5 = await sb.from('wealth_installments').update({remaining:Math.max(0, num(match.remaining) - 1)}).eq('id', match.id);
+          if (res5.error) err = res5.error.message;
+        }
+      }
+    } catch (e) { err = String((e && e.message) || e); }
+  }
+  if (err) { w.err = 'الحفظ ما تمّش: ' + err; render(); return; }
+  w.savedIds = ids; w.msg = 'اتحفظ.';
+  await loadData();
+  await snapToday();
+  render();
+}
+async function snapToday(){
+  if (!S.uid) return;
+  try { await sb.from('wealth_snapshots').upsert({on_date:today(), net_worth:netWorth()}, {onConflict:'user_id,on_date'}); } catch (e) {}
+}
+async function uploadDoc(inp){
+  var f = inp && inp.files && inp.files[0]; if (!f) return;
+  var aid = S.asset, uid = S.uid;
+  if (isDemo()) { D.docs.push({id:'demo' + Date.now(), asset_id:aid, name:f.name, mime:f.type, size:f.size}); S.msg = 'المستند اتضاف (عرض تجريبي).'; render(); return; }
+  if (!uid || !aid) return;
+  var safe = String(f.name).replace(/[^\w.\-\u0600-\u06FF]+/g, '_');
+  var path = uid + '/' + aid + '/' + Date.now() + '-' + safe;
+  S.msg = 'بنرفع…'; render();
+  var up = await sb.storage.from('wealth-docs').upload(path, f, {upsert:false});
+  if (up.error) { S.msg = 'الرفع ما تمّش: ' + up.error.message; render(); return; }
+  var ins = await sb.from('wealth_documents').insert({asset_id:aid, name:f.name, mime:f.type, size:f.size, path:path});
+  if (ins.error) { S.msg = 'اترفع بس مش متسجل: ' + ins.error.message; render(); return; }
+  S.msg = 'المستند اتضاف.';
+  await loadData(); render();
+}
+async function undoWrite(){
+  var w = ensureWrite();
+  if (!w.savedIds) return;
+  if (isDemo()) { w.savedIds = null; w.msg = 'اترجع (عرض تجريبي).'; render(); return; }
+  for (var i = 0; i < w.savedIds.length; i++) {
+    var s = w.savedIds[i];
+    try {
+      if (s.reval) await sb.from((s.tbl || 'wealth_assets')).update({value:s.old}).eq('id', s.id);
+      else await sb.from(s.t).delete().eq('id', s.id);
+    } catch (e) {}
+  }
+  w.savedIds = null; w.msg = 'اترجع الحفظ.';
+  await loadData();
+  await snapToday();
+  render();
+}
+
+/* ---------- dispatcher ---------- */
+function render(){
+  var wb = $('wzBody'), cb = $('wzCoBody');
+  if (wb) {
+    if (!S.loaded) wb.innerHTML = '<div class="empty"><div class="t">بنحمّل…</div></div>';
+    else if (S.sub === 'assets') wb.innerHTML = renderAssets();
+    else if (S.sub === 'asset') wb.innerHTML = renderAsset();
+    else if (S.sub === 'zakat') wb.innerHTML = renderZakat();
+    else if (S.sub === 'income') wb.innerHTML = renderIncome();
+    else if (S.sub === 'docs') wb.innerHTML = renderDocs();
+    else if (S.sub === 'write') wb.innerHTML = renderWrite();
+    else wb.innerHTML = renderOverview() + ledgerCard();
+  }
+  if (cb) cb.innerHTML = S.loaded ? renderCompanies() : '<div class="empty"><div class="t">بنحمّل…</div></div>';
+  var pills = document.querySelectorAll('#wzPills button');
+  var act = S.sub === 'asset' ? 'assets' : (S.sub === 'write' ? 'overview' : S.sub);
+  pills.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-wzp') === act); });
+}
+
+function enter(name){
+  if (name !== 'wealth' && name !== 'companies') return;
+  if (!S.loaded && !S.loading) {
+    S.loading = true;
+    Promise.all([loadAccess(), loadData()]).then(function(){ S.loading = false; S.loaded = true; render(); }).catch(function(e){ S.loading = false; S.loaded = true; S.err = String(e); render(); });
+    render();
+  } else render();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', function(ev){
+  var p = ev.target.closest('[data-wzp]');
+  if (p) { S.sub = p.getAttribute('data-wzp'); S.asset = null; render(); return; }
+  var el = ev.target.closest('[data-act]');
+  if (!el) return;
+  var act = el.getAttribute('data-act');
+  if (act === 'cur') { S.cur = el.getAttribute('data-v'); render(); return; }
+  if (act === 'sub') { S.sub = el.getAttribute('data-sub'); S.asset = null; render(); return; }
+  if (act === 'asset') { S.asset = el.getAttribute('data-id'); S.sub = 'asset'; render(); return; }
+  if (act === 'write') { S.sub = 'write'; ensureWrite(); render(); return; }
+  if (act === 'addstake') { S.adding = 'stake'; render(); return; }
+  if (act === 'canceladd') { S.adding = null; render(); return; }
+  if (act === 'parse') {
+    var box = $('wzText'); var txt = box ? box.innerText : '';
+    var w = ensureWrite();
+    w.text = txt; var pr = parseSentence(txt);
+    w.rows = pr.rows; w.err = pr.err; w.msg = ''; w.savedIds = null;
+    render();
+    return;
+  }
+  if (act === 'answer') {
+    var i = Number(el.getAttribute('data-i')), inp = $('wzAns');
+    var val = inp ? String(inp.value).trim() : '';
+    var w2 = ensureWrite(), r = w2.rows[i];
+    if (!r || !val) return;
+    var nums = scanNums(nrm(val));
+    var v = nums.length ? nums[0].v : 0;
+    if (/عيار/.test(r.q)) { r.karat = v; r.value = num(r.quantity) * goldGram(v); r.q = ''; }
+    else if (/جرام/.test(r.q)) { r.quantity = v; if (r.karat) r.value = v * goldGram(r.karat); else r.q = 'العيار كام؟ (21 أو 24)'; }
+    else if (/أضيفه/.test(r.q)) { r.op = 'asset'; r.old = 0; r.oldId = null; r.q = ''; }
+    else { r.value = v; r.q = ''; }
+    render();
+    return;
+  }
+  if (act === 'adddoc') { var fi = $('wzDocFile'); if (fi) fi.click(); return; }
+  if (act === 'save') { saveWrite(); return; }
+  if (act === 'undo') { undoWrite(); return; }
+  if (act === 'savestake') {
+    var nm = ($('wzCoName') || {}).value || '';
+    var pct = ($('wzCoPct') || {}).value || '';
+    var mo = ($('wzCoMonth') || {}).value || '';
+    var msg = $('wzCoMsg');
+    if (!nm.trim()) { if (msg) msg.textContent = 'اسم الشركة مطلوب.'; return; }
+    var val = ($('wzCoVal') || {}).value || '';
+    var link = ($('wzCoLink') || {}).value || '';
+    var row = {name:nm.trim(), ownership:Number(String(pct).replace(/[^\d.]/g, '')) || 0, value:Number(String(val).replace(/[^\d.]/g, '')) || 0, company_id:link || null, monthly:Number(String(mo).replace(/[^\d.]/g, '')) || 0, on_platform:false};
+    if (isDemo()) { D.stakes.push(Object.assign({id:'demo' + Date.now()}, row)); S.adding = null; render(); return; }
+    sb.from('wealth_company_stakes').insert(row).then(function(res){
+      if (res.error) { if (msg) msg.textContent = 'ما اتحفظتش: ' + res.error.message; return; }
+      S.adding = null; loadData().then(render);
+    });
+    return;
+  }
+});
+
+/* ---------- boot ---------- */
+var _go = go;
+W.go = function(name){ _go(name); enter(name); };
+W.WZ = {
+  enter: enter,
+  render: render,
+  setLock: function(v){ S.demoLock = !!v; S.loaded = false; enter('wealth'); },
+  cur: function(c){ S.cur = c === 'USD' ? 'USD' : 'EGP'; render(); },
+  _assets: function(a){ D.assets = a; },
+  _stakes: function(a){ D.stakes = a; },
+  uploadDoc: uploadDoc,
+  parse: function(t){ var pr = parseSentence(t); var w = ensureWrite(); w.text = t; w.rows = pr.rows; w.err = pr.err; w.msg = ''; S.sub = 'write'; render(); return pr; }
+};
+})();
+
+}catch(e){if(window.console)console.warn("wz:",e);}
 </script>
 </body>
 </html>
