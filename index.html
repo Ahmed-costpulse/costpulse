@@ -1536,10 +1536,12 @@ body{overflow-x:hidden}
       </div>
 
       <div class="listcard" style="margin-bottom:10px">
-        <div class="lrow" style="cursor:default">
+        <button class="lrow" type="button" id="myDevicesBtn" onclick="toggleMyDevices()">
           <span class="av">DV</span>
-          <span class="tx"><b>الأجهزة</b><span>جهازين لكل نشاط: المدير العام والمدير المالي — والثالث بيتمنع</span></span>
-        </div>
+          <span class="tx"><b>أجهزتي</b><span>الأجهزة اللي داخلة على حسابك — وإزالة أي جهاز مش بتستخدمه</span></span>
+          <span class="val"><b class="num" id="acctDevVal">—</b><span>جهاز</span></span>
+          <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
         <button class="lrow" type="button" id="wipeBtn" onclick="openWipeConfirm()">
           <span class="av" style="background:rgba(180,50,47,.08);color:#B4322F">RM</span>
           <span class="tx"><b>مسح بيانات الشركة</b><span>يمسح الحركات والمستحقات والمخزون ومصادر الشيتات</span></span>
@@ -1550,6 +1552,25 @@ body{overflow-x:hidden}
           <span class="tx"><b>خروج</b><span>تسجيل الخروج من الحساب</span></span>
           <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
         </button>
+      </div>
+
+      <div id="myDevicesBox" class="acctcard hidden" style="margin-bottom:10px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <h3>أجهزتي</h3>
+          <span class="chip" id="devRuleChip">الحد حسب الخطة</span>
+        </div>
+        <p class="hint" id="devRuleLine" style="margin-top:6px">كل شركة بتسمح بعدد أجهزة معتمد حسب خطتها. إزالة جهاز بتفضي مكان لجهاز جديد، والاعتماد نفسه بيتغير من دعم Tadaffuq.</p>
+        <div id="devConfirm" class="banner warn hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:8px">
+          <div>
+            <p id="devConfirmText" style="font-size:12px;font-weight:800"></p>
+            <p style="font-size:11px;margin-top:3px">هيتقفل عليه الدخول للشركة دي بس، مش كل الشركات.</p>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn-sm2" id="devConfirmGo" type="button" onclick="confirmRemoveDevice()">إزالة</button>
+            <button class="btn-sm2" type="button" onclick="cancelRemoveDevice()">إلغاء</button>
+          </div>
+        </div>
+        <div id="devList" style="margin-top:8px"></div>
       </div>
 
       <div id="wipeConfirmBox" class="hidden banner warn" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
@@ -6551,6 +6572,138 @@ function renderInvLowBanner(){
   box.innerHTML = '<div class="invlow"><b>⚠️ ' + (low.length === 1 ? 'صنف وصل' : low.length + ' أصناف وصلوا') + ' حد الطلب</b><span>' + names + (low.length > 4 ? ' …' : '') + '</span></div>';
 }
 
+/* ===== أجهزتي ===== */
+function devFriendlyName(row, isCur){
+  var s = String((row && (row.user_agent || row.device_label)) || '');
+  if (isCur && navigator && navigator.userAgent) s = navigator.userAgent;
+  var os = /iPhone|iPad|iPod/i.test(s) ? 'iPhone'
+    : (/Android/i.test(s) ? 'Android'
+    : (/Windows/i.test(s) ? 'Windows'
+    : (/Macintosh|Mac OS X/i.test(s) ? 'Mac'
+    : (/Linux/i.test(s) ? 'Linux' : 'جهاز'))));
+  var br = /Edg\//i.test(s) ? 'Edge'
+    : (/OPR\/|Opera/i.test(s) ? 'Opera'
+    : (/Chrome\//i.test(s) ? 'Chrome'
+    : (/Firefox\//i.test(s) ? 'Firefox'
+    : (/Safari\//i.test(s) ? 'Safari' : 'متصفح'))));
+  return br ? (os + ' · ' + br) : os;
+}
+function devErrAr(msg){
+  var m = String(msg || '');
+  if (m.indexOf('you can only remove your own devices') >= 0) return 'الجهاز ده مش تابع لحسابك، مش هينفع تشيله.';
+  if (m.indexOf('cannot remove the device you are using') >= 0) return 'مش هينفع تشيل الجهاز اللي انت عليه دلوقتي.';
+  if (m.indexOf('this is your only approved device') >= 0) return 'ده جهازك المعتمد الوحيد في الشركة دي — لو شيلته هتقفل على نفسك.';
+  if (m.indexOf('device not found') >= 0) return 'الجهاز ده اتشال خلاص.';
+  return m || 'مش قادر أشيل الجهاز دلوقتي.';
+}
+async function loadMyDevices(){
+  var box = document.getElementById('myDevicesBox'); if (!box) return;
+  var list = document.getElementById('devList'); if (!list) return;
+  list.innerHTML = '<p class="small muted">جاري التحميل…</p>';
+  try {
+    var u = await sb.auth.getUser();
+    var me = (u && u.data && u.data.user) || {};
+    var email = String(me.email || '').toLowerCase();
+    var cu = await sb.from('company_users').select('id,company_id').or('auth_user_id.eq.' + me.id + ',email.eq.' + email);
+    if (cu.error) cu = await sb.from('company_users').select('id,company_id').eq('auth_user_id', me.id);
+    var mine = cu.data || [];
+    var ids = mine.map(function(x){ return x.id; });
+    if (!ids.length) { list.innerHTML = '<p class="small muted">مفيش أجهزة مسجلة على حسابك لسه.</p>'; return; }
+    var dv = await sb.from('user_devices').select('id,company_id,company_user_id,device_id,device_label,user_agent,is_approved,last_seen_at').in('company_user_id', ids);
+    var rows = dv.data || [];
+    var cur = getOrCreateDeviceId();
+    var maxMap = {};
+    try {
+      var co = await sb.from('companies').select('id,max_company_devices');
+      (co.data || []).forEach(function(c){ maxMap[c.id] = Number(c.max_company_devices || 2); });
+    } catch (e0) {}
+    var realMap = {};
+    try {
+      var cc = await sb.rpc('company_device_counts');
+      ((cc && !cc.error ? cc.data : []) || []).forEach(function(x){ realMap[x.company_id] = {approved: Number(x.approved || 0), total: Number(x.total || 0)}; });
+    } catch (e1) {}
+    var nameOf = function(cid){ var m = (memberships || []).find(function(x){ return x.companyId === cid; }); return (m && m.name) || 'شركة'; };
+    var dvVal = document.getElementById('acctDevVal'); if (dvVal) dvVal.textContent = fmt(rows.length);
+    if (!rows.length) { list.innerHTML = '<p class="small muted">مفيش أجهزة مسجلة على حسابك لسه. أول دخول من أي جهاز بيتسجل هنا.</p>'; return; }
+    var html = '';
+    if (rows.length === 1) html += '<p class="small muted" style="margin-bottom:8px">عندك جهاز واحد مسجل — مش هينفع تشيله إلا لما تدخل من جهاز تاني.</p>';
+    var groups = {};
+    rows.forEach(function(r){ (groups[r.company_id] = groups[r.company_id] || []).push(r); });
+    Object.keys(groups).forEach(function(cid){
+      var arr = groups[cid].slice().sort(function(a, b){
+        var ac = a.device_id === cur ? 0 : 1, bc = b.device_id === cur ? 0 : 1;
+        if (ac !== bc) return ac - bc;
+        return new Date(b.last_seen_at || 0) - new Date(a.last_seen_at || 0);
+      });
+      var ap = arr.filter(function(x){ return x.is_approved; }).length;
+      var max = maxMap[cid] || 2;
+      var real = realMap[cid] || null;
+      var shownApproved = real ? real.approved : ap;
+      html += '<div style="margin-top:10px">'
+        + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">'
+        + '<b style="font-size:12px">' + nameOf(cid) + '</b>'
+        + '<span class="chip">' + fmt(shownApproved) + ' من ' + fmt(max) + ' معتمد</span></div>';
+      if (real && real.approved > ap) {
+        html += '<p class="small muted" style="margin-top:4px;font-size:11px">وفي أجهزة تانية لناس تانية في الشركة مش بتظهر هنا.</p>';
+      }
+      arr.forEach(function(r){
+        var isCur = r.device_id === cur;
+        var only = r.is_approved && ap <= 1;
+        var can = !isCur && !only;
+        var badge = isCur ? 'الجهاز الحالي' : (r.is_approved ? 'معتمد' : 'بانتظار الاعتماد');
+        var when = r.last_seen_at ? ago(new Date(r.last_seen_at).toISOString()) : 'لسه';
+        html += '<div class="lrow" style="cursor:default">'
+          + '<span class="av">DV</span>'
+          + '<span class="tx"><b>' + devFriendlyName(r, isCur) + '</b>'
+          + '<span>' + nameOf(cid) + ' · ' + (isCur ? 'انت شغال منه دلوقتي · ' : '') + 'آخر ظهور ' + when + '</span></span>'
+          + '<span class="val"><b style="font-size:11px">' + badge + '</b></span>'
+          + (can
+              ? '<button type="button" class="btn-sm2" style="margin-inline-start:6px" data-dev="' + r.id + '" data-co="' + nameOf(cid) + '" onclick="removeMyDevice(this)">إزالة</button>'
+              : '<span class="small muted" style="font-size:11px;margin-inline-start:6px">' + (isCur ? '' : 'مش هينفع') + '</span>')
+          + '</div>';
+      });
+      html += '</div>';
+    });
+    list.innerHTML = html;
+  } catch (e) {
+    list.innerHTML = '<p class="small muted">مش قادر أجيب الأجهزة دلوقتي.</p>';
+  }
+}
+async function toggleMyDevices(){
+  var box = document.getElementById('myDevicesBox'); if (!box) return;
+  if (box.classList.contains('hidden')) { box.classList.remove('hidden'); await loadMyDevices(); }
+  else box.classList.add('hidden');
+}
+var devPending = null;
+function removeMyDevice(btn){
+  var id = btn && btn.getAttribute ? btn.getAttribute('data-dev') : '';
+  if (!id) return;
+  var rowEl = btn.closest ? btn.closest('.lrow') : null;
+  var label = rowEl ? (rowEl.querySelector('.tx b') || {}).textContent || 'الجهاز' : 'الجهاز';
+  var comp = btn.getAttribute('data-co') || '';
+  devPending = {id: id, label: label, company: comp};
+  var box = document.getElementById('devConfirm');
+  var txt = document.getElementById('devConfirmText');
+  if (txt) txt.textContent = 'هتشيل جهاز «' + label + '» من شركة «' + comp + '»؟';
+  if (box) { box.classList.remove('hidden'); box.style.display = 'flex'; box.scrollIntoView({block: 'center'}); }
+}
+async function cancelRemoveDevice(){
+  devPending = null;
+  var box = document.getElementById('devConfirm');
+  if (box) { box.classList.add('hidden'); box.style.display = ''; }
+}
+async function confirmRemoveDevice(){
+  if (!devPending) return;
+  var go = document.getElementById('devConfirmGo');
+  if (go) go.disabled = true;
+  var r = await sb.rpc('remove_device', { p_device_id: devPending.id, p_current_device: getOrCreateDeviceId() });
+  if (go) go.disabled = false;
+  if (r.error) { toast(devErrAr(r.error.message)); return; }
+  await cancelRemoveDevice();
+  toast('الجهاز اتشال.');
+  await loadMyDevices();
+}
+
 function renderAcctSummary(){
   const role = window.curRole === 'gm' ? 'مدير عام' : (window.curRole === 'cfo' ? 'مدير مالي' : '');
   const r = $('acctRole'); if (r) r.textContent = role || 'حساب';
@@ -6563,6 +6716,7 @@ function renderAcctSummary(){
   const bv = $('acctBrVal'); if (bv) bv.textContent = fmt((branches || []).length);
   const bs = $('acctBrSub');
   if (bs) bs.textContent = (branches || []).length ? (branches || []).map(function(b){ return b.name; }).join(' · ') : 'مفيش فروع مسجلة';
+  try { loadMyDevices(); } catch (e) {}
 }
 
 function openBranchScreen(id){
