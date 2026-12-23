@@ -3816,7 +3816,7 @@ const MAPP = [
  ['s','المورد *',/(المورد|مورد|supplier|vendor)/i],
  ['p','المنتج (اختياري)',[/^(المنتج|منتج|الصنف|صنف|product|item|sku)$/i,/(البيان|الوصف|details|desc)/i]],
  ['q','الكمية *',/(الكمية|كمية|qty|quantity)/i],
- ['u','تكلفة الوحدة *',/(تكلفة|سعر الوحدة|السعر|cost|price)/i],
+ ['u','تكلفة الوحدة *',/(تكلفة|سعر\s*الشراء|سعر\s*الوحدة|السعر|سعر|unit\s*cost|cost|price)/i],
  ['pay','الدفع',/(الدفع|طريقة الدفع|payment)/i],
  ['br','الفرع (لو موجود)',/(الفرع|فرع|branch)/i]
 ];
@@ -7345,6 +7345,12 @@ function egxFind(name){
   return best;
 }
 function egxAr(sym){ return (EGX_SYM[sym] && EGX_SYM[sym][1]) || sym || ''; }
+function hasArabic(v){ return /[\u0600-\u06FF]/.test(String(v == null ? '' : v)); }
+function egxName(sym, typed){
+  var n = egxAr(sym);
+  if (n && !hasArabic(n) && hasArabic(typed)) return String(typed).trim();
+  return n || (typed ? String(typed).trim() : '') || sym || '';
+}
 function isStock(x){ return !!x && String(x.cls) === 'stocks'; }
 function stockP(sym){ var p = (D.stockPrices || {})[sym]; return p ? num(p.price) : 0; }
 function stockAsOf(sym){ var p = (D.stockPrices || {})[sym]; return (p && p.as_of) ? String(p.as_of).slice(0, 10) : ''; }
@@ -7852,7 +7858,7 @@ function parseSentence(text){
         row.value = row.cost || num(main) || 0;
         var pNow = sym ? stockP(sym) : 0;
         if (pNow) row.value = Math.round(qty * pNow);
-        row.name = (sym ? egxAr(sym) : (co || 'أسهم')) + ' — ' + fmt0(qty) + ' سهم';
+        row.name = (sym ? egxName(sym, co) : (co || 'أسهم')) + ' — ' + fmt0(qty) + ' سهم';
         if (!sym) row.q = 'رمز السهم في البورصة؟ (زي ETEL)';
       }
     }
@@ -8145,7 +8151,7 @@ document.addEventListener('click', function(ev){
       if (fnd) {
         r.symbol = fnd; r.q = '';
         symMapSet(stockCoName(w2.text), fnd);
-        r.name = egxAr(fnd) + ' — ' + fmt0(r.quantity) + ' سهم';
+        r.name = egxName(fnd, stockCoName(w2.text)) + ' — ' + fmt0(r.quantity) + ' سهم';
         if (num(r.cost) > 0) r.value = num(r.cost);
         if (stockP(fnd) > 0) r.value = Math.round(num(r.quantity) * stockP(fnd));
       } else {
