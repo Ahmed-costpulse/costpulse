@@ -7079,7 +7079,7 @@ try{
 var W = window;
 var $ = function(id){ return document.getElementById(id); };
 var S = {sub:'overview', asset:null, cur:'EGP', access:null, loaded:false, loading:false, uid:null, write:null, demoLock:false, err:'', adding:null, fxDate:'', msg:''};
-var D = {assets:[], liab:[], income:[], inst:[], docs:[], stakes:[], rates:null, snaps:[], companies:[], ledger:[]};
+var D = {assets:[], liab:[], income:[], inst:[], docs:[], stakes:[], rates:null, snaps:[], companies:[], ledger:[], stockPrices:{}};
 var CLS = {
   property:{ar:'عقارات', ic:'c-prop', svg:'<path d="M4 11l8-6 8 6"/><path d="M6 10v9h12v-9"/><path d="M10 19v-5h4v5"/>'},
   company:{ar:'شركات', ic:'c-co', svg:'<rect x="3" y="8" width="18" height="11" rx="2"/><path d="M9 8V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>'},
@@ -7111,9 +7111,9 @@ function demoData(){
       {id:'a1', name:'شقة في المعادي', cls:'property', value:5000000, currency:'EGP', acquired_on:'2024-05-12'},
       {id:'a2', name:'فيلا الشيخ زايد', cls:'property', value:6200000, currency:'EGP', acquired_on:'2022-09-01'},
       {id:'a3', name:'محل مدينة نصر', cls:'property', value:1798000, currency:'EGP', acquired_on:'2021-03-18'},
-      {id:'a4', name:'دهب 390 جم عيار 21', cls:'gold', value:1618500, currency:'EGP', quantity:390, karat:21, acquired_on:'2023-11-02'},
+      {id:'a4', name:'دهب 390 جم عيار 21', cls:'gold', value:1618500, currency:'EGP', quantity:390, karat:21, acquired_on:'2023-11-02', cost:1248000},
       {id:'a5', name:'تويوتا كورولا 2022', cls:'vehicle', value:650000, currency:'EGP', acquired_on:'2022-06-20'},
-      {id:'a6', name:'محفظة أسهم', cls:'stocks', value:420000, currency:'EGP', acquired_on:'2024-01-15'},
+      {id:'a6', name:'محفظة أسهم', cls:'stocks', value:420000, currency:'EGP', acquired_on:'2024-01-15', cost:350000},
       {id:'a7', name:'كاش في البنك', cls:'cash', value:230000, currency:'EGP', acquired_on:'2024-01-01'}
     ],
     liab:[
@@ -7173,10 +7173,19 @@ async function loadData(){
     return [];
   };
   var res = await Promise.all([get('wealth_assets'), get('wealth_liabilities'), get('wealth_income'), get('wealth_installments'), get('wealth_documents'), get('wealth_company_stakes'), get('wealth_snapshots','on_date'), get('wealth_ledger','created_at')]);
+  if (S.hasCost === undefined) {
+    try { var pr = await sb.from('wealth_assets').select('cost').limit(1); S.hasCost = !pr.error; }
+    catch (e) { S.hasCost = false; }
+  }
   D.assets = res[0]; D.liab = res[1]; D.income = res[2]; D.inst = res[3]; D.docs = res[4]; D.stakes = res[5]; D.snaps = res[6]; D.ledger = res[7] || [];
   var rr = null;
   try { rr = await sb.from('wealth_rates').select('*').order('on_date', {ascending:false}).limit(1); } catch (e) {}
   D.rates = (rr && !rr.error && rr.data && rr.data[0]) ? rr.data[0] : null;
+  if (S.hasSymbol === undefined) {
+    try { var sy = await sb.from('wealth_assets').select('symbol').limit(1); S.hasSymbol = !sy.error; }
+    catch (e) { S.hasSymbol = false; }
+  }
+  try { await loadStockPrices(); } catch (e) {}
   try { var cc = await sb.from('companies').select('id,name'); D.companies = (!cc.error && cc.data) ? cc.data : []; } catch (e) { D.companies = []; }
   S.loaded = true;
   await ensureRates();
@@ -7206,12 +7215,12 @@ async function ensureRates(){
 function stakeVal(s){ return num(s.value) || 0; }
 function stakesTotal(){ return D.stakes.reduce(function(a,s){ return a + stakeVal(s); }, 0); }
 function stakeMonth(){ return D.stakes.reduce(function(a,s){ return a + num(s.monthly); }, 0); }
-function assetsTotal(){ return D.assets.reduce(function(a,x){ return a + num(x.value); }, 0) + stakesTotal(); }
+function assetsTotal(){ return D.assets.reduce(function(a,x){ return a + assetValue(x); }, 0) + stakesTotal(); }
 function liabTotal(){ return D.liab.reduce(function(a,x){ return a + num(x.amount); }, 0); }
 function netWorth(){ return assetsTotal() - liabTotal(); }
 function byClass(){
   var m = {};
-  D.assets.forEach(function(x){ var k = CLS[x.cls] ? x.cls : 'other'; m[k] = (m[k] || 0) + num(x.value); });
+  D.assets.forEach(function(x){ var k = CLS[x.cls] ? x.cls : 'other'; m[k] = (m[k] || 0) + assetValue(x); });
   if (stakesTotal() > 0) m.company = (m.company || 0) + stakesTotal();
   return m;
 }
@@ -7296,7 +7305,111 @@ function lockCard(){
     '<a class="go" href="https://wa.me/201016503763?text=' + encodeURIComponent('أهلاً، عايز أفعّل برو ماكس عشان ثروتي') + '" target="_blank" rel="noopener">اطلب برو ماكس</a></div>';
 }
 
+/* ---------- EGX: أسعار البورصة المصرية ---------- */
+var EGX_FN = 'https://oorsnupcxmdqimuancsz.supabase.co/functions/v1/egx';
+var EGX_LIST = [["AALR","العامة لاستصلاح الأراضي","General Co. for Land Reclamation Development & Reconstruction"],["ABUK","ابوقير للاسمدة","Abou Kir Fertilizers & Chemical Industries Co."],["ACAMD","العربية لإدارة وتطوير الأصول","Arab Co. for Asset Management & Development"],["ACAP","A Capital Holding",""],["ACFR","Alexandria Company For Refractories",""],["ACGC","العربية لحليج الأقطان","Arab Cotton Ginning Co."],["ACTF","Act Financial",""],["ADCI","أدكو","Arab Pharmaceuticals"],["ADIB","مصرف أبو ظبي الإسلامي","Abu Dhabi Islamic Bank-Egypt"],["ADPC","آراب ديري-باندا","Arab Dairy Products Co. Arab Dairy - Panda"],["ADRI","أراب للتنمية و الاستثمار العقاري","Arab Development & Real Estate Investment"],["AFDI","الاهلي للتنمية والاستثمار","Alahly For Development & Investment"],["AFMC","مطاحن ومخابز الإسكندرية","Alexandria Flour Mills Co."],["AIDC","Arabia for Investment and Development",""],["AIFI","اطلس لاستصلاح الاراضى","Atlas for Investment & Food Industries SAE"],["AIH","العربية للاستثمارات","Arabia Investments Holding SAE"],["AJWA","اجواء","Ajwa for Food Industries Co. Egypt"],["ALCN","الاسكندرية لتداول الحاويات","Alexandria Containers & Goods"],["ALEX","Alexandria Cement Co.",""],["ALUM","الالومنيوم العربية","Arab Aluminum Co. SAE"],["ALXD","Alexandria For Investment and Urban Development",""],["AMER","عامر جروب","Amer Group Holding"],["AMES","المركز الطبي الجديد - الإسكندرية","Alexandria New Medical Center Co."],["AMIA","الملتقى العربي للاستثمارات","Arab Moltaqa Investments Company"],["AMII","العربية للمحابس","Arabian Metal Industries and Industrial Investments"],["AMOC","أموك","Alexandria Mineral Oils Co."],["AMPI","المؤشر","AL Moasher Pay for Electronic Payment and Collection (S.A.E)"],["ANCC","ALNAHDA Industrial Co.",""],["APPC","Advanced Pharmaceutical Packaging Co.",""],["APPF","Alamal Alsharif for Plastics",""],["APSW","يونيراب","Arab Polvara Spinning & Weaving Co."],["ARAB","بورتو جروب","Arab Developers Holding"],["ARCC","العربية للأسمنت","Arabian Cement Company"],["AREH","المجموعة المصرية العقارية","Egyptian Real Estate Group"],["ASCM","اسيك للتعدين","ASEC Co. for Mining"],["ASPI","بايونيرز القابضة","Aspire Capital Holding for Financial Investments"],["ATLC","ايه تي ليس","Al Tawfeek Leasing Company-A.T.LEASE"],["ATQA","عتاقة","Misr National Steel"],["AXPH","الاسكندرية للادوية","Alexandria Company for Pharmaceuticals and Chemical Industries"],["BIDI","البدر للبلاستيك","El Badr Investment and Development - BID"],["BIGP","بى اى جى للتجارة والاستثمار","ElBarbary Investment Group"],["BINV","بى بى اى القابضة","B Investments Holding SAE"],["BIOC","جلاكسو سميثكلاين","GlaxoSmithKline S.A.E."],["BONY","Bonyan for Development and Trade",""],["BQDC","بنك القاهرة","Banque du Caire"],["BTFH","بلتون المالية","Beltone Holding"],["CAED","القاهرة للخدمات التعليمية","Cairo Educational Services"],["CANA","بنك قناة السويس","Suez Canal Bank SAE"],["CCAP","القلعة للاستشارات المالية","QALA For Financial Investments"],["CCRS","الخليجية الكندية للاستثمار العقاري العربي","Gulf Canadian Real Estate Investment Co."],["CEFM","مطاحن مصر الوسطى","Middle Egypt Flour Mills"],["CERA","ريماس","Arab Ceramic Co. - Ceramica Remas"],["CFGH","العرفة القابضة","Concrete Fashion Group for Commercial and Industrial Investments S.A.E"],["CICH","سي اي كابيتال القابضة","CI Capital Holding for Financial Investments"],["CID","Chemical Development Industries (CID)",""],["CIEB","كريدي أجريكول","Credit Agricole Egypt"],["CIRA","Cairo For Investment And Real Estate Developments -CIRA Education",""],["CLHO","مستشفى كليوباترا","Cleopatra Hospital Company"],["CNFN","Contact Financial Holding SAE",""],["COMI","البنك التجاري الدولي","Commercial International Bank - Egypt (CIB) S.A.E."],["COPR","العقارية للبنوك الوطنية للتنمية","Cooper for Commercial Investment & Real Estate Development"],["COSG","القاهرة للزيوت والصابون","Cairo Oils & Soap"],["CPCI","القاهرة للادوية","Kahira Pharmaceuticals & Chemical Industries Co."],["CPME","Catalyst Partners Middle East",""],["CRST","ليفت سلاب مصر","Creast Mark For Contracting And Real Estate Development"],["CSAG","القناة للتوكيلات الملاحية","Canal Shipping Agencies Co."],["DAPH","التعمير والاستشارات الهندسية","Development & Engineering Consultants"],["DCCC","Damietta Container and Cargo Handling",""],["DCRC","Delta Construction & Rebuilding Co.",""],["DEIN","الدلتا للتأمين","Delta Insurance"],["DGTZ","Digitize for Investment And Technology",""],["DOMT","دومتي","Arabian Food Industries Co."],["DSCW","دايس","Dice Sports & Casual Wear Manufacturers SAE"],["DTPP","دلتا للطباعة والتغليف","Delta for Printing & Packaging"],["EALR","العربية لاستصلاح الاراضي","El Arabia for Land Reclamation"],["EASB","ثمار","Egyptian Arabian Company for Securities Brokerage EAC"],["EAST","ايسترن كومباني","Eastern Company"],["EBSC","اصول إى إس بى للوساطة في الاوراق المالية","Osool ESB Securities Brokerage"],["ECAP","الجوهرة","El Ezz Ceramics & Porcelain Co. (Gemma)"],["EDFM","مطاحن شرق الدلتا","East Delta Flour Mills Co."],["EEII","العربية للصناعات الهندسية","El Arabia Engineering Industries"],["EEP","Egypt Education Platform - EEP",""],["EFAC","Egyptian Ferro All Egp10",""],["EFIC","المالية والصناعية المصرية","Egyptian Financial & Industrial Co."],["EFID","ايديتا","Edita Food Industries SAE"],["EFIH","e-finance for Digital and Financial Investments S.A.E.",""],["EGAL","مصر للالومنيوم","Egypt Aluminum"],["EGAS","غاز مصر","Egypt Gas Co."],["EGBE","البنك المصري الخليجي","Egyptian Gulf Bank"],["EGCH","كيما","Egyptian Chemical Industries"],["EGOTH","El Masreyah Touris Egp100",""],["EGREF","وثائق شركة صندوق استثمار المصريين للاستثمار العقاري","Egyptians Real Estate Fund"],["EGSA","نايل سات","Egyptian Satellite Co."],["EGTS","المصرية للمنتجعات السياحية","Egyptian for Tourism Resorts"],["EGWA","General Warehouses of Egypt",""],["EHDR","المصريين للاسكان","Egyptians Housing Development & Reconstruction"],["EITP","Egyptian International Tourism Projects",""],["ELAB","Egyptian Linear Alkyl Benzene Company",""],["ELEC","الكابلات الكهربائية المصرية","Electro Cable Egypt"],["ELKA","القاهرة للاسكان","El Kahera Housing"],["ELNA","النصر لتصنيع الحاصلات الزراعية","El Nasr for Manufacturing Agricultural Crops"],["ELSH","الشمس للاسكان","El-Shams Housing & Development SA"],["ELWA","الوادى","Elwadi for International Investment & Development"],["EMFD","إعمار مصر","Emaar Misr for Development SAE"],["ENGC","ايكون","Industrial Engineering Co. for Construction & Development"],["ENPI","Engineering for the Petroleum and Process Industries",""],["EOSB","العروبة للسمسرة فى الأوراق المالية","El Orouba Securities Brokerage"],["EPCO","إجيبكو","Egypt for Poultry Co."],["EPPK","الاهرام للطباعة والتغليف","El Ahram Co. for Printing & Packing"],["ETEL","المصرية للاتصالات","Telecom Egypt"],["ETRS","إيجيترانس","Egyptian Transport And Commercial Services Co. (Egytrans Nosco)"],["EXPA","البنك المصري لتنمية الصادرات","Export Development Bank of Egypt"],["FAIT","بنك فيصل الإسلامي المصري","Faisal Islamic Bank of Egypt"],["FAITA","بنك فيصل الإسلامي المصري","Faisal Islamic Bank of Egypt"],["FERC","فيركيم","Ferchem Misr Co. for Fertilizers & Chemicals"],["FIRE","الأولى للاستثمار","First Investment & Real Estate Development"],["FNAR","الفنار للمقاولات","Al Fanar Contracting Construction Trade Import & Export Co."],["FTNS","Fitness Prime",""],["FWRY","Fawry For Banking Technology And Electronic Payment",""],["GBCO","جي بي اوتو","GB Corp"],["GDWA","Gadwa For Industrial Development",""],["GEOS","Geos for trading and contracting",""],["GGCC","الجيزة العامة للمقاولات","Giza General Contracting & Real Estate Investment"],["GGRN","Gogreen for Agricultural Investment and Development Company",""],["GIHD","الغربية الاسلامية للتنمية العمرانية","Gharbia Islamic Housing Development"],["GMCI","جى إم سى","GMC Group for Industrial Commercial & Financial Investments"],["GOUR","Gourmet Egypt.Com Foods",""],["GPIM","المصريين للاستثمار","GPI For Urban Growth"],["GPPL","جولدن بيراميدز بلازا","Golden Pyramids Plaza"],["GRCA","جراند انفستمنت القابضة للاستثمارات المالية","Grand Investment Capital"],["GROV","Grova Special Purpose Acquisition Company",""],["GSSC","العامة للصوامع والتخزين","General Silos & Storage Co."],["GTEX","G-TEX for Commercial and Industrial Investments S.A.E",""],["GTHE","Global Telecom Holding S.A.E.",""],["GTWL","جولدن تكس","Golden Textiles & Clothes Wool"],["HALN","MNT-Halan",""],["HBCO","Heibco for Commercial Investments & Real Estate Development",""],["HDBK","بنك التعمير والاسكان","Housing & Development Bank"],["HDST","HEDGESTONE INVESTMENT",""],["HELI","مصر الجديدة للاسكان","Heliopolis Housing"],["HRHO","هيرميس","EFG Holding S.A.E."],["IBCT","انترناشيونال بزنيس كوربوريشن","International Business Corp. for Trading & Agencies"],["ICFC","الدولية للأسمدة","International Co. for Fertilizers & Chemicals"],["ICID","العالمية للاستثمار والتنمية","International Company for Investment & Development"],["ICLE","انكوليس","International Co. for Leasing SAE"],["IDRE","الاسماعيلية الجديدة للتطوير","Ismailia Development & Real Estate Co."],["IEEC","Industrial & Engineering Enterprises Co.",""],["IFAP","الدولية للمحاصيل الزراعية","International Agricultural Products"],["INEG","المجموعة المتكاملة للاعمال الهندسية","Integrated Engineering Group S.A.E"],["INFI","فوديكو","Ismailia National Food Industries"],["IRAX","El Ezz Aldekhela Steel-Alexandria",""],["IRON","الحديد والصلب المصرية","Egyptian Iron & Steel"],["ISMA","الاسماعيلية مصر للدواجن","Ismailia Misr Poultry"],["ISMQ","Iron & Steel for Mines & Quarries",""],["ISPH","ابن سينا فارما","Ibnsina Pharma"],["JUFO","جهينة","Juhayna Food Industries"],["KABO","كابو","El Nasr Clothing & Textiles Co."],["KNGC","EL- Nasr Glass And Crystal",""],["KORA","KORRA",""],["KRDI","Al Khair River for Development Agriculture Investment and Environmental Services",""],["KWIN","القاهرة الوطنية للاستثمار والاوراق المالية","El Kahera El Watania Investment"],["KZPC","كفر الزيات للمبيدات والكيماويات","Kafr El Zayat Pesticides & Chemical Co."],["LCSW","ليسيكو","Lecico Egypt SAE"],["LKGP","The Holding Company for Financial Investment - The Lakah Group",""],["LUTS","Lotus For Agricultural Investments And Development",""],["MAAL","مرسيليا","Marseilla Al Masreia Al Khalegeya for Holding Investment"],["MASR","مدينة نصر للاسكان","Madinet Masr for Housing & Development"],["MBEG","إم بي","MB for Engineering & Contracting"],["MBSC","مصر بنى سويف للأسمنت","Misr Beni Suef Cement Co. SAE"],["MCQE","مصر للأسمنت - قنا","Misr Cement Co. (Qena)"],["MCRO","Macro Group Pharmaceutical S.A.E.",""],["MEGM","الشرق الأوسط لصناعة الزجاج","Middle East Glass Manufacturing SAE"],["MENA","مينا للاستثمار السياحي","Mena Touristic & Real Estate Investment"],["MEPA","العبوات الطبية","Medical Packaging Company"],["MFPC","موبكو","Misr Fertilizers Production Company MOPCO"],["MFSC","مصر للاسواق الحرة","Misr Duty Free Shops Co."],["MHOT","مصر للفنادق","Misr Hotels Co."],["MICH","مصر لصناعة الكيماويات","Misr Chemical Industries Ltd."],["MILS","مطاحن شمال القاهرة","North Cairo Mills Co."],["MIPH","مينا فارم للأدوية","Minapharm Pharmaceuticals"],["MISR","ايجى ستون","MISR Intercontinental for Granite & Marble"],["MITR","Misr Travel&Touris Egp6",""],["MLIC","Misr Life Insurance",""],["MMAT","مرسى مرسى علم","Marsa Marsa Alam for Tourism Development"],["MMHC","El Mamoura Company For Construction & Tourism Development",""],["MOED","المصرية لنظم التعليم الحديثة","Egyptian Modern Education Systems"],["MOIL","ماريدايف","Maridive & Oil Services SAE"],["MOIN","المهندس للتأمين","Mohandes Insurance Co."],["MOSC","مصر للزيوت والصابون","Misr Oils & Soap Co."],["MPCI","ممفيس للادوية","Memphis Pharmaceutical & Chemical Industries"],["MPCO","المنصورة للدواجن","Mansourah Poultry Co."],["MPRC","مدينة الانتاج الاعلامى","Egyptian Media Production City"],["MTIE","إم تي أي","MM Group for Industry & International Trade"],["NAHO","النعيم القابضة","Naeem Holding Co."],["NAMI","National Asset Management And Investment",""],["NAPR","National Printing",""],["NARE","ريكاب","Naeem Real Estate Holding Group"],["NBCC","ALNASR For Building And Construction Company",""],["NBKE","National Bank of Kuwait - Egypt",""],["NCCW","النصر للأعمال المدنية","Nasr Co. for Civil Works"],["NCGC","Nile Cotton Ginning",""],["NDRL","الحفر الوطنية","National Drilling Co."],["NEDA","نيوداب","Northern Upper Egypt Development & Agricultural Production"],["NFCI","ELNASR Co For Fertilizers And Chemical Industries",""],["NHPS","الوطنية للاسكان","National Housing for Professional Syndicates"],["NINH","مستشفى النزهه الدولي","Nozha International Hospital"],["NIPH","النيل للادوية","El-Nile Co. for Pharmaceuticals & Chemical Industries"],["NMIN","El Nasr Mining Co Egp10",""],["OBRI","العبور للاستثمار العقارى","El Obour Real Estate Investment"],["OCAP","OG Capital For Investments SPAC",""],["OCDI","سوديك","Six of October Development & Investment (SODIC)"],["OCPH","اكتوبر فارما","October Pharma Co."],["ODIN","المصريين في الخارج للاستثمار والتنمية","ODIN Investments"],["OFH","O B Financial Holding",""],["OIH","اوراسكوم للاتصالات والاعلام والتكنولوجيا","Orascom Investment Holding SAE"],["OLFI","عبور لاند للصناعات الغذائية","Obour Land for Food Industries"],["ORAS","اوراسكوم كونستراكشون ليميتد","Orascom Construction Plc"],["ORHD","اوراسكوم للتنمية مصر","Orascom Development Egypt (S.A.E)"],["ORWE","النساجون الشرقيون","Oriental Weavers Carpet"],["PACH","Paints & Chemical Industries Co.",""],["PHAR","ايبيكو","Egyptian International Pharmaceutical Industries Co."],["PHDC","بالم هيلز","Palm Hills Development Co."],["PHGC","Premium Healthcare Group",""],["PHTV","بيراميزا","Pyramisa Hotels"],["PMSC","Petroleum Marine Services Company",""],["POCO","Port Said Container And Cargo Handling",""],["POUL","القاهرة للدواجن","Cairo Poultry Co."],["PRCL","شينى","General Co. for Ceramic & Porcelain Products"],["PRDC","Pioneers Properties for Urban Development",""],["PRMH","برايم القابضة","Prime Holding"],["QNBE","بنك قطر الوطني الاهلي","Qatar National Bank"],["RACC","راية لخدمات مراكز الاتصالات","Raya Contact Center"],["RAKT","راكتا","Rakta Paper Manufacturing"],["RAYA","راية","Raya Holding for Financial Investments SAE"],["RKAZ","بورسعيد للتنمية الزراعية و المقاولات","REKAZ Financial Holding"],["RMDA","Tenth of Ramadan Pharmaceutical Industries & Diagnostic-Rameda",""],["RMTV","Rowad Misr Tourism Investment",""],["ROTO","الرواد","Rowad Tourism (Al Rowad) Co"],["RREI","اليكو","Arab Real Estate Investment Co."],["RTVC","رمكو","Remco for Touristic Villages Construction"],["RUBX","روبكس","Rubex International for Plastic & Acrylic Manufacturing"],["SAIB","بنك الشركة المصرفية العربية الدولية","Societe Arabe Internationale de Banque"],["SAUD","بنك البركة","Al Baraka Bank Egypt"],["SCEM","اسمنت سيناء","Sinai Cement Co."],["SCFM","مطاحن جنوب القاهرة والجيزة","South Cairo & Giza Mills & Bakeries"],["SCTS","قناة السويس لتوطين التكنولوجيا","Sues Canal Co. for Technology Settling"],["SDTI","شارم دريمز","Sharm Dreams Co. for Tourism Investment"],["SEIG","السعودية المصرية للاستثمار والتمويل","Saudi Egyptian Investment & Finance Co. SAE"],["SIEG","Egyptian Company for Pipes and Cement Products -Siegwart",""],["SINA","Sinai Manganese Company",""],["SIPC","سبأ","Sabaa International Company for Pharmaceutial and Chemical Industry"],["SKPC","سيدي كرير للبتروكيماويات","Sidi Kerir Petrochemicals"],["SMFR","ايجيفرت","Samad Misr-EGYFERT"],["SMPP","Modern Shorouk Printing & Packaging",""],["SNFC","الشرقية الوطنية للامن الغذائي","Sharkia National Food"],["SNFI","Souhag National Food Industries",""],["SPHT","الشمس بيراميدز","El Shams Pyramids Co. for Hotels & Touristic Projects SAE"],["SPIN","سبينالكس","Alexandria Spinning & Weaving"],["SPMD","Speed Medical SAE",""],["SPRK","Spark For Acquisition - SPAC",""],["SUCE","Suez Cement Co.",""],["SUGR","الدلتا للسكر","Delta Sugar"],["SVCE","جنوب الوادي للاسمنت","South Valley Cement Co."],["SWDY","السويدي اليكتريك","El Sewedy Electric Company"],["TALM","Taaleem Management Services S.A.E",""],["TANM","Tanmiya for Real Estate Investment",""],["TAQA","TAQA Arabia",""],["TMGH","طلعت مصطفى","Talaat Moustafa Group Holding"],["TORA","Tourah Cement Co",""],["TOUR","Tourism Urbanization",""],["TRTO","عبر المحيطات للسياحة","TransOceans Tours"],["TWSA","Tawasoa Factoring",""],["TYCN","الاسكندرية الوطنية للاستثمارات المالية","Tycoon Holding Company For Financial Investments"],["UBEE","United Bank SAE",""],["UEFM","مطاحن مصر العليا","Upper Egypt Flour Mills Co."],["UEGC","الصعيد العامة للمقاولات","El-Saeed Contracting & Real Estate Investment Co. SCCD"],["UNIP","يونيباك","Universal Co. for Paper & Packaging Materials-Unipack"],["UNIT","المتحدة للاسكان","United Housing Construction SA"],["UPMS","الاتحاد الصيدلى","Union Pharmacist Company For Medical Services And Investment"],["UTOP","يوتوبيا","Utopia Real Estate Investment & Tourism SAE"],["VALU","U Consumer Finance S.A.E",""],["VERT","فرتيكا","Vertika for Industry & Trade"],["VLMR","القابضة المصرية الكويتية","Valmore Holding"],["VLMRA","Valmore Holding",""],["WATP","Modern Co. for Water Proofing",""],["WCDF","مطاحن وسط وغرب الدلتا","Middle & West Delta Flour Mills Co."],["WKOL","وادي كوم امبو","Wadi Kom Ombo Land Reclamation"],["YAYT","Spring & Transportation Needs Manufacturing Co.",""],["ZEOT","الزيوت المستخلصة","Extracted Oils & Derivatives Co."],["ZMID","زهراء المعادي","Zahraa Maadi Investment & Development"]];
+var EGX_SYM = {};
+EGX_LIST.forEach(function(e){ EGX_SYM[e[0]] = e; });
+var STOCK_NOISE = {'سهم':1,'اسهم':1,'السهم':1,'الاسهم':1,'بورصه':1,'محفظه':1,'صناديق':1,'شهادات':1,'بسعر':1,'للسهم':1,'جنيه':1,'شاريه':1,'شايل':1,'شايله':1,'شاري':1,'في':1,'فى':1,'من':1,'علي':1,'على':1};
+function egxNorm(v){
+  var x = nrm(v).toLowerCase().replace(/[()\[\]،,.\-_\/]/g, ' ');
+  x = x.split(' ').filter(function(w){
+    if (!w) return false;
+    return ['شركه','مجموعه','القابضه','جروب','هولدنج','holding','group','company','co','sae','plc','مصر','ش.م.م','للمقاولات'].indexOf(w) < 0;
+  }).join(' ');
+  return x.replace(/\s+/g, ' ').trim();
+}
+function symMapGet(name){
+  try { var m = JSON.parse(localStorage.getItem('tdq_sym_map') || '{}'); return m[egxNorm(name)] || ''; } catch (e) { return ''; }
+}
+function symMapSet(name, sym){
+  try { var m = JSON.parse(localStorage.getItem('tdq_sym_map') || '{}'); if (name && sym) m[egxNorm(name)] = sym; localStorage.setItem('tdq_sym_map', JSON.stringify(m)); } catch (e) {}
+}
+function egxFind(name){
+  var raw = String(name == null ? '' : name);
+  var tk = (raw.toUpperCase().match(/[A-Z]{2,6}/g) || []);
+  for (var i = 0; i < tk.length; i++) { if (EGX_SYM[tk[i]]) return tk[i]; }
+  var q = egxNorm(raw);
+  if (!q) return '';
+  var exact = '';
+  EGX_LIST.forEach(function(e){ if (!exact && (egxNorm(e[1]) === q || egxNorm(e[2]) === q)) exact = e[0]; });
+  if (exact) return exact;
+  if (q.length < 4) return '';
+  var best = '', bestLen = 0;
+  EGX_LIST.forEach(function(e){
+    [egxNorm(e[1]), egxNorm(e[2])].forEach(function(nn){
+      if (!nn || nn.length < 4) return;
+      if (q.indexOf(nn) >= 0 || nn.indexOf(q) >= 0) { if (nn.length > bestLen) { bestLen = nn.length; best = e[0]; } }
+    });
+  });
+  return best;
+}
+function egxAr(sym){ return (EGX_SYM[sym] && EGX_SYM[sym][1]) || sym || ''; }
+function isStock(x){ return !!x && String(x.cls) === 'stocks'; }
+function stockP(sym){ var p = (D.stockPrices || {})[sym]; return p ? num(p.price) : 0; }
+function stockAsOf(sym){ var p = (D.stockPrices || {})[sym]; return (p && p.as_of) ? String(p.as_of).slice(0, 10) : ''; }
+function assetValue(x){
+  if (isStock(x) && x.symbol && stockP(x.symbol) > 0) return num(x.quantity) * stockP(x.symbol);
+  return num(x.value);
+}
+function fmtP(v){
+  var n = Math.round(num(v) * 100) / 100;
+  var str = (n % 1 === 0) ? String(n) : n.toFixed(2).replace(/0$/, '');
+  var parts = str.split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return parts.join('.');
+}
+function stockCoName(t){
+  var parts = cleanName(nrm(t).replace(/(سهم|اسهم|السهم|الاسهم|بورصه|محفظه|صناديق|شهادات|بسعر|للسهم|جنيه|شاريه|شايل|شايله)/g, ' ')).split(' ');
+  parts = parts.filter(function(w){ return w && !STOCK_NOISE[w]; });
+  return dispName(parts.join(' '));
+}
+async function fetchStockPrices(syms){
+  syms = (syms || []).filter(function(x){ return /^[A-Z0-9]{1,12}$/.test(String(x)); });
+  if (!syms.length) return;
+  try {
+    var ses = await sb.auth.getSession();
+    var tok = (ses && ses.data && ses.data.session && ses.data.session.access_token) || SB_KEY;
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, 7000) : null;
+    var r;
+    try { r = await fetch(EGX_FN + '?symbols=' + encodeURIComponent(syms.join(',')), { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok }, signal: ctl ? ctl.signal : undefined }); }
+    finally { if (timer) clearTimeout(timer); }
+    var d = await r.json();
+    if (!D.stockPrices) D.stockPrices = {};
+    ((d && d.prices) || []).forEach(function(p){
+      if (p && p.symbol && num(p.price) > 0) D.stockPrices[p.symbol] = {price: num(p.price), as_of: String(p.as_of || '').slice(0, 10), source: p.source || ''};
+    });
+  } catch (e) {}
+}
+async function loadStockPrices(){
+  if (!D.stockPrices) D.stockPrices = {};
+  var syms = [];
+  (D.assets || []).forEach(function(a){ if (isStock(a) && a.symbol && syms.indexOf(a.symbol) < 0) syms.push(a.symbol); });
+  if (!syms.length) return;
+  try {
+    var r = await sb.from('wealth_stock_prices').select('symbol,price,as_of').in('symbol', syms);
+    if (!r.error && r.data) r.data.forEach(function(p){ D.stockPrices[p.symbol] = {price: num(p.price), as_of: String(p.as_of || '').slice(0, 10), source: 'saved'}; });
+  } catch (e) {}
+  var t0 = today();
+  var stale = syms.filter(function(x){ return !D.stockPrices[x] || String(D.stockPrices[x].as_of).slice(0, 10) !== t0; });
+  if (stale.length) await fetchStockPrices(stale);
+}
+
 /* ---------- render: assets ---------- */
+function hasCost(x){ return !!x && num(x.cost) > 0; }
+function gainOf(x){
+  var fx = x.currency === 'USD' ? rateUSD() : 1;
+  var v = assetValue(x) * fx, c = num(x.cost) * fx, d = v - c;
+  return {d:d, pct: c ? (d / c * 100) : 0};
+}
+function gainBadge(x){
+  if (String(x.cls) === 'cash') return '';
+  if (isStock(x) && !(x.symbol && stockP(x.symbol) > 0)) return '<span class="st off" style="margin:0">مفيش سعر للسهم ده</span>';
+  if (!hasCost(x)) return '<span class="st off" style="margin:0">مفيش سعر شراء</span>';
+  var g = gainOf(x), up = g.d >= 0;
+  return '<span class="st ' + (up ? 'pos' : 'warn') + '" style="margin:0" dir="ltr">' + (up ? '+' : '−') + fmt0(Math.abs(conv(g.d))) + ' · ' + (up ? '+' : '−') + Math.abs(g.pct).toFixed(1) + '%</span>';
+}
 function renderAssets(){
   if (!S.access) return lockCard();
   var m = {}, tot = assetsTotal();
@@ -7305,12 +7418,12 @@ function renderAssets(){
   if (!D.assets.length) return emptyCard('مفيش أصول لسه', 'ابدأ بأول أصل — اكتب جملة زي «اشتريت شقة في المعادي بـ 5 مليون».');
   ORDER.forEach(function(k){
     var list = m[k]; if (!list || !list.length) return;
-    var sum = list.reduce(function(s,x){ return s + num(x.value); }, 0);
+    var sum = list.reduce(function(s,x){ return s + assetValue(x); }, 0);
     h += '<div class="sec2"><div class="hd"><h3>' + (CLS[k] || CLS.other).ar + '</h3><div class="grp"><span class="gt">' + fmt0(conv(sum)) + '</span><span class="gs">' + (tot ? Math.round(sum / tot * 1000) / 10 : 0) + '%</span></div></div><div class="card2">';
     list.forEach(function(x){
       h += '<div class="row2" data-act="asset" data-id="' + esc(x.id) + '">' + ic2(k) +
         '<div style="flex:1"><div class="nm2">' + esc(x.name) + '</div><div class="cap">' + (x.acquired_on ? dt(x.acquired_on) : (CLS[k] || CLS.other).ar) + (x.currency && x.currency !== 'EGP' ? ' · ' + x.currency : '') + '</div></div>' +
-        '<div class="cv"><div class="amt2">' + fmt0(conv(x.value)) + '</div></div></div>';
+        '<div class="cv"><div class="amt2">' + fmt0(conv(assetValue(x))) + '</div><div class="cap" style="text-align:left;margin-top:4px">' + gainBadge(x) + '</div></div></div>';
     });
     h += '</div></div>';
   });
@@ -7329,14 +7442,34 @@ function renderAsset(){
   var docs = D.docs.filter(function(d){ return String(d.asset_id) === String(x.id); });
   var h = '<button type="button" class="back" data-act="sub" data-sub="assets">→ رجوع للأصول</button>';
   h += '<div class="card2 pad"><div style="display:flex;align-items:center;gap:12px">' + ic2(x.cls) + '<div style="flex:1"><div class="nm2" style="font-size:15px">' + esc(x.name) + '</div><div class="cap">' + c.ar + (x.acquired_on ? ' · ' + dt(x.acquired_on) : '') + '</div></div></div>' +
-    '<div class="hnum" style="color:#1E1B4B;font-size:34px">' + fmt0(conv(x.value)) + '<span class="cur" style="color:#9AA0B0">' + (x.currency === 'USD' ? '$' : 'ج.م') + '</span></div></div>';
+    '<div class="hnum" style="color:#1E1B4B;font-size:34px">' + fmt0(conv(assetValue(x))) + '<span class="cur" style="color:#9AA0B0">' + (x.currency === 'USD' ? '$' : 'ج.م') + '</span></div></div>';
   h += '<div class="sec2"><div class="hd"><h3>التفاصيل</h3></div><div class="card2 pad">';
   h += '<div class="arow"><span>التصنيف</span><b>' + c.ar + '</b></div>';
-  if (x.quantity) h += '<div class="arow"><span>الكمية</span><b>' + fmt0(x.quantity) + (x.cls === 'gold' ? ' جم' : '') + '</b></div>';
+  if (x.quantity) h += '<div class="arow"><span>الكمية</span><b>' + fmt0(x.quantity) + (x.cls === 'gold' ? ' جم' : (isStock(x) ? ' سهم' : '')) + '</b></div>';
+  if (isStock(x)) {
+    if (x.symbol) h += '<div class="arow"><span>رمز السهم</span><b dir="ltr">' + esc(x.symbol) + '</b></div>';
+    if (x.symbol && stockP(x.symbol) > 0) {
+      h += '<div class="arow"><span>' + (String(stockAsOf(x.symbol)).slice(0,10) === today() ? 'سعر السهم النهاردة' : 'آخر سعر محفوظ') + '</span><b>' + fmtP(stockP(x.symbol)) + ' ج.م</b></div>';
+      h += '<div class="cap" dir="ltr" style="text-align:right">' + fmt0(x.quantity) + ' × ' + fmtP(stockP(x.symbol)) + ' = ' + fmt0(assetValue(x)) + (stockAsOf(x.symbol) ? ' · ' + dmy(stockAsOf(x.symbol)) : '') + '</div>';
+    } else {
+      h += '<div class="arow"><span>سعر السهم النهاردة</span><b style="color:#9AA0B0">مفيش سعر للسهم ده</b></div>';
+    }
+  }
   if (x.karat) h += '<div class="arow"><span>العيار</span><b>' + num(x.karat) + '</b></div>';
   if (x.cls === 'gold' && x.karat) h += '<div class="cap" dir="ltr" style="text-align:right">' + fmt0(x.quantity) + ' × ' + fmt0(goldGram(x.karat)) + ' = ' + fmt0(num(x.quantity) * goldGram(x.karat)) + '</div>';
   h += '<div class="arow"><span>العملة</span><b>' + (x.currency || 'EGP') + '</b></div>';
   if (x.acquired_on) h += '<div class="arow"><span>تاريخ الشراء</span><b>' + dt(x.acquired_on) + '</b></div>';
+  if (x.cls !== 'cash') {
+    if (isStock(x) && !(x.symbol && stockP(x.symbol) > 0)) {
+      h += '<div class="arow"><span>مكسب/خسارة</span><b style="color:#9AA0B0">مش معروف — مفيش سعر للسهم ده</b></div>';
+    } else if (!hasCost(x)) {
+      h += '<div class="arow"><span>اللي دفعته</span><b style="color:#9AA0B0">مفيش سعر شراء</b></div>';
+    } else {
+      var _g = gainOf(x), _up = _g.d >= 0;
+      h += '<div class="arow"><span>اللي دفعته</span><b>' + fmt0(conv(x.cost)) + ' ' + (x.currency === 'USD' ? '$' : 'ج.م') + '</b></div>';
+      h += '<div class="arow"><span>' + (_up ? 'مكسب' : 'خسارة') + '</span><b style="color:' + (_up ? '#0E7A55' : '#C0392B') + '" dir="ltr">' + (_up ? '+' : '−') + fmt0(Math.abs(conv(_g.d))) + ' · ' + (_up ? '+' : '−') + Math.abs(_g.pct).toFixed(1) + '%</b></div>';
+    }
+  }
   h += '</div></div>';
   h += '<div class="sec2"><div class="hd"><h3>المستندات</h3><span class="gs">' + docs.length + '</span></div><div class="card2">';
   if (!docs.length) h += '<div style="padding:14px 0"><div class="cap" style="margin:0">مفيش مستندات على الأصل ده.</div></div>';
@@ -7502,7 +7635,7 @@ var CK = [
   ['cash', /(كاش|فلوس|نقديه|رصيد|حساب بنكي|وديعه|مدخرات)/],
   ['company', /(حصه|حصص|مساهم|شركه)/]
 ];
-var STOP = ['وقيمتها','بقيمتها','قيمتها','خد','هات','بتاعي','الربح','ارباحي','اشتريت','شريت','جبت','جبنا','جبتلك','سحبت','اسحبت','صرفت','ارباح','ربح','توزيعات','عندي','معايا','امتلك','امتلكت','اضف','اضافه','بقت','بقي','وصلت','زودت','زادت','نزلت','قلت','ارتفعت','وصل','سعرها','قيمتها','تعادل','دفعت','سددت','سداد','قبضت','استلمت','دخلني','علي','عليا','مديون','انا','أنا','النهارده','اليوم','امبارح','امس','دلوقتي','بـ','ب','قرض','سلفه','دين','التزام','قسط','اقساط','حصه','حصص','مساهم','شركه','عيار','جرام','كيلو'];
+var STOP = ['وقيمتها','بقيمتها','قيمتها','خد','هات','بتاعي','الربح','ارباحي','اشتريت','شريت','جبت','جبنا','جبتلك','سحبت','اسحبت','صرفت','ارباح','ربح','توزيعات','عندي','معايا','امتلك','امتلكت','اضف','اضافه','بقت','بقي','وصلت','زودت','زادت','نزلت','قلت','ارتفعت','وصل','سعرها','قيمتها','تعادل','دفعت','سددت','سداد','قبضت','استلمت','دخلني','علي','عليا','مديون','انا','أنا','النهارده','اليوم','امبارح','امس','دلوقتي','بـ','ب','قرض','سلفه','دين','التزام','قسط','اقساط','حصه','حصص','مساهم','شركه','عيار','جرام','كيلو','كنت','كان','شاري','شاريه','شاريها','شارية','شاريين','الجرام','جرامات','جنيه','اللي','بشتري'];
 var DISP = {'شقه':'شقة','عربيه':'عربية','سياره':'سيارة','محفظه':'محفظة','شركه':'شركة','حصه':'حصة','مبني':'مبنى','اسهم':'أسهم','الاسهم':'الأسهم','ذهب':'ذهب'};
 function dispName(n){
   var s = String(n).replace(/[,.،؛;:!?%]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -7534,6 +7667,35 @@ function stakeName(t){
   while (parts.length && CON[parts[parts.length - 1]]) parts.pop();
   return dispName(parts.join(' '));
 }
+function scanUnitCost(t){
+  var s = nrm(t);
+  var NUM = '(\\d{1,3}(?:,\\d{3})+|\\d+(?:[.,]\\d+)?)\\s*(مليار|مليون|الاف|الف|ك)?';
+  var pats = [
+    '(?:شاري|شاريه|شاريها|اشتريت|شراء)\\s+(?:الجرام|الجرامات|السهم|الاسهم|الوحده)\\s*(?:بـ|ب)?\\s*' + NUM,
+    '(?:بسعر|سعر الشراء)\\s*' + NUM,
+    '(?:الجرام|السهم|الوحده)\\s*(?:بـ|ب)\\s*' + NUM
+  ];
+  for (var i = 0; i < pats.length; i++) {
+    var m = s.match(new RegExp(pats[i]));
+    if (!m) continue;
+    var raw = m[1];
+    raw = /,\d{3}$/.test(raw) ? raw.replace(/,/g, '') : raw.replace(',', '.');
+    var v = parseFloat(raw);
+    if (!isFinite(v) || !v) continue;
+    if (m[2]) v = v * (SCALES[m[2]] || 1);
+    return v;
+  }
+  return null;
+}
+var GOLD_NOUNS = [['سبيكه','سبيكة ذهب'],['سبيكة','سبيكة ذهب'],['ليره','ليرة ذهب'],['ليرة','ليرة ذهب'],['غوايش','غوايش ذهب'],['غويشه','غويشة ذهب'],['غويشة','غويشة ذهب'],['سلسله','سلسلة ذهب'],['سلسلة','سلسلة ذهب'],['خاتم','خاتم ذهب'],['حلق','حلق ذهب'],['اسوره','أسورة ذهب'],['أسورة','أسورة ذهب']];
+function goldName(qty, karat, t){
+  var base = 'ذهب', s = String(t || '');
+  for (var i = 0; i < GOLD_NOUNS.length; i++) { if (s.indexOf(GOLD_NOUNS[i][0]) >= 0) { base = GOLD_NOUNS[i][1]; break; } }
+  var out = base;
+  if (num(qty)) out += ' ' + fmt0(num(qty)) + ' جرام';
+  if (num(karat)) out += ' عيار ' + num(karat);
+  return out;
+}
 function matchAsset(name){
   var nn = looseName(name);
   var hit = null;
@@ -7550,6 +7712,7 @@ function parseSentence(text){
   var cls = null;
   CK.forEach(function(p){ if (!cls && p[1].test(t)) cls = p[0]; });
   var nums = scanNums(t), karat = null, main = null;
+  var unitCost = scanUnitCost(t);
   nums.forEach(function(x){ if (x.karat) { if (karat === null) karat = x.v; } else if (main === null) main = x.v; });
   var isReval = /(بقت|بقي|وصلت|وصل سعره|سعرها|قيمتها|تعادل|زودت|زادت|نزلت|قلت|ارتفعت)/.test(t);
   var isPay = /(دفعت|سددت)/.test(t) && /(قسط|اقساط)/.test(t);
@@ -7650,22 +7813,50 @@ function parseSentence(text){
   } else if (cls === 'gold') {
     var byGram = /(جرام|جرامات|كيلو|جم)/.test(t);
     if (!byGram && main) {
-      row = {op:'asset', cls:'gold', name:name || 'دهب', value:main, currency:currency, date:date};
+      row = {op:'asset', cls:'gold', name:goldName(null, karat, t), value:main, currency:currency, date:date};
+      if (unitCost) row.cost = Math.round(num(main));
     } else {
-      row = {op:'asset', cls:'gold', name:name || 'دهب', quantity:main || 0, karat:karat, currency:'EGP', date:date, value:0};
+      row = {op:'asset', cls:'gold', name:goldName(main, karat, t), quantity:main || 0, karat:karat, currency:'EGP', date:date, value:0};
+      if (unitCost && num(main)) row.cost = Math.round(num(main) * unitCost);
       if (!main) row.q = 'كام جرام؟';
       else if (!karat) row.q = 'العيار كام؟ (21 أو 24)';
       else row.value = Math.round(num(main) * goldGram(karat));
       if (!row.q && !row.value) row.q = 'سعر الجرام مش مسجل — اكتب القيمة بالجنيه.';
     }
-  } else if (isReval && cls) {
+  } else if (isReval && cls && cls !== 'stocks') {
     var hit = matchAsset(name);
     row = {op:'revalue', cls:cls, name:name, value:main || 0, currency:currency, date:date, oldId:hit ? hit.id : null, old:hit ? num(hit.value) : 0};
     if (!main) row.q = 'بقت بكام؟';
     else if (!hit) row.q = 'مفيش أصل بالاسم ده — أضيفه كأصل جديد؟';
   } else if (cls) {
     row = {op:'asset', cls:cls, name:name || (CLS[cls] || CLS.other).ar, value:main || 0, currency:currency, date:date};
-    if (!main) row.q = 'بكام؟';
+    if (cls === 'stocks' && /(سهم|اسهم|السهم|الاسهم|بورصه|محفظه)/.test(t)) {
+      var co = stockCoName(t);
+      var sym = egxFind(co) || egxFind(t) || symMapGet(co);
+      if (sym && co) symMapSet(co, sym);
+      var qi = -1, ui = -1;
+      nums.forEach(function(x, ix){ if (qi < 0 && /^\s*(سهم|اسهم|السهم|الاسهم)/.test(t.slice(x.at + x.raw.length, x.at + x.raw.length + 10))) qi = ix; });
+      if (qi < 0 && nums.length) qi = 0;
+      var qty = qi >= 0 ? nums[qi].v : null;
+      var unit = unitCost;
+      if (unit === null) { for (var j = 0; j < nums.length; j++) { if (j !== qi) { ui = j; break; } } }
+      if (unit === null && ui >= 0) unit = nums[ui].v;
+      if (currency !== 'EGP') {
+        if (currency === 'USD' && unit) { unit = unit * rateUSD(); row.currency = 'EGP'; }
+        else if (currency !== 'USD') { unit = null; row.currency = 'EGP'; }
+      }
+      if (qty) {
+        row.quantity = qty;
+        row.symbol = sym || null;
+        if (unit) row.cost = Math.round(qty * unit);
+        row.value = row.cost || num(main) || 0;
+        var pNow = sym ? stockP(sym) : 0;
+        if (pNow) row.value = Math.round(qty * pNow);
+        row.name = (sym ? egxAr(sym) : (co || 'أسهم')) + ' — ' + fmt0(qty) + ' سهم';
+        if (!sym) row.q = 'رمز السهم في البورصة؟ (زي ETEL)';
+      }
+    }
+    if (!main && cls !== 'stocks') row.q = 'بكام؟';
   } else if (main) {
     row = {op:'asset', cls:'cash', name:name || (currency === 'USD' ? 'كاش دولار' : 'مبلغ'), value:main, currency:currency, date:date};
   } else {
@@ -7694,11 +7885,24 @@ function rowLabel(r){
   var c = CLS[r.cls] || CLS.other;
   return c.ar;
 }
+function cashAsset(){
+  var c = null;
+  (D.assets || []).forEach(function(a){ if (!c && a.cls === 'cash' && String(a.name).indexOf('كاش') === 0) c = a; });
+  return c;
+}
 function rowEffect(r){
   var v = r.currency === 'USD' ? num(r.value) * rateUSD() : num(r.value);
   if (r.op === 'asset') return v;
   if (r.op === 'liability') return -v;
   if (r.op === 'revalue') return v - num(r.old);
+  if (r.op === 'expense') return -v;
+  if (r.op === 'cash_set') { var c = cashAsset(); return v - num(c ? c.value : 0); }
+  if (r.op === 'transfer') {
+    var st = null;
+    (D.stakes || []).forEach(function(s){ if (!st && nrm(s.name).indexOf(nrm(r.name)) >= 0) st = s; });
+    var cut = st ? Math.min(num(st.value), v) : 0;
+    return v - cut;
+  }
   return 0;
 }
 function effectTotal(){ var w = ensureWrite(); return w.rows.reduce(function(a, r){ return a + rowEffect(r); }, 0); }
@@ -7719,7 +7923,7 @@ function renderWrite(){
       var showVal = r.op === 'inst_pay' ? num(r.value) : (r.op === 'income' ? num(r.value) : Math.abs(r.op === 'revalue' ? num(r.value) : num(r.value)));
       h += '<div class="row2" style="align-items:flex-start;' + (i === w.rows.length - 1 ? 'border-bottom:0' : '') + '">' + rowIcon(r) +
         '<div style="flex:1"><div class="nm2">' + esc(r.name) + (r.q ? '<span class="st warn">محتاج إجابة</span>' : '') + '</div>' +
-        '<div class="cap">' + rowLabel(r) + ' · <span class="d">' + dmy(r.date) + '</span></div>' + (r.op === 'stake' && num(r.ownership) ? '<div class="cap">نسبة الملكية ' + num(r.ownership) + '%' + (r.company_id ? ' · مربوطة بشركة على المنصة' : '') + '</div>' : '') + '</div>' +
+        '<div class="cap">' + rowLabel(r) + ' · <span class="d">' + dmy(r.date) + '</span></div>' + (r.cls === 'stocks' && num(r.quantity) ? '<div class="cap">' + fmt0(r.quantity) + ' سهم' + (r.symbol ? ' · ' + esc(r.symbol) : '') + (r.symbol && stockP(r.symbol) > 0 ? ' · ' + (String(stockAsOf(r.symbol)).slice(0,10) === today() ? 'سعر النهاردة ' : 'آخر سعر ') + fmtP(stockP(r.symbol)) + ' ج.م' : '') + (num(r.cost) > 0 ? ' · دفعت ' + fmt0(num(r.cost)) : '') + '</div>' : '') + (r.op === 'stake' && num(r.ownership) ? '<div class="cap">نسبة الملكية ' + num(r.ownership) + '%' + (r.company_id ? ' · مربوطة بشركة على المنصة' : '') + '</div>' : '') + '</div>' +
         '<div class="cv"><div class="amt2">' + fmt0(showVal) + '</div><div class="cap" style="text-align:left">' + (r.currency === 'USD' ? '$' : 'ج.م') + '</div></div></div>';
       if (r.q) {
         h += '<div class="qbox" style="margin-bottom:12px"><div class="q1">' + esc(r.q) + '</div>' +
@@ -7756,7 +7960,10 @@ async function saveWrite(){
     var r = w.rows[i];
     try {
       if (r.op === 'asset') {
-        var res = await sb.from('wealth_assets').insert({name:r.name, cls:r.cls, value:num(r.value), currency:r.currency || 'EGP', quantity:r.quantity || null, karat:r.karat || null, acquired_on:r.date}).select('id').single();
+        var insA = {name:r.name, cls:r.cls, value:num(r.value), currency:r.currency || 'EGP', quantity:r.quantity || null, karat:r.karat || null, acquired_on:r.date};
+        if (S.hasCost !== false && num(r.cost) > 0) insA.cost = num(r.cost);
+        if (S.hasSymbol !== false && r.symbol) insA.symbol = r.symbol;
+        var res = await sb.from('wealth_assets').insert(insA).select('id').single();
         if (res.error) err = res.error.message; else ids.push({t:'wealth_assets', id:res.data.id});
       } else if (r.op === 'liability') {
         var res2 = await sb.from('wealth_liabilities').insert({name:r.name, kind:'التزام', amount:num(r.value), currency:r.currency || 'EGP', due_on:null}).select('id').single();
@@ -7926,9 +8133,25 @@ document.addEventListener('click', function(ev){
     if (!r || !val) return;
     var nums = scanNums(nrm(val));
     var v = nums.length ? nums[0].v : 0;
-    if (/عيار/.test(r.q)) { r.karat = v; r.value = num(r.quantity) * goldGram(v); r.q = ''; }
+    if (/عيار/.test(r.q)) { r.karat = v; r.value = num(r.quantity) * goldGram(v); r.q = ''; if (r.cls === 'gold') r.name = goldName(r.quantity, r.karat, w2.text); }
     else if (/جرام/.test(r.q)) { r.quantity = v; if (r.karat) r.value = v * goldGram(r.karat); else r.q = 'العيار كام؟ (21 أو 24)'; }
     else if (/أضيفه/.test(r.q)) { r.op = 'asset'; r.old = 0; r.oldId = null; r.q = ''; }
+    else if (/بالجنيه/.test(r.q)) {
+      r.currency = 'EGP'; r.cost = Math.round(num(r.quantity) * v); r.value = r.cost; r.q = '';
+    }
+    else if (/رمز السهم|الرمز/.test(r.q)) {
+      var syv = String(val).toUpperCase().replace(/[^A-Z0-9]/g, '');
+      var fnd = egxFind(val) || (EGX_SYM[syv] ? syv : '');
+      if (fnd) {
+        r.symbol = fnd; r.q = '';
+        symMapSet(stockCoName(w2.text), fnd);
+        r.name = egxAr(fnd) + ' — ' + fmt0(r.quantity) + ' سهم';
+        if (num(r.cost) > 0) r.value = num(r.cost);
+        if (stockP(fnd) > 0) r.value = Math.round(num(r.quantity) * stockP(fnd));
+      } else {
+        r.q = 'الرمز مش معروف — اكتب رمز السهم في البورصة (زي ETEL).';
+      }
+    }
     else { r.value = v; r.q = ''; }
     render();
     return;
@@ -7963,6 +8186,8 @@ W.WZ = {
   setLock: function(v){ S.demoLock = !!v; S.loaded = false; enter('wealth'); },
   cur: function(c){ S.cur = c === 'USD' ? 'USD' : 'EGP'; render(); },
   _assets: function(a){ D.assets = a; },
+  stockPrices: function(m){ if (m) D.stockPrices = m; return D.stockPrices; },
+  loadPrices: function(){ return loadStockPrices(); },
   _stakes: function(a){ D.stakes = a; },
   uploadDoc: uploadDoc,
   parse: function(t){ var pr = parseSentence(t); var w = ensureWrite(); w.text = t; w.rows = pr.rows; w.err = pr.err; w.msg = ''; S.sub = 'write'; render(); return pr; }
