@@ -1311,13 +1311,13 @@ body{overflow-x:hidden}
       <div class="decision">
         <div class="dh">
           <div class="t"><i></i> أهم قرار اليوم</div>
+          <span class="chip" id="homeDecisionScope" style="height:22px;font-size:10px;background:#EEF0F5;color:#4B5563;border:1px solid #DDE1EA">على مستوى الشركة</span>
           <span class="chip chip-warn" id="homeDecisionChip">بيتحسب</span>
         </div>
         <h3 id="homeDecisionTitle">جاري تحليل أرقامك…</h3>
         <p id="homeDecisionBody">أول ما الأرقام توصل، هتلاقي هنا أهم قرار محتاج تاخده النهاردة برقمه وأثره.</p>
         <div class="da">
-          <button class="btn btn-primary" type="button" onclick="go('alerts')">ابدأ التحصيل</button>
-          <button class="link" type="button" onclick="go('alerts')">التفاصيل</button>
+          <button class="btn btn-primary" id="homeDecisionCta" type="button" onclick="go('alerts')">ابدأ التحصيل</button>
         </div>
       </div>
 
@@ -1568,6 +1568,7 @@ body{overflow-x:hidden}
     <section class="screen" data-screen="alerts">
       <div class="sechead" style="margin-top:2px"><h2>التنبيهات</h2><span class="chip chip-warn" id="execAlertsBadge">0 نشط</span></div>
       <div id="execGrid">
+        <div id="execDecisionBox" style="margin-bottom:10px"></div>
         <div class="banner warn" id="execAlertsBanner" style="margin-bottom:10px">الوضع المالي مستقر — لا توجد تنبيهات نشطة حالياً.</div>
         <div id="execAlertsList" style="display:grid;gap:10px"></div>
 
@@ -1943,6 +1944,33 @@ body{overflow-x:hidden}
         <button type="button" data-wzp="docs">المستندات</button>
         <button type="button" data-wzp="companies">الشركات</button>
       </div>
+      <div class="card" id="propSearchCard" style="padding:14px;margin-bottom:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <h3 style="margin:0;font-size:14px;font-weight:800">متابعة عقار</h3>
+          <span class="chip" style="height:22px;font-size:10px;background:#EEF0F5;color:#4B5563;border:1px solid #DDE1EA">بدون اشتراك</span>
+        </div>
+        <p class="hint" style="margin:6px 0 10px">اكتب النوع والميزانية، وتدفق يحفظ الطلب ويفتح لك النتائج جاهزة على Property Finder مصر. مفيش إعلانات جوه تدفق.</p>
+        <div style="display:grid;gap:8px">
+          <label class="hint" style="display:block">نوع العقار
+            <select id="propType" class="inp" style="margin-top:4px">
+              <option value="1">شقة</option>
+              <option value="">أي نوع</option>
+            </select>
+          </label>
+          <label class="hint" style="display:block">المنطقة
+            <input id="propArea" class="inp" type="text" style="margin-top:4px" placeholder="مثال: المعادي">
+          </label>
+          <label class="hint" style="display:block">أقصى ميزانية (جنيه)
+            <input id="propBudget" class="inp" type="number" inputmode="numeric" style="margin-top:4px" placeholder="3000000">
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button class="btn btn-primary" type="button" onclick="openPropSearch()">افتح النتائج على Property Finder</button>
+          <button class="btn" type="button" onclick="savePropSearch()">احفظ الطلب</button>
+        </div>
+        <div class="hint" id="propMsg" style="margin-top:8px;color:#4F46E5;font-weight:700"></div>
+        <div class="hint" style="margin-top:8px">الإشعارات: افتح النتائج واضغط Create alert على Property Finder مرة واحدة. الموقع هو اللي يبعتلك التنبيهات، مش تدفق.</div>
+      </div>
       <div id="wzBody"></div>
     </div>
   </section>
@@ -2050,7 +2078,7 @@ function setCurrency(code, opts){
   curPass();
   if (opts && opts.repaint && typeof window.onCurrencyChange === 'function') window.onCurrencyChange();
 }
-let curCash = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
+let curCash = 0, curCashCompany = 0, curBurn = 0, curRunway = null, lastMonthKey = '', lastMonthNet = 0, totalNetProfit = 0, obl = [];
 let DS = null, capList = [];
 const ROW_CAP = 1000; // حجم الصفحة: دفعة القراءة من السيرفر وعدد الصفوف اللي بتتعرض في المرة
 const PAGE_MAX = 200000; // حماية من حلقة لا نهائية — أعلى من أي حجم واقعي للشركة
@@ -3135,7 +3163,7 @@ async function loadInner(){
   const tx = txDisplay.slice().reverse();
   await loadCards();
   await loadSalesRows();
-  const cash = DS ? Number(DS.cash || 0) : Number((m && m.cash_on_hand) || 0); let burn = DS ? Number(DS.burn || 0) : Number((m && m.burn_rate) || 0); curCash = cash;
+  const cash = DS ? Number(DS.cash || 0) : Number((m && m.cash_on_hand) || 0); let burn = DS ? Number(DS.burn || 0) : Number((m && m.burn_rate) || 0); curCash = cash; curCashCompany = cash;
   let burnCalc = 0;
   try {
     const om = {};
@@ -4660,6 +4688,95 @@ function updateHero(){
     if (hb) hb.textContent = 'التكاليف الثابتة: رواتب ' + fmt(demoSalaries()) + ' + إيجار ' + fmt(demoRent());
   }
 }
+/* تاريخ مختصر للعرض: يوم/شهر */
+function dmy(d){ if(!d) return '—'; var s=String(d).slice(0,10), p=s.split('-'); if(p.length!==3) return s; return Number(p[2]) + '/' + Number(p[1]); }
+function buildTodayDecision(curCash, openObl, noData){
+  var cash = Number(curCash) || 0;
+  var out = (openObl || []).filter(function(o){ return o.kind !== 'receivable' && oblRemainingOf(o) > 0; });
+  var dated = out.filter(function(o){ return !!o.due_date; }).sort(function(a, b){ return String(a.due_date) < String(b.due_date) ? -1 : 1; });
+  var undated = out.filter(function(o){ return !o.due_date; });
+  var missingSum = undated.reduce(function(a, o){ return a + oblRemainingOf(o); }, 0);
+  var missShort = undated.length ? ('ناقص مواعيد ' + undated.length + ' التزام بقيمة ' + fmt(missingSum) + ' ج.م.') : '';
+  if (noData) return {state:'nodata', chip:'لسه مفيش بيانات', title:'اربط شيت المبيعات والمصروفات', body:'أول ما الأرقام توصل، هنقولك أهم قرار محتاج تاخده النهاردة برقمه وأثره.', lines:[], missing:'', missingShort:''};
+
+  var run = cash, first = null, dues = 0;
+  for (var i = 0; i < dated.length; i++){
+    run -= oblRemainingOf(dated[i]);
+    if (run < 0 && !first){ first = {date:String(dated[i].due_date).slice(0,10), gap:-run, upto:i}; }
+  }
+  if (first){
+    dues = 0;
+    for (var j = 0; j <= first.upto; j++) dues += oblRemainingOf(dated[j]);
+    var openRec = (openObl || []).filter(function(o){ return o.kind === 'receivable' && oblRemainingOf(o) > 0; });
+    var lateRec = openRec.filter(function(o){ return o.due_date && dayDiff(o.due_date) < 0; });
+    var cand = lateRec.filter(function(o){ return oblRemainingOf(o) >= first.gap; })[0]
+            || openRec.filter(function(o){ return oblRemainingOf(o) >= first.gap; })[0] || null;
+    var candName = cand ? (cand.party || cand.note || 'عميل') : '';
+    var candAmt = cand ? oblRemainingOf(cand) : 0;
+    var lines = [{label:'لو مفيش تحصيل', eq: fmt(cash) + ' − ' + fmt(dues) + ' = −' + fmt(first.gap)}];
+    if (cand) lines.push({label:'لو التحصيل وصل قبل ' + dmy(first.date), eq: fmt(cash) + ' + ' + fmt(candAmt) + ' − ' + fmt(dues) + ' = +' + fmt(cash + candAmt - dues)});
+    var missFull = '';
+    if (undated.length){
+      missFull = 'ناقص مواعيد ' + undated.length + ' التزام بقيمة ' + fmt(missingSum) + ' ج.م مش داخل الحساب — لو استحق لحد ' + dmy(first.date) + '، الفجوة من غير تحصيل تبقى ' + fmt(dues + missingSum - cash) + ' ج.م.';
+    }
+    return {
+      state:'deficit',
+      chip:'العجز المتوقع ' + dmy(first.date),
+      title: cand ? ('تابع فاتورة ' + fmt(candAmt) + ' من ' + candName) : ('لازم تدبير ' + fmt(first.gap) + ' قبل ' + dmy(first.date)),
+      body: 'الكاش ' + fmt(cash) + ' والمدفوعات اللي ليها ميعاد لحد ' + dmy(first.date) + ' = ' + fmt(dues) + ' ج.م، يعني ناقص ' + fmt(first.gap) + ' ج.م.',
+      lines: lines,
+      missing: missFull,
+      missingShort: missShort
+    };
+  }
+  var next = dated[0] || null;
+  return {
+    state:'ok',
+    chip:'مفيش عجز متوقع',
+    title:'مفيش قرار عاجل النهاردة',
+    body: next
+      ? ('الكاش ' + fmt(cash) + ' يكفي المدفوعات اللي ليها ميعاد — أقربها ' + dmy(next.due_date) + ' بمبلغ ' + fmt(oblRemainingOf(next)) + ' ج.م.')
+      : ('الكاش ' + fmt(cash) + ' ومفيش مدفوعات مسجلة ليها ميعاد لحد دلوقتي.'),
+    lines: [],
+    missing: missShort,
+    missingShort: missShort
+  };
+}
+function renderTodayDecision(dec){
+  var dc = $('homeDecisionChip'), dt = $('homeDecisionTitle'), db = $('homeDecisionBody'), cta = $('homeDecisionCta');
+  if (dc && dt && db){
+    dc.textContent = dec.chip;
+    dt.textContent = dec.title;
+    db.textContent = dec.body + (dec.missingShort ? ' ' + dec.missingShort : '');
+    if (cta) cta.textContent = dec.state === 'deficit' ? 'شوف التفاصيل والتنبيهات' : 'شوف التنبيهات';
+  }
+  var box = $('execDecisionBox');
+  if (!box) return;
+  box.textContent = '';
+  var card = document.createElement('div');
+  card.className = 'alertcard ' + (dec.state === 'deficit' ? 'high' : (dec.state === 'ok' ? 'rec' : 'info'));
+  var h = document.createElement('h3');
+  var t = document.createElement('span'); t.textContent = 'أهم قرار اليوم — ' + dec.title;
+  var sc = document.createElement('span'); sc.className = 'chip'; sc.style.height = '22px'; sc.style.fontSize = '10px';
+  sc.style.background = '#EEF0F5'; sc.style.color = '#4B5563'; sc.textContent = 'على مستوى الشركة';
+  var c = document.createElement('span'); c.className = 'chip'; c.style.height = '22px'; c.style.fontSize = '10px';
+  c.textContent = dec.chip;
+  h.append(t, sc, c);
+  var p = document.createElement('p'); p.textContent = dec.body;
+  card.append(h, p);
+  dec.lines.forEach(function(l){
+    var d = document.createElement('div'); d.className = 'meta';
+    d.style.display = 'flex'; d.style.gap = '6px'; d.style.flexWrap = 'wrap'; d.style.alignItems = 'baseline';
+    var s = document.createElement('span'); s.textContent = l.label + ':';
+    var e = document.createElement('span'); e.setAttribute('dir', 'ltr');
+    e.style.unicodeBidi = 'isolate'; e.style.fontWeight = '800'; e.style.fontVariantNumeric = 'tabular-nums';
+    e.textContent = l.eq;
+    d.append(s, e); card.appendChild(d);
+  });
+  if (dec.missing){ var m = document.createElement('div'); m.className = 'meta'; m.style.color = '#B45309'; m.style.fontWeight = '700'; m.textContent = dec.missing; card.appendChild(m); }
+  box.appendChild(card);
+}
+
 function updateExecutiveInsights(){
   updateHero();
   const aBadge = $('execAlertsBadge'), aBanner = $('execAlertsBanner'), aList = $('execAlertsList');
@@ -4667,6 +4784,10 @@ function updateExecutiveInsights(){
   if (!aBadge || !rBadge) return;
 
   const openObl = obl.filter(o => !isPaidObl(o));
+  /* شركة جديدة من غير أي بيانات: مفيش قرارات على أصفار */
+  const noDataNow = !DEMO && !(allTx && allTx.length) && !openObl.length && !(invItems && invItems.length) && !lastMonthKey && Number(curCash) === 0;
+  /* القرار المحسوب مرة واحدة: بيستخدم لتغطية تنبيه العجز القديم وللرسم في الآخر */
+  const decNow = buildTodayDecision(curCashCompany, openObl, noDataNow);
   const sumK = k => openObl.filter(o => o.kind === k).reduce((a, o) => a + oblRemainingOf(o), 0);
   const lateK = k => openObl.filter(o => o.kind === k && o.due_date && dayDiff(o.due_date) < 0);
   const rec = sumK('receivable'), pay = sumK('payable'), tax = sumK('tax');
@@ -4693,10 +4814,10 @@ function updateExecutiveInsights(){
   }
   const marginPct = lastInc > 0 ? ((lastInc - lastExp) / lastInc) * 100 : null;
 
-  /* شركة جديدة من غير أي بيانات: مفيش قرارات على أصفار */
-  const noData = !DEMO && !(allTx && allTx.length) && !openObl.length && !(invItems && invItems.length) && !lastMonthKey && Number(curCash) === 0;
+  const noData = noDataNow;
   const alerts = [];
-  if (cashAfterDue < 0) {
+  if (cashAfterDue < 0 && decNow.state !== 'deficit') {
+    /* بيظهر بس لما مفيش قرار مؤرخ بيغطيه — عشان مفيش رقمين متعارضين في نفس الشاشة */
     alerts.push({lvl:'high', title:'عجز سيولة متوقع بعد سداد الالتزامات', desc:'النقدية المتاحة (' + fmt(curCash) + ' ج.م) أقل من الالتزامات والضرائب المستحقة (' + fmt(totalObl) + ' ج.م) بفارق ' + fmt(Math.abs(cashAfterDue)) + ' ج.م.'});
   } else if (curRunway !== null && Number(curRunway) < 3) {
     alerts.push({lvl:'high', title:'العمر النقدي (Runway) أقل من 3 شهور', desc:'الرصيد الحالي يكفي ' + curRunway + ' شهر فقط بمعدل حرق شهري ' + fmt(curBurn) + ' ج.م.'});
@@ -4804,24 +4925,8 @@ function updateExecutiveInsights(){
   });
   }
 
-  /* أهم قرار اليوم على الرئيسية */
-  const dc = $('homeDecisionChip'), dt = $('homeDecisionTitle'), db = $('homeDecisionBody');
-  if (dc && dt && db) {
-    const topAlert = alerts.filter(a => a.lvl === 'high')[0] || alerts.filter(a => a.lvl === 'warn')[0] || null;
-    if (!noData && topAlert) {
-      dc.textContent = topAlert.lvl === 'high' ? 'عاجل' : 'متابعة';
-      dt.textContent = topAlert.title;
-      db.textContent = topAlert.desc;
-    } else if (!noData && recs[0]) {
-      dc.textContent = 'قرار';
-      dt.textContent = recs[0].title.replace(/^\d+\.\s*/, '');
-      db.textContent = recs[0].decision + ' ' + recs[0].cashImpact;
-    } else {
-      dc.textContent = 'مستقر';
-      dt.textContent = 'مفيش قرار عاجل النهاردة';
-      db.textContent = noData ? 'اربط شيت المبيعات والمصروفات عشان نطلع قرارات على أرقامك.' : 'السيولة والمستحقات في النطاق الآمن. راجع أداء الشهور والفروع تحت.';
-    }
-  }
+  /* أهم قرار اليوم: نفس الحساب اللي استخدم فوق، عرضين (كارت الرئيسية + رأس التنبيهات) */
+  renderTodayDecision(decNow);
 }
 
 async function fetchTxPage(offset, limit){
@@ -6609,6 +6714,31 @@ async function toggleBranch(id, status){
    ========================================================================== */
 let brdId = null;
 
+/* ===== متابعة عقار: طلب محفوظ على الجهاز + فتح البحث على Property Finder مصر ===== */
+const PROP_KEY = () => 'tdq_prop:' + (companyId || 'guest');
+function propState(){ try { return JSON.parse(localStorage.getItem(PROP_KEY()) || 'null') || null; } catch (e) { return null; } }
+function propFill(){ const st = propState(); if (!st) return; if ($('propType')) $('propType').value = st.t || ''; if ($('propArea')) $('propArea').value = st.area || ''; if ($('propBudget')) $('propBudget').value = st.budget || ''; }
+function propUrl(){
+  const t = $('propType') ? $('propType').value : '';
+  const b = $('propBudget') ? String($('propBudget').value || '').replace(/[^\d]/g, '') : '';
+  let u = 'https://www.propertyfinder.eg/en/search?c=1';
+  if (t) u += '&t=' + encodeURIComponent(t);
+  if (b) u += '&pf=0&pt=' + encodeURIComponent(b);
+  return u;
+}
+function savePropSearch(){
+  const st = {t: $('propType') ? $('propType').value : '', area: (($('propArea') && $('propArea').value) || '').trim(), budget: (($('propBudget') && $('propBudget').value) || '').replace(/[^\d]/g, '')};
+  try { localStorage.setItem(PROP_KEY(), JSON.stringify(st)); } catch (e) {}
+  if ($('propMsg')) $('propMsg').textContent = 'اتحفظ الطلب على الجهاز ده.';
+  return st;
+}
+function openPropSearch(){
+  savePropSearch();
+  const u = propUrl();
+  if ($('propMsg')) $('propMsg').textContent = 'النوع والميزانية اتعبّوا في البحث — المنطقة بتتختار على Property Finder نفسه.';
+  try { window.open(u, '_blank', 'noopener'); } catch (e) {}
+  return u;
+}
 function go(name){
   name = name || 'home';
   const screens = document.querySelectorAll('#screens .screen');
@@ -6621,6 +6751,7 @@ function go(name){
   document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === tabName); });
   window.scrollTo(0, 0);
   if (name === 'home') { resizeCharts(); if (typeof dueTick === 'function') dueTick(); }
+  if (name === 'wealth') { try { propFill(); } catch (e) {} }
   if (name === 'account' && !mySubLoaded) loadMySub();
   if (name === 'branches') { try { renderBranchesView().catch(function(){}); } catch (e) {} }
   if (name === 'branch' && brdId) fillBranchDetail(brdId);
