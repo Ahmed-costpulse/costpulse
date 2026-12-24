@@ -1303,7 +1303,7 @@ body{overflow-x:hidden}
         <div class="tri">
           <div><b class="num" id="hNet">-</b><span>صافي الوضع</span></div>
           <div><b class="num" id="hRun">-</b><span>العمر النقدي</span></div>
-          <div><b class="num" id="hInv">-</b><span>قيمة المخزون</span></div>
+          <div><b class="num" id="hInv">بيتحمّل…</b><span>قيمة المخزون</span></div>
         </div>
         <div class="wgrid hidden" id="wGrid"></div>
       </div>
@@ -1326,7 +1326,7 @@ body{overflow-x:hidden}
         <div class="row">
           <div><b class="num" id="hBurn">-</b><span>معدل الحرق</span></div>
           <div><b class="num" id="hFA">-</b><span>أصول ثابتة</span></div>
-          <div><b class="num" id="hRecv">-</b><span>مستحقات لينا</span></div>
+          <div><b class="num" id="hRecv">بيتحمّل…</b><span>مستحقات لينا</span></div>
           <div><b class="num" id="hOblTotal">-</b><span>التزامات قريبة</span></div>
         </div>
       </div>
@@ -1522,7 +1522,7 @@ body{overflow-x:hidden}
     <section class="screen" data-screen="inventory">
       <div class="sechead" style="margin-top:2px"><h2>المخزون</h2><button type="button" onclick="invTemplate()">تحميل القالب</button></div>
       <div class="kpi2" style="margin-bottom:10px">
-        <div class="k"><span>قيمة المخزون</span><b class="num" id="invVal">-</b></div>
+        <div class="k"><span>قيمة المخزون</span><b class="num" id="invVal">بيتحمّل…</b></div>
         <div class="k"><span>عدد الأصناف</span><b class="num" id="invCnt">-</b><small id="invCntSub" class="hint" style="display:block;margin-top:2px"></small></div>
         <div class="k"><span>تحت حد الطلب</span><b class="num" id="invLow">-</b></div>
         <div class="k"><span>يكفي (تقدير)</span><b class="num" id="invDays">-</b><small id="invDaysSub" class="hint" style="display:block;margin-top:2px"></small></div>
@@ -1600,7 +1600,7 @@ body{overflow-x:hidden}
       </div>
 
       <div class="statrow" style="margin-bottom:10px">
-        <div class="st pos"><span>لينا بره</span><b class="num" id="oRec">-</b><small id="oRecSub"></small></div>
+        <div class="st pos"><span>لينا بره</span><b class="num" id="oRec">بيتحمّل…</b><small id="oRecSub"></small></div>
         <div class="st neg"><span>علينا بره</span><b class="num" id="oPay">-</b><small id="oPaySub"></small></div>
         <div class="st warn"><span>ضرائب عليك</span><b class="num" id="oTax">-</b><small id="oTaxSub"></small></div>
         <div class="st brand"><span>التزامات 30 يوم</span><b class="num" id="oUp">-</b><small id="oUpSub"></small></div>
@@ -2366,7 +2366,11 @@ function savedCompanyId(){ try { return localStorage.getItem('tadaffuq_company_i
 function showUpgradeNotice(){
   const up = $('companyUpgradeLink');
   if (up) { up.href = WA_LINK; up.classList.remove('hidden'); }
-  switchStatus('وصلت للحد الأقصى لعدد الأنشطة في حسابك. إضافة نشاط تاني محتاجة خطة Pro — كلّمنا على واتساب.', 'error');
+  const el = $('companySwitchMsg'); if (!el) return;
+  const n = (typeof accountLimit !== 'undefined' && accountLimit) ? Number(accountLimit) : null;
+  const msg = 'وصلت لحد الأنشطة في باقتك الحالية' + (n ? ' (' + n + (n === 1 ? ' نشاط' : ' أنشطة') + ')' : '') + '. برو بتدي 3 أنشطة، وبرو ماكس مفتوح.';
+  el.className = 'text-[11px] font-bold mt-0.5 text-rose-600';
+  el.innerHTML = '<span>' + msg + '</span> <button type="button" class="btn-sm2 btn-brand" style="height:24px;padding:0 8px;font-size:10px;margin-inline-start:6px" onclick="openMySub()">اشترك</button>';
 }
 
 async function ensureMainBranch(cid){
@@ -2445,7 +2449,7 @@ function switchStatus(text, tone){
 
 function blankKpis(){
   try {
-    ['kCash','kBurn','kRun','kProfit','hCash','hBurn','hRun','hProfit','oNet','hNet','invVal','hInv','hFA','oRec','oPay','oTax','oUp','invCnt','invLow','invDays'].forEach(function(id){ var el = $(id); if (el) el.textContent = '—'; });
+    ['kCash','kBurn','kRun','kProfit','hCash','hBurn','hRun','hProfit','oNet','hNet','invVal','hInv','hFA','oRec','oPay','oTax','oUp','invCnt','invLow','invDays'].forEach(function(id){ var el = $(id); if (el) el.textContent = 'بيتحمّل…'; });
     var ps = $('kProfitSub'); if (ps) ps.textContent = '';
     var mb = $('monthsBody'); if (mb) mb.textContent = '';
     var bc = $('brCards'); if (bc) bc.textContent = '';
@@ -3061,6 +3065,147 @@ async function createCompany(){
 }
 
 /* ===== تكلفة المشتريات: بتدخل التكلفة في الشهور اللي شيت المبيعات مفيهوش فيها تكلفة وحدة ===== */
+/* ===== رأس المال مش إيراد + الربح بيتحسب من الحركات لما مفيش شيت مبيعات ===== */
+let CAP_ADJ = {byMonth: {}, byBranch: {}, total: 0};
+let CAP_ROWS = [];
+const CAP_TERMS = ['رأس المال','راس المال','رأس مال','راس مال','إيداع مالك','ايداع مالك','إيداع المالك','ايداع المالك'];
+const CAPITAL_DESC_RE = /(رأس\s*المال|راس\s*المال|رأس\s*مال|راس\s*مال|إيداع\s*مالك|ايداع\s*مالك|إيداع\s*المالك|ايداع\s*المالك|capital\s*(injection|deposit|contribution)?|owner'?s?\s*(investment|capital|contribution))/i;
+const CAPITAL_CAT_RE = /^(رأس\s*مال|راس\s*مال|تمويل|إيداع\s*مالك|ايداع\s*مالك|إيداع\s*المالك|ايداع\s*المالك|capital|owner\s*investment)$/i;
+function isCapitalTx(t){
+  if (!t) return false;
+  const d = String(t.description || '').trim();
+  const c = String(t.category || '').trim();
+  if (d && CAPITAL_DESC_RE.test(d)) return true;
+  return !!c && CAPITAL_CAT_RE.test(c);
+}
+async function loadCapitalRows(){
+  CAP_ROWS = [];
+  if (typeof DEMO !== 'undefined' && DEMO) return;
+  if (!companyId) return;
+  try {
+    const orQ = CAP_TERMS.map(function(w){ return 'description.ilike.%' + w + '%'; }).join(',');
+    const r = await sb.from('transactions').select('tx_date,amount,description,category,branch_id').eq('company_id', companyId).gt('amount', 0).or(orQ).limit(5000);
+    if (!r.error && r.data) CAP_ROWS = r.data;
+  } catch (e) {}
+}
+function applyProfitFix(tx){
+  CAP_ADJ = {byMonth: {}, byBranch: {}, total: 0};
+  if (typeof DEMO !== 'undefined' && DEMO) return;
+  const capSrc = (CAP_ROWS && CAP_ROWS.length) ? CAP_ROWS : (tx || []);
+  capSrc.forEach(function(t){
+    if (!isCapitalTx(t)) return;
+    const a = Number(t.amount); if (!isFinite(a) || a <= 0) return;
+    const k = String(t.tx_date || '').slice(0, 7); if (!k) return;
+    CAP_ADJ.byMonth[k] = (CAP_ADJ.byMonth[k] || 0) + a;
+    CAP_ADJ.total += a;
+    const b = String(t.branch_id || '');
+    CAP_ADJ.byBranch[b] = (CAP_ADJ.byBranch[b] || 0) + a;
+  });
+  const rows = (tx || []).slice();
+  const salesRows = (typeof getSales === 'function') ? (getSales() || []) : [];
+  if (!salesRows.length) {
+    /* مفيش شيت مبيعات مربوط: الربح = الداخل (من غير رأس المال) ناقص الخارج، من الحركات نفسها */
+    const incM = {}, expM = {}, incB = {}, expB = {};
+    rows.forEach(function(t){
+      const a = Number(t.amount); if (!isFinite(a) || !a) return;
+      const k = String(t.tx_date || '').slice(0, 7); if (!k) return;
+      const b = String(t.branch_id || '');
+      if (a > 0) {
+        if (isCapitalTx(t)) return;
+        incM[k] = (incM[k] || 0) + a; incB[b] = (incB[b] || 0) + a;
+      } else {
+        expM[k] = (expM[k] || 0) + Math.abs(a); expB[b] = (expB[b] || 0) + Math.abs(a);
+      }
+    });
+    const months = Object.keys(incM).concat(Object.keys(expM)).filter(function(v, i, a){ return a.indexOf(v) === i; }).sort();
+    const profOf = function(k){ return (incM[k] || 0) - (expM[k] || 0); };
+    const total = months.reduce(function(a, k){ return a + profOf(k); }, 0);
+    const lastK = months.length ? months[months.length - 1] : '';
+    if (DS) {
+      DS.profit_total = total;
+      if (lastK) { DS.profit_last = profOf(lastK); DS.last_sales_month = lastK; }
+      if (DS.months) DS.months.forEach(function(m){
+        const k = String(m.month || ''); if (months.indexOf(k) < 0) return;
+        m.profit = profOf(k);
+      });
+    }
+    try {
+      (brOverview || []).forEach(function(o){
+        const b = String(o.branch_id || '');
+        if (incB[b] === undefined && expB[b] === undefined) return;
+        o.profit = (incB[b] || 0) - (expB[b] || 0);
+      });
+    } catch (e) {}
+    return;
+  }
+  /* في شيت مبيعات: الربح جاي منه، فبنشيل رأس المال بس من أرقام السيرفر */
+  if (!CAP_ADJ.total) return;
+  if (DS && DS.months) {
+    DS.months.forEach(function(m){
+      const k = String(m.month || ''); const v = CAP_ADJ.byMonth[k]; if (!v) return;
+      if (m.__capAdj) return;
+      m.profit = Number(m.profit || 0) - v;
+      if (m.other_income !== undefined && m.other_income !== null) m.other_income = Number(m.other_income || 0) - v;
+      m.__capAdj = v;
+    });
+    const prev = Number(DS.__capApplied || 0);
+    const delta = CAP_ADJ.total - prev;
+    if (delta) DS.profit_total = Number(DS.profit_total || 0) - delta;
+    DS.__capApplied = CAP_ADJ.total;
+    if (DS.last_sales_month && !DS.__capLast) {
+      const lv = CAP_ADJ.byMonth[DS.last_sales_month] || 0;
+      if (lv) { DS.profit_last = Number(DS.profit_last || 0) - lv; DS.__capLast = lv; }
+    }
+  }
+  try {
+    (brOverview || []).forEach(function(o){
+      const v = CAP_ADJ.byBranch[String(o.branch_id || '')] || 0;
+      if (v) o.profit = Number(o.profit || 0) - v;
+    });
+  } catch (e) {}
+}
+/* ===== حل بديل: لو مصدر المخزون بيقول فيه صفوف والجدول فاضي، بنكتب الأصناف من نفس الشيت ===== */
+let INV_FB_TRIED = false;
+async function invFallbackFill(){
+  if (INV_FB_TRIED) return false;
+  if (typeof DEMO !== 'undefined' && DEMO) return false;
+  if (!companyId) return false;
+  INV_FB_TRIED = true;
+  try {
+    let src = (srcRows || []).find(function(r){ return r.kind === 'inv'; });
+    if (!src) {
+      const rs = await sb.from('data_sources').select('*').eq('company_id', companyId).eq('kind', 'inv').limit(1);
+      src = (rs && rs.data && rs.data[0]) || null;
+    }
+    if (!src || !src.url) return false;
+    if (!(Number(src.last_rows) > 0)) return false;
+    const have = await sb.from('inventory_items').select('id', {count: 'exact', head: true}).eq('company_id', companyId);
+    if (have.error) return false;
+    if (Number(have.count || 0) > 0) return false;
+    const j = await callSync({action: 'preview', url: src.url, sheet: ''});
+    if (!j || !j.rows || j.rows.length < 2) return false;
+    const head = j.rows[0].map(function(h){ return String(h).trim(); });
+    const F = FIELDS_FOR('inv'), m = autoMapFields(F, head);
+    if (slotMissing('inv', m).length) return false;
+    const num = function(v){ const x = Number(String(v === null || v === undefined ? '' : v).replace(/[,\s]/g, '')); return isFinite(x) ? x : 0; };
+    const out = [];
+    for (let i = 1; i < j.rows.length; i++) {
+      const r = j.rows[i]; if (!r || !r.length) continue;
+      const g = function(k){ return (m[k] >= 0 && r[m[k]] !== undefined && r[m[k]] !== null) ? String(r[m[k]]).trim() : ''; };
+      const item = g('item'); if (!item) continue;
+      const row = {company_id: companyId, item: item, qty: num(g('qty')), unit_cost: num(g('cost')), min_qty: num(g('min'))};
+      const t = String(g('type')).trim();
+      if (t && /^(إنتاجي|انتاجي|finished)$/i.test(t)) row.item_type = 'finished';
+      else if (t && /^(خام|raw)$/i.test(t)) row.item_type = 'raw';
+      if (src.branch_id) row.branch_id = src.branch_id;
+      out.push(row);
+    }
+    if (!out.length) return false;
+    const ins = await sb.from('inventory_items').insert(out);
+    if (ins.error) return false;
+    return true;
+  } catch (e) { return false; }
+}
 let PUR_COGS = {byMonth: {}, byBranch: {}, total: 0, added: {}, addedTotal: 0};
 async function loadPurchaseCogs(){
   PUR_COGS = {byMonth: {}, byBranch: {}, total: 0, added: {}, addedTotal: 0};
@@ -3128,13 +3273,14 @@ async function loadInner(){
   const {data: m} = await sb.from('company_metrics').select('*').eq('company_id', companyId).single();
   DS = null; capList = []; renderCapBanner();
   try { const dsr = await sb.rpc('dashboard_summary', {p_company: companyId}); if (!dsr.error && dsr.data) DS = dsr.data; } catch (e) { DS = null; }
-  if (!DEMO) { try { await loadPurchaseCogs(); applyPurchaseCogs(); } catch (e) {} }
+  if (!DEMO) { try { await loadPurchaseCogs(); applyPurchaseCogs(); } catch (e) {} try { await loadCapitalRows(); } catch (e) {} }
   const txPage1 = await fetchTxPage(0);
   txDisplay = txPage1.rows || [];
   txTotal = (txPage1.total === null || txPage1.total === undefined) ? txDisplay.length : txPage1.total;
   txShown = Math.min(txDisplay.length, 10);
   /* الحسابات (الكاش/الحرق/الربح/الرسوم) بتفضل على نفس آخر 1000 حركة زي الأول بالظبط */
   const tx = txDisplay.slice().reverse();
+  try { applyProfitFix(tx); } catch (e) {}
   await loadCards();
   await loadSalesRows();
   const cash = DS ? Number(DS.cash || 0) : Number((m && m.cash_on_hand) || 0); let burn = DS ? Number(DS.burn || 0) : Number((m && m.burn_rate) || 0); curCash = cash; curCashCompany = cash;
@@ -3155,7 +3301,8 @@ async function loadInner(){
   (tx || []).forEach(t => { const k = t.tx_date.slice(0,7); monthly[k] = (monthly[k] || 0) + Number(t.amount); });
   let run = Number((m && m.opening_cash) || 0);
   const keys = Object.keys(monthly).sort(), vals = keys.map(k => (run += monthly[k])); try { drawCashSpark(vals); } catch (e) {}
-  const last = keys[keys.length - 1], net = last ? monthly[last] : 0, total = keys.reduce((a, k) => a + monthly[k], 0);
+  const capM = (CAP_ADJ && CAP_ADJ.byMonth) ? CAP_ADJ.byMonth : {};
+  const last = keys[keys.length - 1], net = last ? (monthly[last] - (capM[last] || 0)) : 0, total = keys.reduce((a, k) => a + monthly[k] - (capM[k] || 0), 0);
   let gpLast = null, gpTotal = 0, gpKey = '';
   try {
     const sm = {};
@@ -3175,6 +3322,7 @@ async function loadInner(){
   (tx || []).forEach(t => {
     const a = Number(t.amount);
     if (!isFinite(a) || a <= 0) return;
+    if (isCapitalTx(t)) return;
     if (!OTHER_INC_RE.test(String(t.category || '').trim())) return;
     const k = String(t.tx_date || '').slice(0, 7); if (!k) return;
     oiByMonth[k] = (oiByMonth[k] || 0) + a;
@@ -3672,6 +3820,7 @@ function invTemplate(){
 }
 function invShowMore(){ invShown = (invShown || INV_PAGE) + INV_PAGE; renderInventory(); }
 async function loadInventory(){
+  try { if (!INV_FB_TRIED) await invFallbackFill(); } catch (e) {}
   /* كل الأصناف بتتحمّل من السيرفر على دفعات 1000 — مفيش سقف، والترقيم في العرض بس */
   const rows = await fetchPaged((a, b) => bs(sb.from('inventory_items').select('id,item,qty,min_qty,unit_cost,item_type').eq('company_id', companyId)).order('id', {ascending: true}).range(a, b), LIST_CAP);
   fillExtraBoxes(); fsInit(); odInit(); invItems = rows || []; invShown = INV_PAGE; invLastQ = ''; invLastF = '';
@@ -3691,7 +3840,7 @@ function renderInventory(){
     if ($('invDaysSub')) $('invDaysSub').textContent = '';
     if ($('invCntSub')) $('invCntSub').textContent = '';
     const body = $('invBody');
-    if (body) { body.textContent = ''; const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.className = 'hint'; td.textContent = 'مفيش مخزون لسه. نزّل القالب، املاه، وارفعه.'; tr.appendChild(td); body.appendChild(tr); }
+    if (body) { body.textContent = ''; const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.className = 'hint'; td.textContent = 'مفيش مخزون لسه. نزّل القالب، املأه، وارفعه.'; tr.appendChild(td); body.appendChild(tr); }
     if ($('invMore')) $('invMore').classList.add('hidden');
     renderInvLowBanner();
     updateExecutiveInsights();
@@ -6297,7 +6446,8 @@ function renderMySub(sub, pay, owner){
 
   if (!sub) {
     if (chipEl) chipEl.classList.add('hidden');
-    html += '<div class="banner warn"><span><b>مفيش اشتراك مسجل على حسابك لحد دلوقتي.</b><br>كلّم إدارة تدفق وهي بتفعّل اشتراكك بعد استلام الدفعة. مش بيتفعل تلقائي، ومفيش خصم من أي كارت.</span></div>' +
+    html += '<div class="pr"><span class="l">الباقة الحالية</span><span style="display:flex;align-items:center;gap:6px"><b class="v">الباقة العادية (مجانية)</b></span></div>';
+    html += '<div class="banner warn" style="margin-top:10px"><span><b>إنت على الباقة العادية (مجانية).</b><br>مفيش اشتراك مدفوع مسجل على حسابك. برو ماكس بيفتح ثروتي والفروع الإضافية، وكلّم إدارة تدفق وهي بتفعّله بعد استلام الدفعة. مش بيتفعل تلقائي، ومفيش خصم من أي كارت.</span></div>' +
       '<a href="' + WA_LINK + '" target="_blank" rel="noopener" class="btn-sm2 btn-pos" style="display:inline-flex;margin-top:10px">كلّم إدارة تدفق على واتساب</a>';
     if (owner) {
       html += '<div class="banner info" style="margin-top:10px"><span><b>إنت صاحب المنصة، والحساب ده مش عليه اشتراك.</b><br>تقدر تسجّل الاشتراكات وبيانات التحصيل من لوحة صاحب المنصة.<br><a href="' + OWNER_DASH_URL + '" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline">افتح لوحة صاحب المنصة</a></span></div>';
@@ -6423,7 +6573,7 @@ function renderBranchBar(){
     h += '<button type="button" class="bchip' + (active ? ' on' : '') + '" onclick="setBranch(\'' + b.id + '\')"><i style="background:' + (active ? '#fff' : brColor(i)) + '"></i>' + brEsc(b.name) + (b.status === 'stopped' ? ' <span style="opacity:.65">(موقوف)</span>' : '') + '</button>';
   });
   if (branches.length < branchLimit) h += '<button type="button" class="bchip dash" onclick="openBranches()">+ فرع جديد</button>';
-  else h += '<button type="button" class="bchip warnb" onclick="openBranches()">🔒 + فرع جديد</button>';
+  else h += '<button type="button" class="bchip warnb" onclick="openBranches()">الباقة بتسمح بـ' + branchLimit + ' فرع</button>';
   h += '<button type="button" class="bchip" onclick="openBranches()">إدارة الفروع</button>';
   box.innerHTML = h;
   renderAcctSummary();
@@ -6626,9 +6776,9 @@ function renderBrManage(){
   }).join('') + '</div>';
   if (atLimit) {
     if (branchLimit > 1) {
-      h += '<div class="banner warn" style="margin-top:10px"><span><b>🔒 وصلت لحد الفروع في حسابك (' + branchLimit + ').</b><br>فروعك شغالة كلها عادي بمخزنها وأرقامها. لو محتاج فرع زيادة، كلّمنا وإحنا نظبطه من إدارة المنصة.</span></div>';
+      h += '<div class="banner warn" style="margin-top:10px"><span><b>الباقة الحالية بتسمح بـ' + branchLimit + ' فرع.</b><br>فروعك شغالة كلها عادي بمخزنها وأرقامها. لو محتاج فرع زيادة، اطلب ترقية.</span> <button type="button" class="btn-sm2 btn-brand" style="height:26px;padding:0 8px;font-size:10px;margin-top:8px" onclick="openMySub()">اشترك</button></div>';
     } else {
-      h += '<div class="banner warn" style="margin-top:10px"><span><b>🔒 الفروع التانية في باقة Pro.</b><br>الباقة العادية فيها فرع واحد بس (الرئيسي) وشغال عادي. Pro بتفتح فروع أكتر، وكل فرع بياخد مخزنه وأرقامه لوحده.<br><a href="' + WA_LINK + '" target="_blank" rel="noopener" style="font-weight:800;text-decoration:underline">اطلب ترقية Pro على واتساب</a></span></div>';
+      h += '<div class="banner warn" style="margin-top:10px"><span><b>الباقة الحالية بتسمح بـ' + branchLimit + ' فرع بس (الرئيسي).</b><br>الفرع الرئيسي شغال عادي بمخزنه وأرقامه. برو بتفتح فروع أكتر، وكل فرع بياخد مخزنه وأرقامه لوحده.</span> <button type="button" class="btn-sm2 btn-brand" style="height:26px;padding:0 8px;font-size:10px;margin-top:8px" onclick="openMySub()">اشترك</button></div>';
     }
   } else {
     h += '<div class="frm frm2" style="margin-top:10px"><div style="grid-column:1/-1"><b style="font-size:12px">إضافة فرع</b></div>' +
