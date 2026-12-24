@@ -857,7 +857,7 @@ body{overflow-x:hidden}
   <div class="lnav-cta">
     <button class="btn btn-ghost btn-sm" onclick="showLogin()">دخول</button>
     <button class="btn btn-ghost btn-sm navhide" onclick="startDemo()">جرّب العرض</button>
-    <button class="btn btn-primary btn-sm" onclick="startDemo()">ابدأ الآن</button>
+    <button class="btn btn-primary btn-sm" onclick="showSignup()">سجل حساب جديد</button>
   </div>
 </div></nav>
 
@@ -868,7 +868,8 @@ body{overflow-x:hidden}
       <h1 style="margin-top:16px">كل فلوس شركتك في شاشة واحدة، و<em>قرار واحد</em> محتاج تاخده النهاردة.</h1>
       <p class="hero-sub">تدفق بيقرا شيتاتك اللي مربوطة، ويجمع الكاش والربح والمستحقات والمخزون في لوحة واحدة. من غير ما تفتح خمس شيتات، ومن غير ما تستنى المحاسب.</p>
       <div class="hero-cta">
-        <button class="btn btn-primary" onclick="startDemo()">جرّب العرض التجريبي</button>
+        <button class="btn btn-primary" onclick="showSignup()">سجل حساب جديد</button>
+        <button class="btn btn-light" onclick="startDemo()">جرّب العرض التجريبي</button>
         <a class="btn btn-light" href="#pricing">شوف السعر</a>
       </div>
       <div class="hero-trust">
@@ -2989,12 +2990,95 @@ async function signOut(){
   boot();
 }
 
+/* ===== بوابة «مستني تفعيل» + قايمة الحسابات المستنية عند صاحب المنصة ===== */
+function showPendingGate(email){
+  let g = $('pendingGate');
+  if (!g) {
+    g = document.createElement('div');
+    g.id = 'pendingGate';
+    g.setAttribute('dir', 'rtl');
+    g.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#0B1220;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;font-family:inherit';
+    g.innerHTML = '<div style="max-width:430px;text-align:center">'
+      + '<div style="width:66px;height:66px;border-radius:22px;background:rgba(255,255,255,.08);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:28px">&#9203;</div>'
+      + '<h2 style="font-size:21px;font-weight:900;margin:0 0 10px">حسابك مستني تفعيل</h2>'
+      + '<p style="color:#9CA3AF;font-size:13.5px;line-height:1.95;margin:0 0 8px">تم إنشاء حسابك بنجاح، وهو دلوقتي في انتظار موافقة إدارة تدفق. أول ما يتم التفعيل هتقدر تدخل وتعمل نشاطك.</p>'
+      + '<p id="pendingEmail" style="color:#6B7280;font-size:12px;margin:0 0 20px"></p>'
+      + '<button type="button" onclick="signOut()" style="background:#1F2937;color:#fff;border:0;border-radius:12px;padding:11px 22px;font-weight:800;font-size:13px;cursor:pointer">تسجيل الخروج</button>'
+      + '</div>';
+    document.body.appendChild(g);
+  }
+  const pe = $('pendingEmail'); if (pe) pe.textContent = email ? String(email) : '';
+  g.style.display = 'flex';
+  return;
+}
+async function adminPendingInit(){
+  try {
+    const r = await sb.rpc('admin_pending_accounts');
+    if (r.error || !Array.isArray(r.data)) return;
+    const pend = r.data.filter(function(x){ return x && x.status !== 'approved'; });
+    window.__adminPend = pend;
+    let btn = $('adminPendBtn');
+    if (!btn) {
+      const bar = document.querySelector('.appbar');
+      if (!bar) return;
+      btn = document.createElement('button');
+      btn.id = 'adminPendBtn'; btn.type = 'button'; btn.className = 'iconbtn';
+      btn.title = 'الحسابات المستنية';
+      btn.style.cssText = 'position:relative';
+      btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11h-6"/></svg>'
+        + '<span id="adminPendCount" style="position:absolute;top:-3px;inset-inline-end:-3px;background:#DC2626;color:#fff;font-size:10px;font-weight:900;border-radius:999px;padding:1px 5px;line-height:1.5"></span>';
+      btn.onclick = adminPendingOpen;
+      const first = bar.querySelector('.iconbtn');
+      if (first && first.parentNode === bar) bar.insertBefore(btn, first); else bar.appendChild(btn);
+    }
+    btn.style.display = 'inline-flex';
+    const c = $('adminPendCount');
+    if (c) { c.textContent = pend.length ? String(pend.length) : ''; c.style.display = pend.length ? 'inline' : 'none'; }
+  } catch (e) {}
+}
+function adminPendingOpen(){
+  const list = window.__adminPend || [];
+  let m = $('adminPendModal');
+  if (m) m.remove();
+  m = document.createElement('div');
+  m.id = 'adminPendModal';
+  m.setAttribute('dir', 'rtl');
+  m.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(11,18,32,.55);display:flex;align-items:center;justify-content:center;padding:18px';
+  const rows = list.length ? list.map(function(x){
+    const when = x.created_at ? String(x.created_at).slice(0, 10) : '';
+    const ok = x.status === 'approved';
+    return '<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #EEF0F4">'
+      + '<div style="flex:1;min-width:0"><b style="font-size:13px;color:#0B1220;display:block;overflow:hidden;text-overflow:ellipsis">' + String(x.email || '') + '</b>'
+      + '<span style="font-size:11px;color:#6B7280">' + when + (ok ? ' · مفعّل' : ' · مستني تفعيل') + '</span></div>'
+      + (ok ? '' : '<button type="button" onclick="adminApprove(\'' + x.user_id + '\')" style="background:#0E7A55;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-weight:800;font-size:12px;cursor:pointer">تفعيل</button>')
+      + '</div>';
+  }).join('') : '<p style="color:#6B7280;font-size:13px;text-align:center;padding:18px 0">مفيش حسابات مستنية دلوقتي.</p>';
+  m.innerHTML = '<div style="background:#fff;border-radius:18px;max-width:460px;width:100%;padding:18px;max-height:80vh;overflow:auto">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><h3 style="margin:0;font-size:15px;font-weight:900;color:#0B1220">الحسابات المستنية</h3>'
+    + '<button type="button" onclick="document.getElementById(\'adminPendModal\').remove()" style="background:#F3F4F6;border:0;border-radius:10px;padding:6px 10px;font-weight:800;cursor:pointer">إغلاق</button></div>'
+    + rows + '</div>';
+  document.body.appendChild(m);
+}
+async function adminApprove(userId){
+  try {
+    const r = await sb.rpc('admin_approve_account', { p_user: userId, p_approve: true });
+    if (r.error) { alert('تعذّر التفعيل: ' + r.error.message); return; }
+    await adminPendingInit();
+    adminPendingOpen();
+  } catch (e) { alert('تعذّر التفعيل'); }
+}
 async function boot(){
   sb = realSb; DEMO = false; setDemoUi(false);
   if (RECOVERY) return showRecovery();
   const {data:{session}} = await sb.auth.getSession();
   if (!session) return showLanding();
   const email = session.user && session.user.email;
+  /* حساب جديد لازم يتفعّل من إدارة تدفق قبل أي دخول — التحقق من السيرفر */
+  try {
+    const ap = await sb.rpc('account_approved');
+    if (!ap.error && ap.data === false) return showPendingGate(email);
+  } catch (e) {}
+  try { const pg = $('pendingGate'); if (pg) pg.style.display = 'none'; } catch (e) {}
 
   // كل الشركات اللي الإيميل ده له مقعد فيها (مش أول صف بس)
   const mem = await loadMemberships(email);
@@ -3017,6 +3101,7 @@ async function boot(){
     renderCompanySwitcher();
     show('app');
     load();
+    try { adminPendingInit(); } catch (e) {}
     return;
   }
 
@@ -3035,6 +3120,7 @@ async function boot(){
   applyCompany(target);
   show('app');
   load();
+  try { adminPendingInit(); } catch (e) {}
 }
 async function createCompany(){
   if (DEMO) { demoNotice(); return; }
@@ -6405,6 +6491,12 @@ async function demoSwitchCompany(id){
 function showLogin(){
   DEMO = false; sb = realSb; companyId = null; setDemoUi(false);
   setAuthTab('login'); show('auth');
+}
+/* زرار «سجل حساب جديد»: بيفتح شاشة التسجيل نفسها (مش الديمو) */
+function showSignup(){
+  showLogin();
+  setAuthTab('signup');
+  try { const e = $('email'); if (e) setTimeout(function(){ try { e.focus(); } catch (x) {} }, 250); } catch (x) {}
 }
 
 /* ===== اشتراكي: باقة الحساب + التحويل اليدوي ===== */
