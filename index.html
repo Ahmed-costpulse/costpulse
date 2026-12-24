@@ -1535,9 +1535,9 @@ body{overflow-x:hidden}
         <button type="button" data-iseg="zero">خلصانة</button>
       </div>
       <div class="field" style="margin-bottom:10px">
-        <input id="invSearch" oninput="renderInventory()" placeholder="ابحث عن صنف">
+        <input id="invSearch" oninput="invSearchChanged()" placeholder="ابحث في كل الأصناف">
       </div>
-      <select id="invFilter" onchange="renderInventory()" class="hidden">
+      <select id="invFilter" onchange="invFetch(true)" class="hidden">
         <option value="all">كل الأصناف</option>
         <option value="low">تحت حد الطلب</option>
         <option value="zero">خلصانة (كمية صفر)</option>
@@ -3068,6 +3068,28 @@ async function createCompany(){
 /* ===== رأس المال مش إيراد + الربح بيتحسب من الحركات لما مفيش شيت مبيعات ===== */
 let CAP_ADJ = {byMonth: {}, byBranch: {}, total: 0};
 let CAP_ROWS = [];
+let BR_INC = null, BR_EXP = null;
+/* ربح الفرع: الحركات من غير branch_id في التحميل العادي، فبنجيبها هنا مرة واحدة */
+let BRT_INC = null, BRT_EXP = null, BRT_LOADED = false, BRT_COMPANY = '';
+async function loadBranchTx(){
+  if (!companyId || (typeof DEMO !== 'undefined' && DEMO)) return;
+  if (BRT_LOADED && BRT_COMPANY === companyId) { try { renderBranchesView(); } catch (e) {} return; }
+  BRT_COMPANY = companyId; BRT_INC = null; BRT_EXP = null;
+  try {
+    const r = await sb.from('transactions').select('amount,tx_date,description,category,branch_id').eq('company_id', companyId).limit(5000);
+    if (!r || r.error) return;
+    const rows = r.data || [];
+    const incB = {}, expB = {};
+    rows.forEach(function(t){
+      const a = Number(t.amount); if (!isFinite(a) || !a) return;
+      const b = String(t.branch_id || '');
+      if (a > 0) { if (isCapitalTx(t)) return; incB[b] = (incB[b] || 0) + a; }
+      else { expB[b] = (expB[b] || 0) + Math.abs(a); }
+    });
+    BRT_INC = incB; BRT_EXP = expB; BRT_LOADED = true;
+    try { renderBranchesView(); } catch (e) {}
+  } catch (e) {}
+}
 const CAP_TERMS = ['رأس المال','راس المال','رأس مال','راس مال','إيداع مالك','ايداع مالك','إيداع المالك','ايداع المالك'];
 const CAPITAL_DESC_RE = /(رأس\s*المال|راس\s*المال|رأس\s*مال|راس\s*مال|إيداع\s*مالك|ايداع\s*مالك|إيداع\s*المالك|ايداع\s*المالك|capital\s*(injection|deposit|contribution)?|owner'?s?\s*(investment|capital|contribution))/i;
 const CAPITAL_CAT_RE = /^(رأس\s*مال|راس\s*مال|تمويل|إيداع\s*مالك|ايداع\s*مالك|إيداع\s*المالك|ايداع\s*المالك|capital|owner\s*investment)$/i;
@@ -3090,6 +3112,7 @@ async function loadCapitalRows(){
 }
 function applyProfitFix(tx){
   CAP_ADJ = {byMonth: {}, byBranch: {}, total: 0};
+  BR_INC = null; BR_EXP = null;
   if (typeof DEMO !== 'undefined' && DEMO) return;
   const capSrc = (CAP_ROWS && CAP_ROWS.length) ? CAP_ROWS : (tx || []);
   capSrc.forEach(function(t){
@@ -3117,6 +3140,8 @@ function applyProfitFix(tx){
         expM[k] = (expM[k] || 0) + Math.abs(a); expB[b] = (expB[b] || 0) + Math.abs(a);
       }
     });
+    BR_INC = incB; BR_EXP = expB;
+    try { loadBranchTx(); } catch (e) {}
     const months = Object.keys(incM).concat(Object.keys(expM)).filter(function(v, i, a){ return a.indexOf(v) === i; }).sort();
     const profOf = function(k){ return (incM[k] || 0) - (expM[k] || 0); };
     const total = months.reduce(function(a, k){ return a + profOf(k); }, 0);
@@ -3184,6 +3209,8 @@ async function invFallbackFill(){
     if (Number(have.count || 0) > 0) return false;
     const j = await callSync({action: 'preview', url: src.url, sheet: ''});
     if (!j || !j.rows || j.rows.length < 2) return false;
+    /* الحل البديل للملفات الصغيرة بس — أي شيت كبير بيتكتب من السيرفر */
+    if (j.rows.length - 1 > 300) return false;
     const head = j.rows[0].map(function(h){ return String(h).trim(); });
     const F = FIELDS_FOR('inv'), m = autoMapFields(F, head);
     if (slotMissing('inv', m).length) return false;
@@ -3813,19 +3840,43 @@ function normInv(r, m){
 }
 let invItems = [], invAll = false, invDetailsOpen = true;
 let invShown = 0, invLastQ = '', invLastF = '', INV_PAGE = ROW_CAP; // عرض المخزون بالصفحات
+/* المخزون بيتقري من السيرفر صفحة صفحة (100 صنف) — البحث والفلتر والكروت كلها من السيرفر */
+let invTotal = 0, invAgg = null, invBusy = false, invTmr = null, INV_PSIZE = 100;
 function invTemplate(){
   const sel = $('tplSel'); if (!sel) return;
   const prev = sel.value; sel.value = '3';
   try { tplDownloadXlsx(); } finally { sel.value = prev; }
 }
-function invShowMore(){ invShown = (invShown || INV_PAGE) + INV_PAGE; renderInventory(); }
+function invShowMore(){ invFetch(false); }
+function invSearchChanged(){ if (invTmr) clearTimeout(invTmr); invTmr = setTimeout(function(){ invFetch(true); }, 350); }
+async function invFetch(reset){
+  if (!companyId || DEMO) return;
+  if (invBusy) { if (reset) { setTimeout(function(){ invFetch(true); }, 400); } return; }
+  invBusy = true;
+  const q = (($('invSearch') || {}).value || '').trim();
+  const f = (($('invFilter') || {}).value) || 'all';
+  if (reset) { invItems = []; invTotal = 0; }
+  const off = invItems.length;
+  try {
+    const r = await sb.rpc('inventory_page', { p_company: companyId, p_q: (q || null), p_low: (f === 'low'), p_limit: INV_PSIZE, p_offset: off });
+    if (!r.error && r.data) {
+      const d = r.data;
+      invItems = invItems.concat(Array.isArray(d.rows) ? d.rows : []);
+      invTotal = Number(d.total || 0);
+      invAgg = { stock_value: Number(d.stock_value || 0), items_count: Number(d.items_count || 0), low_count: Number(d.low_count || 0), zero_count: Number(d.zero_count || 0), type_finished: Number(d.type_finished || 0), type_raw: Number(d.type_raw || 0), type_none: Number(d.type_none || 0) };
+      invLastQ = q; invLastF = f;
+    } else if (r.error) {
+      if ($('invMsg')) { $('invMsg').className = 'text-xs'; $('invMsg').textContent = 'تعذّر تحميل المخزون: ' + r.error.message; }
+    }
+  } catch (e) {}
+  invBusy = false;
+  renderInventory();
+}
 async function loadInventory(){
-  try { if (!INV_FB_TRIED) await invFallbackFill(); } catch (e) {}
-  /* كل الأصناف بتتحمّل من السيرفر على دفعات 1000 — مفيش سقف، والترقيم في العرض بس */
-  const rows = await fetchPaged((a, b) => bs(sb.from('inventory_items').select('id,item,qty,min_qty,unit_cost,item_type').eq('company_id', companyId)).order('id', {ascending: true}).range(a, b), LIST_CAP);
-  fillExtraBoxes(); fsInit(); odInit(); invItems = rows || []; invShown = INV_PAGE; invLastQ = ''; invLastF = '';
-  $('invMsg').className = 'text-xs'; $('invMsg').textContent = ''; renderInventory();
-  if (invItems.length >= LIST_CAP) moreRow('invBody', function(){ LIST_CAP += 300; loadInventory(); }, 6);
+  try { if (!INV_FB_TRIED) { const __fb = await invFallbackFill(); if (__fb) { try { await loadCards(); } catch (e) {} } } } catch (e) {}
+  if ($('invMsg')) { $('invMsg').className = 'text-xs'; $('invMsg').textContent = ''; }
+  await invFetch(true);
+  fillExtraBoxes(); fsInit(); odInit();
 }
 function toggleInvDetails(){
   invDetailsOpen = !invDetailsOpen;
@@ -3835,44 +3886,37 @@ function toggleInvDetails(){
   if (invDetailsOpen) renderInventory();
 }
 function renderInventory(){
-  if (!invItems.length) {
-    ['invVal', 'invCnt', 'invLow', 'invDays'].forEach(i => { const e = $(i); if (e) e.textContent = '-'; });
-    if ($('invDaysSub')) $('invDaysSub').textContent = '';
-    if ($('invCntSub')) $('invCntSub').textContent = '';
-    const body = $('invBody');
-    if (body) { body.textContent = ''; const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.className = 'hint'; td.textContent = 'مفيش مخزون لسه. نزّل القالب، املأه، وارفعه.'; tr.appendChild(td); body.appendChild(tr); }
-    if ($('invMore')) $('invMore').classList.add('hidden');
-    renderInvLowBanner();
-    updateExecutiveInsights();
-    return;
-  }
-  const val = x => Number(x.qty) * Number(x.unit_cost), total = DS ? Number(DS.inv_value || 0) : invItems.reduce((a, x) => a + val(x), 0);
+  const val = x => Number(x.qty) * Number(x.unit_cost);
   const isLow = x => x.min_qty !== null && x.min_qty !== undefined && Number(x.qty) <= Number(x.min_qty);
-  const low = invItems.filter(isLow), zero = invItems.filter(x => Number(x.qty) === 0);
-  const cStock = CARDS ? (Number(CARDS.stock_value) || 0) : total;
-  const cItems = CARDS ? (Number(CARDS.items_count) || 0) : invItems.length;
-  $('invVal').textContent = fmt(cStock) + ' ' + curSym(); $('invCnt').textContent = fmt(cItems);
-  const tsum = {finished: 0, raw: 0, none: 0};
-  invItems.forEach(x => { const kk = x.item_type === 'finished' ? 'finished' : (x.item_type === 'raw' ? 'raw' : 'none'); tsum[kk] += val(x); });
-  const tparts = [];
-  if (tsum.finished) tparts.push('إنتاجي ' + fmt(tsum.finished));
-  if (tsum.raw) tparts.push('خام ' + fmt(tsum.raw));
-  if (tsum.none) tparts.push('غير محدد ' + fmt(tsum.none));
-  $('invCntSub').textContent = [zero.length ? zero.length + ' خلصانة' : '', tparts.join(' · ')].filter(Boolean).join(' · ');
-  $('invLow').textContent = CARDS ? fmt(Number(CARDS.low_count) || 0) : low.length;
-  const by = {}; allTx.forEach(t => { if (t.category === 'Cost of Goods Sold' && Number(t.amount) < 0) { const k = t.tx_date.slice(0, 7); by[k] = (by[k] || 0) - Number(t.amount); } });
+  const pick = (a, b, c) => (a !== null && a !== undefined && isFinite(Number(a))) ? Number(a) : ((b !== null && b !== undefined && isFinite(Number(b))) ? Number(b) : c);
+  const localVal = invItems.reduce((a, x) => a + val(x), 0);
+  const cStock = pick(invAgg && invAgg.stock_value, CARDS && CARDS.stock_value, localVal);
+  const cItems = pick(invAgg && invAgg.items_count, CARDS && CARDS.items_count, invItems.length);
+  const cLow = pick(invAgg && invAgg.low_count, CARDS && CARDS.low_count, invItems.filter(isLow).length);
+  if ($('invVal')) $('invVal').textContent = fmt(cStock) + ' ' + curSym();
+  if ($('invCnt')) $('invCnt').textContent = fmt(cItems);
+  if ($('invLow')) $('invLow').textContent = fmt(cLow);
+  if (invAgg && $('invCntSub')) {
+    const tparts = [];
+    if (invAgg.type_finished) tparts.push('إنتاجي ' + fmt(invAgg.type_finished));
+    if (invAgg.type_raw) tparts.push('خام ' + fmt(invAgg.type_raw));
+    if (invAgg.type_none) tparts.push('غير محدد ' + fmt(invAgg.type_none));
+    $('invCntSub').textContent = [invAgg.zero_count ? invAgg.zero_count + ' خلصانة' : '', tparts.join(' · ')].filter(Boolean).join(' · ');
+  }
+  const by = {}; (allTx || []).forEach(t => { if (t.category === 'Cost of Goods Sold' && Number(t.amount) < 0) { const k = String(t.tx_date || '').slice(0, 7); by[k] = (by[k] || 0) - Number(t.amount); } });
   const ks = Object.keys(by).sort().slice(-3), cogs = ks.length ? ks.reduce((a, k) => a + by[k], 0) / ks.length : 0;
-  if (cogs > 0) { $('invDays').textContent = Math.round(total / (cogs / 30)) + ' يوم'; $('invDaysSub').textContent = 'تقدير من متوسط مشتريات البضاعة في كشف الحساب (آخر 3 شهور)'; }
-  else { $('invDays').textContent = '-'; $('invDaysSub').textContent = 'محتاج حركات "تكلفة البضاعة" في كشف الحساب'; }
+  if (cogs > 0) {
+    if ($('invDays')) $('invDays').textContent = Math.round(cStock / (cogs / 30)) + ' يوم';
+    if ($('invDaysSub')) $('invDaysSub').textContent = 'تقدير من متوسط مشتريات البضاعة في كشف الحساب (آخر 3 شهور)';
+  } else {
+    if ($('invDays')) $('invDays').textContent = '-';
+    if ($('invDaysSub')) $('invDaysSub').textContent = 'محتاج حركات "تكلفة البضاعة" في كشف الحساب';
+  }
   if (invDetailsOpen) {
-    const body = $('invBody'); if (body) body.textContent = '';
-    const q = (($('invSearch') || {}).value || '').trim().toLowerCase(), f = (($('invFilter') || {}).value) || 'all';
-    if (q !== invLastQ || f !== invLastF) { invLastQ = q; invLastF = f; invShown = INV_PAGE; }
-    let list = invItems.filter(x => !q || String(x.item).toLowerCase().indexOf(q) >= 0);
-    if (f === 'low') list = list.filter(isLow); else if (f === 'zero') list = list.filter(x => Number(x.qty) === 0);
-    list.sort((a, b) => (isLow(b) - isLow(a)) || (val(b) - val(a)));
-    const cap = Math.min(invShown || INV_PAGE, list.length);
-    if (body) list.slice(0, cap).forEach(x => {
+    const body = $('invBody');
+    if (body) body.textContent = '';
+    const list = invItems;
+    if (body) list.forEach(x => {
       const lowX = isLow(x), zx = Number(x.qty) === 0, tr = document.createElement('tr');
       const cells = [[x.item, 'name'], [Number(x.qty), 'n'], [x.min_qty === null || x.min_qty === undefined ? '-' : Number(x.min_qty), 'n'], [fmt(val(x)), 'n'], [(x.item_type === 'finished' ? 'إنتاجي' : (x.item_type === 'raw' ? 'خام' : '—')), ''], [zx ? 'خلصان' : (lowX ? 'تحت حد الطلب' : 'تمام'), 'state']];
       cells.forEach(([v, kind]) => {
@@ -3884,11 +3928,11 @@ function renderInventory(){
       });
       body.appendChild(tr);
     });
-    if (body && !list.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.className = 'hint'; td.textContent = 'مفيش أصناف مطابقة.'; tr.appendChild(td); body.appendChild(tr); }
-    const shownInv = Math.min(cap, list.length);
-    const elIC = $('invCount'); if (elIC) elIC.textContent = 'بتشوف ' + fmt(shownInv) + ' من ' + fmt(list.length) + ' صنف';
-    const elIB = $('invBar'); if (elIB) elIB.style.width = (list.length ? Math.min(100, shownInv / list.length * 100) : 0) + '%';
-    const elIM = $('invMore'); if (elIM) { elIM.classList.toggle('hidden', shownInv >= list.length); elIM.textContent = 'شوف المزيد'; }
+    if (body && !list.length) { const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.className = 'hint'; td.textContent = (invTotal > 0 ? 'مفيش أصناف مطابقة.' : 'مفيش مخزون لسه. نزّل القالب، املأه، وارفعه.'); tr.appendChild(td); body.appendChild(tr); }
+    const shownInv = list.length, totInv = Math.max(invTotal || 0, list.length);
+    const elIC = $('invCount'); if (elIC) elIC.textContent = 'بتشوف ' + fmt(shownInv) + ' من ' + fmt(totInv) + ' صنف';
+    const elIB = $('invBar'); if (elIB) elIB.style.width = (totInv ? Math.min(100, shownInv / totInv * 100) : 0) + '%';
+    const elIM = $('invMore'); if (elIM) { elIM.classList.toggle('hidden', shownInv >= totInv || invBusy); elIM.textContent = invBusy ? 'بيتحمّل…' : 'المزيد'; }
     const elIF = $('invFoot'); if (elIF) elIF.classList.toggle('hidden', !list.length);
   }
   renderInvLowBanner();
@@ -6643,6 +6687,18 @@ function brTxCash(x){ return (Number(x && x.cash) || 0) - (Number(x && x.opening
 async function renderBranchesView(){
   if (!brOverview.length) { try { const o = await sb.rpc('branch_overview', {p_company: companyId, p_branch: null}); if (!o.error) brOverview = o.data || []; } catch (e) {} }
   const rows = brOverview || [];
+  /* ربح الفرع بنفس منطق الشركة: رأس المال مش إيراد + المبيعات بتتحسب */
+  try {
+    const noSales = !(typeof getSales === 'function' && (getSales() || []).length);
+    const I = noSales ? ((BRT_INC && BRT_COMPANY === companyId) ? BRT_INC : BR_INC) : null;
+    const E = noSales ? ((BRT_INC && BRT_COMPANY === companyId) ? BRT_EXP : BR_EXP) : null;
+    if (I) rows.forEach(function(x){
+      const b = String(x.branch_id || '');
+      const k = (I[b] === undefined && I[''] !== undefined && rows.length === 1) ? '' : b;
+      if (I[k] === undefined && (!E || E[k] === undefined)) return;
+      x.profit = (I[k] || 0) - ((E && E[k]) || 0);
+    });
+  } catch (e) {}
   const tot = {sales: 0, profit: 0, stock: 0, cash: 0, recv: 0, pay: 0, tx: 0};
   rows.forEach(function(x){ tot.sales += Number(x.sales_total) || 0; tot.profit += Number(x.profit) || 0; tot.stock += Number(x.stock_value) || 0; tot.cash += brTxCash(x); tot.recv += Number(x.receivables) || 0; tot.pay += Number(x.payables) || 0; tot.tx += Number(x.tx_count) || 0; });
 
@@ -7555,7 +7611,7 @@ document.addEventListener('click', function(ev){
     const kind = iseg.getAttribute('data-iseg');
     iseg.parentNode.querySelectorAll('button').forEach(function(b){ b.classList.toggle('on', b === iseg); });
     const sel = $('invFilter'); if (sel) sel.value = kind;
-    renderInventory();
+    invFetch(true);
     return;
   }
 });
@@ -7780,11 +7836,33 @@ function demoData(){
 /* ---------- access ---------- */
 function coId(){ try { return (typeof companyId !== 'undefined' && companyId) ? companyId : null; } catch (e) { return null; } }
 function isDemo(){ try { return (typeof DEMO !== 'undefined') && DEMO; } catch (e) { return false; } }
-async function loadAccess(){
-  if (isDemo()) { S.access = S.demoLock ? false : true; return; }
-  S.access = false;
-  try { var r = await sb.rpc('wealth_can_use'); if (!r.error && r.data === true) S.access = true; } catch (e) {}
+async function primeAccess(){
+  /* آخر حالة معروفة: القفل بيظهر على طول بدل «بيتحمّل…» لحد ما يرد السيرفر */
+  if (isDemo()) { S.access = !S.demoLock; S.checked = true; return; }
+  var key = 'tadaffuq_wealth_known';
+  try {
+    var ss = await sb.auth.getSession();
+    var u = ss && ss.data && ss.data.session && ss.data.session.user;
+    if (u && u.id) key = 'tadaffuq_wealth_known_' + u.id;
+  } catch (e) {}
+  S.key = key;
+  try {
+    var raw = localStorage.getItem(key);
+    if (raw) {
+      var o = JSON.parse(raw), age = Date.now() - (Number(o && o.at) || 0);
+      if (o && o.v === false && age < 43200000) { S.access = false; S.checked = true; }
+      else if (o && o.v === true && age < 3600000) { S.access = true; S.checked = true; }
+    }
+  } catch (e) {}
 }
+async function checkAccess(){
+  if (isDemo()) { S.access = !S.demoLock; S.checked = true; return; }
+  S.access = false;
+  try { var r = await sb.rpc('wealth_can_use'); if (!r.error) S.access = (r.data === true); } catch (e) {}
+  try { localStorage.setItem(S.key || 'tadaffuq_wealth_known', JSON.stringify({v: !!S.access, at: Date.now()})); } catch (e) {}
+  S.checked = true;
+}
+async function loadAccess(){ await primeAccess(); await checkAccess(); }
 
 /* ---------- load ---------- */
 async function loadData(){
@@ -8964,7 +9042,7 @@ try { window.EGX_LIST = EGX_LIST; window.EGX_FN = EGX_FN; } catch (e) {}
 function render(){
   var wb = $('wzBody'), cb = $('wzCoBody');
   if (wb) {
-    if (!S.loaded) wb.innerHTML = '<div class="empty"><div class="t">بنحمّل…</div></div>';
+    if (!S.loaded) wb.innerHTML = (S.checked && !S.access) ? lockCard() : '<div class="empty"><div class="t">بنحمّل…</div></div>';
     else if (S.sub === 'assets') wb.innerHTML = renderAssets();
     else if (S.sub === 'asset') wb.innerHTML = renderAsset();
     else if (S.sub === 'zakat') wb.innerHTML = renderZakat();
@@ -8976,7 +9054,7 @@ function render(){
     else if (S.sub === 'follow') wb.innerHTML = renderFollow();
     else wb.innerHTML = renderOverview() + ledgerCard();
   }
-  if (cb) cb.innerHTML = S.loaded ? renderCompanies() : '<div class="empty"><div class="t">بنحمّل…</div></div>';
+  if (cb) cb.innerHTML = S.loaded ? renderCompanies() : ((S.checked && !S.access) ? lockCard() : '<div class="empty"><div class="t">بنحمّل…</div></div>');
   if (S.sub === 'follow') { try { goldInit(); } catch (e) {} try { stockRender(); } catch (e) {} try { stockFetch(); } catch (e) {} }
   var pills = document.querySelectorAll('#wzPills button');
   var act = S.sub === 'asset' ? 'assets' : (S.sub === 'write' ? 'overview' : S.sub);
@@ -8988,7 +9066,15 @@ function enter(name){
   if (name !== 'wealth' && name !== 'companies') return;
   if (!S.loaded && !S.loading) {
     S.loading = true;
-    Promise.all([loadAccess(), loadData()]).then(function(){ S.loading = false; S.loaded = true; render(); }).catch(function(e){ S.loading = false; S.loaded = true; S.err = String(e); render(); });
+    (async function(){
+      try { await primeAccess(); } catch (e) {}
+      /* لو الحالة معروفة من آخر مرة: القفل بيظهر فورًا والتحقق بيكمل في الخلفية */
+      if (S.checked && !S.access) { S.loading = false; render(); }
+      try { await checkAccess(); } catch (e) {}
+      if (!S.access) { S.loading = false; render(); return; }
+      try { await loadData(); S.loading = false; S.loaded = true; render(); }
+      catch (e) { S.loading = false; S.loaded = true; S.err = String(e); render(); }
+    })();
     render();
   } else render();
 }
