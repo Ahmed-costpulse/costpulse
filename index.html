@@ -3011,62 +3011,6 @@ function showPendingGate(email){
   g.style.display = 'flex';
   return;
 }
-async function adminPendingInit(){
-  try {
-    const r = await sb.rpc('admin_pending_accounts');
-    if (r.error || !Array.isArray(r.data)) return;
-    const pend = r.data.filter(function(x){ return x && x.status !== 'approved'; });
-    window.__adminPend = pend;
-    let btn = $('adminPendBtn');
-    if (!btn) {
-      const bar = document.querySelector('.appbar');
-      if (!bar) return;
-      btn = document.createElement('button');
-      btn.id = 'adminPendBtn'; btn.type = 'button'; btn.className = 'iconbtn';
-      btn.title = 'الحسابات المستنية';
-      btn.style.cssText = 'position:relative';
-      btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 11h-6"/></svg>'
-        + '<span id="adminPendCount" style="position:absolute;top:-3px;inset-inline-end:-3px;background:#DC2626;color:#fff;font-size:10px;font-weight:900;border-radius:999px;padding:1px 5px;line-height:1.5"></span>';
-      btn.onclick = adminPendingOpen;
-      const first = bar.querySelector('.iconbtn');
-      if (first && first.parentNode === bar) bar.insertBefore(btn, first); else bar.appendChild(btn);
-    }
-    btn.style.display = 'inline-flex';
-    const c = $('adminPendCount');
-    if (c) { c.textContent = pend.length ? String(pend.length) : ''; c.style.display = pend.length ? 'inline' : 'none'; }
-  } catch (e) {}
-}
-function adminPendingOpen(){
-  const list = window.__adminPend || [];
-  let m = $('adminPendModal');
-  if (m) m.remove();
-  m = document.createElement('div');
-  m.id = 'adminPendModal';
-  m.setAttribute('dir', 'rtl');
-  m.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(11,18,32,.55);display:flex;align-items:center;justify-content:center;padding:18px';
-  const rows = list.length ? list.map(function(x){
-    const when = x.created_at ? String(x.created_at).slice(0, 10) : '';
-    const ok = x.status === 'approved';
-    return '<div style="display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #EEF0F4">'
-      + '<div style="flex:1;min-width:0"><b style="font-size:13px;color:#0B1220;display:block;overflow:hidden;text-overflow:ellipsis">' + String(x.email || '') + '</b>'
-      + '<span style="font-size:11px;color:#6B7280">' + when + (ok ? ' · مفعّل' : ' · مستني تفعيل') + '</span></div>'
-      + (ok ? '' : '<button type="button" onclick="adminApprove(\'' + x.user_id + '\')" style="background:#0E7A55;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-weight:800;font-size:12px;cursor:pointer">تفعيل</button>')
-      + '</div>';
-  }).join('') : '<p style="color:#6B7280;font-size:13px;text-align:center;padding:18px 0">مفيش حسابات مستنية دلوقتي.</p>';
-  m.innerHTML = '<div style="background:#fff;border-radius:18px;max-width:460px;width:100%;padding:18px;max-height:80vh;overflow:auto">'
-    + '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px"><h3 style="margin:0;font-size:15px;font-weight:900;color:#0B1220">الحسابات المستنية</h3>'
-    + '<button type="button" onclick="document.getElementById(\'adminPendModal\').remove()" style="background:#F3F4F6;border:0;border-radius:10px;padding:6px 10px;font-weight:800;cursor:pointer">إغلاق</button></div>'
-    + rows + '</div>';
-  document.body.appendChild(m);
-}
-async function adminApprove(userId){
-  try {
-    const r = await sb.rpc('admin_approve_account', { p_user: userId, p_approve: true });
-    if (r.error) { alert('تعذّر التفعيل: ' + r.error.message); return; }
-    await adminPendingInit();
-    adminPendingOpen();
-  } catch (e) { alert('تعذّر التفعيل'); }
-}
 async function boot(){
   sb = realSb; DEMO = false; setDemoUi(false);
   if (RECOVERY) return showRecovery();
@@ -3101,7 +3045,6 @@ async function boot(){
     renderCompanySwitcher();
     show('app');
     load();
-    try { adminPendingInit(); } catch (e) {}
     return;
   }
 
@@ -3120,7 +3063,6 @@ async function boot(){
   applyCompany(target);
   show('app');
   load();
-  try { adminPendingInit(); } catch (e) {}
 }
 async function createCompany(){
   if (DEMO) { demoNotice(); return; }
