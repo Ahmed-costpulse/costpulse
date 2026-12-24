@@ -1942,34 +1942,8 @@ body{overflow-x:hidden}
         <button type="button" data-wzp="income">الدخل</button>
         <button type="button" data-wzp="inst">الأقساط</button>
         <button type="button" data-wzp="docs">المستندات</button>
+        <button type="button" data-wzp="follow">متابعة</button>
         <button type="button" data-wzp="companies">الشركات</button>
-      </div>
-      <div class="card" id="propSearchCard" style="padding:14px;margin-bottom:12px">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-          <h3 style="margin:0;font-size:14px;font-weight:800">متابعة عقار</h3>
-          <span class="chip" style="height:22px;font-size:10px;background:#EEF0F5;color:#4B5563;border:1px solid #DDE1EA">بدون اشتراك</span>
-        </div>
-        <p class="hint" style="margin:6px 0 10px">اكتب النوع والميزانية، وتدفق يحفظ الطلب ويفتح لك النتائج جاهزة على Property Finder مصر. مفيش إعلانات جوه تدفق.</p>
-        <div style="display:grid;gap:8px">
-          <label class="hint" style="display:block">نوع العقار
-            <select id="propType" class="inp" style="margin-top:4px">
-              <option value="1">شقة</option>
-              <option value="">أي نوع</option>
-            </select>
-          </label>
-          <label class="hint" style="display:block">المنطقة
-            <input id="propArea" class="inp" type="text" style="margin-top:4px" placeholder="مثال: المعادي">
-          </label>
-          <label class="hint" style="display:block">أقصى ميزانية (جنيه)
-            <input id="propBudget" class="inp" type="number" inputmode="numeric" style="margin-top:4px" placeholder="3000000">
-          </label>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-          <button class="btn btn-primary" type="button" onclick="openPropSearch()">افتح النتائج على Property Finder</button>
-          <button class="btn" type="button" onclick="savePropSearch()">احفظ الطلب</button>
-        </div>
-        <div class="hint" id="propMsg" style="margin-top:8px;color:#4F46E5;font-weight:700"></div>
-        <div class="hint" style="margin-top:8px">الإشعارات: افتح النتائج واضغط Create alert على Property Finder مرة واحدة. الموقع هو اللي يبعتلك التنبيهات، مش تدفق.</div>
       </div>
       <div id="wzBody"></div>
     </div>
@@ -6739,6 +6713,355 @@ function openPropSearch(){
   try { window.open(u, '_blank', 'noopener'); } catch (e) {}
   return u;
 }
+/* ===== تاب «متابعة»: عقار + دهب + أسهم (أسعار مسجّلة بتاريخها) ===== */
+function fuK(kind){ return 'tdq_' + kind + ':' + (companyId || 'guest'); }
+var FU_ACC = {prop:{c:'#0F766E', t:'#F0FDFA', d:'#CCFBF1'}, gold:{c:'#B45309', t:'#FFFBEB', d:'#FDE68A'}, stock:{c:'#4F46E5', t:'#EEF2FF', d:'#E0E7FF'}};
+function fuChipC(txt, c, t){
+  return '<span style="background:' + t + ';color:' + c + ';border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:800;white-space:nowrap">' + txt + '</span>';
+}
+function fuJson(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+function fuSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function fuChip(txt, kind){
+  var c = kind === 'ok' ? ['#D1FAE5', '#047857'] : (kind === 'warn' ? ['#FEF3C7', '#B45309'] : ['#EEF0F5', '#4B5563']);
+  return '<span style="background:' + c[0] + ';color:' + c[1] + ';border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:800;white-space:nowrap">' + txt + '</span>';
+}
+function fuCard(inner, dot, title, chipHtml){
+  return '<div style="background:#fff;border:1px solid #E7E9F2;border-radius:16px;padding:14px;margin-bottom:12px">'
+    + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">'
+    + '<div style="display:flex;align-items:center;gap:7px;font-weight:800;font-size:14.5px"><span style="width:9px;height:9px;border-radius:50%;background:' + dot + ';display:inline-block"></span>' + title + '</div>'
+    + (chipHtml || '') + '</div>'
+    + '<div style="height:3px;border-radius:99px;background:' + dot + ';opacity:.75;margin:9px 0 4px"></div>'
+    + inner + '</div>';
+}
+function fuRow(label, val, opts){
+  opts = opts || {};
+  var bg = opts.bg || '#F7F8FC';
+  var color = opts.color || '#0F172A';
+  return '<div style="background:' + bg + ';border-radius:12px;padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px">'
+    + '<div style="font-size:11.5px;color:#6B7280;font-weight:700;line-height:1.5">' + label + '</div>'
+    + '<div dir="ltr" style="font-size:13px;font-weight:800;color:' + color + ';white-space:nowrap">' + val + '</div></div>';
+}
+function fuInput(id, label, val, ph, oninput){
+  return '<label style="display:block;font-size:11px;color:#6B7280;font-weight:800;margin-top:8px">' + label
+    + '<input id="' + id + '" class="inp" style="margin-top:4px" type="number" inputmode="decimal" placeholder="' + (ph || '') + '" value="' + (val === undefined || val === null ? '' : val) + '"' + (oninput ? ' oninput="' + oninput + '"' : '') + '></label>';
+}
+
+/* ---------- العقار ---------- */
+function propState(){ return fuJson(fuK('prop')) || null; }
+function propFill(){ var st = propState(); if (!st) return; if ($('propType')) $('propType').value = st.t || ''; if ($('propArea')) $('propArea').value = st.area || ''; if ($('propBudget')) $('propBudget').value = st.budget || ''; }
+function propUrl(){
+  var t = $('propType') ? $('propType').value : '';
+  var b = $('propBudget') ? String($('propBudget').value || '').replace(/[^\d]/g, '') : '';
+  var u = 'https://www.propertyfinder.eg/en/search?c=1';
+  if (t) u += '&t=' + encodeURIComponent(t);
+  if (b) u += '&pf=0&pt=' + encodeURIComponent(b);
+  return u;
+}
+function savePropSearch(){
+  var st = {t: $('propType') ? $('propType').value : '', area: (($('propArea') && $('propArea').value) || '').trim(), budget: (($('propBudget') && $('propBudget').value) || '').replace(/[^\d]/g, '')};
+  fuSet(fuK('prop'), st);
+  if ($('propMsg')) $('propMsg').textContent = 'اتحفظ الطلب على الجهاز ده.';
+  return st;
+}
+function openPropSearch(){
+  savePropSearch();
+  var u = propUrl();
+  if ($('propMsg')) $('propMsg').textContent = 'النوع والميزانية اتعبّوا — المنطقة بتتختار على Property Finder.';
+  try { window.open(u, '_blank', 'noopener'); } catch (e) {}
+  return u;
+}
+
+/* ---------- الدهب ---------- */
+let goldSnap = null, goldBusy = false;
+function goldState(){ return fuJson(fuK('gold')) || {karat: '21', making: '', grams: '', limit: ''}; }
+function goldInit(){
+  var st = goldState();
+  if ($('goldKarat') && !$('goldKarat').value) $('goldKarat').value = st.karat || '21';
+  goldSnap = fuJson(fuK('goldprice'));
+  goldRender();
+  goldFetch(false);
+}
+async function goldFetch(force){
+  if (goldBusy) return;
+  var cached = fuJson(fuK('goldprice'));
+  var fresh = cached && cached.at && (Date.now() - cached.at < 30 * 60 * 1000);
+  if (fresh && !force) { goldSnap = cached; goldRender(); return; }
+  goldBusy = true;
+  try {
+    var r = await fetch('https://api.gramaty.app/v1/latest.json', {cache: 'no-store'});
+    if (r.ok) {
+      var j = await r.json();
+      if (j && j.prices) {
+        goldSnap = {at: Date.now(), date: j.date_cairo || '', checked: j.checked_at || '', prices: j.prices, cur: j.currency || 'EGP'};
+        fuSet(fuK('goldprice'), goldSnap);
+      }
+    }
+  } catch (e) {}
+  goldBusy = false;
+  goldRender();
+}
+function goldRefresh(){ if ($('goldMsg')) $('goldMsg').textContent = 'بيجيب السعر من المصدر…'; goldFetch(true); }
+function goldRender(){
+  var karat = ($('goldKarat') && $('goldKarat').value) || goldState().karat || '21';
+  var snap = goldSnap || fuJson(fuK('goldprice'));
+  var p = snap && snap.prices ? snap.prices[karat] : null;
+  var kt = $('goldKaratTxt'); if (kt) kt.textContent = karat;
+  var chip = $('goldChip');
+  if (chip) chip.innerHTML = snap && snap.date ? fuChip('سعر مسجّل ' + snap.date, 'ok') : fuChip('مستني المصدر', 'gray');
+  var line = $('goldPriceLine'), dateEl = $('goldPriceDate');
+  if (line) line.textContent = p ? ('شراء ' + fmt(p.buy) + ' · بيع ' + fmt(p.sell) + ' ج.م/جرام') : 'مستني المصدر — السعر مش متاح دلوقتي';
+  if (dateEl) dateEl.textContent = snap && snap.checked ? ('آخر تحديث ' + String(snap.checked).replace('T', ' ').slice(0, 16) + ' UTC · المصدر: جراماتي') : '';
+  var making = Number((($('goldMaking') || {}).value) || 0) || 0;
+  var grams = Number((($('goldGrams') || {}).value) || 0) || 0;
+  var limit = Number((($('goldLimit') || {}).value) || 0) || 0;
+  var hero = $('goldHero'), sub = $('goldHeroSub'), out = $('goldOut');
+  if (!out) return;
+  var total = p && grams > 0 ? Math.round((p.buy + making) * grams) : null;
+  var sell = p && grams > 0 ? Math.round(p.sell * grams) : null;
+  var diff = (total !== null && sell !== null) ? (sell - total) : null;
+  if (hero) {
+    hero.innerHTML = (total !== null)
+      ? ('<span style="color:' + FU_ACC.gold.c + '">هتدفع ' + fmt(total) + '</span> · <span style="color:#B4322F">ولو بعت فورًا هتاخد ' + fmt(sell) + '</span>')
+      : '<span style="color:#6B7280">حدّد عدد الجرام والسعر يتقرا من المصدر</span>';
+  }
+  if (sub) {
+    sub.textContent = (diff !== null && total > 0) ? ('فرق ' + fmt(Math.abs(diff)) + ' ج.م (' + (Math.abs(diff) / total * 100).toFixed(1) + '%) بين اللي هتدفعه واللي هتاخده.') : '';
+  }
+  var html = '';
+  if (p) {
+    html += fuRow('سعر الشراء × ' + fmt(grams || 0) + ' جرام<div style="font-size:10.5px;color:#9CA3AF">سعر الجرام اللي بتدفعه للمحل</div>', fmt(p.buy) + (grams ? ' × ' + fmt(grams) : ''), {bg: FU_ACC.gold.t});
+    html += fuRow('مصنعية × ' + fmt(grams || 0) + ' جرام<div style="font-size:10.5px;color:#9CA3AF">بتدخلها أنت — بتختلف من محل لمحل</div>', fmt(making) + (grams ? ' × ' + fmt(grams) : ''), {bg: FU_ACC.gold.t});
+    html += fuRow('<b style="color:#0F172A">إجمالي اللي هتدفعه</b>', total !== null ? fmt(total) : '—', {bg: FU_ACC.gold.d, color: FU_ACC.gold.c});
+    if (sell !== null) html += fuRow('<span style="color:#B4322F;font-weight:800">لو بعت فورًا بنفس السعر (' + fmt(p.sell) + ' × ' + fmt(grams) + ')</span>', fmt(sell), {bg: '#FEF2F2', color: '#B4322F'});
+    if (diff !== null) html += fuRow('الفرق بين اللي دفعته واللي هتاخده', fmt(diff), {bg: '#FEF2F2', color: '#B4322F'});
+    if (limit > 0) {
+      var d = limit - p.buy;
+      html += fuRow('حدّك للجرام', fmt(limit), {bg: FU_ACC.gold.t});
+      html += '<div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:8px 10px;margin-top:6px;font-size:11.5px;font-weight:800;color:#B45309">'
+        + (d > 0 ? ('آخر سعر فاضل ' + fmt(d) + ' ج.م لحدك (' + (d / p.buy * 100).toFixed(1) + '%)') : 'السعر وصل حدك أو عدّاه')
+        + '</div>';
+    }
+  } else {
+    html += fuRow('السعر', 'مستني المصدر');
+  }
+  out.innerHTML = html;
+}
+function goldSave(){
+  var st = {
+    karat: ($('goldKarat') || {}).value || '21',
+    making: (($('goldMaking') || {}).value || '').replace(/[^\d.]/g, ''),
+    grams: (($('goldGrams') || {}).value || '').replace(/[^\d.]/g, ''),
+    limit: (($('goldLimit') || {}).value || '').replace(/[^\d.]/g, '')
+  };
+  fuSet(fuK('gold'), st);
+  if ($('goldMsg')) $('goldMsg').textContent = 'اتحفظ الطلب على الجهاز ده.';
+  goldRender();
+}
+
+/* ---------- الأسهم ---------- */
+function stockState(){ var a = fuJson(fuK('stocks')); return Array.isArray(a) ? a : []; }
+function stockInit(){ stockRender(); }
+function fuPrice(v){
+  var n = Math.round(Number(v) * 100) / 100;
+  var str = (n % 1 === 0) ? String(n) : n.toFixed(2);
+  var parts = str.split('.');
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return parts.join('.');
+}
+function egxList(){ return window.EGX_LIST || []; }
+function egxFn(){ return window.EGX_FN || 'https://oorsnupcxmdqimuancsz.supabase.co/functions/v1/egx'; }
+function egxCode(sym){
+  var c = String(sym || '').toUpperCase();
+  var L = egxList();
+  for (var i = 0; i < L.length; i++) { if (L[i][0] === c) return c; }
+  return null;
+}
+function egxName(sym){
+  var L = egxList();
+  for (var i = 0; i < L.length; i++) { if (L[i][0] === sym) return L[i][1] || ''; }
+  return '';
+}
+/* المصدر بيرجّع تاريخ يوم الرد (تاريخ بس، من غير وقت) — فمش بنسميه إغلاق جلسة. */
+function fuCairoNow(){
+  try {
+    var p = new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date());
+    var o = {}; p.forEach(function(x){ o[x.type] = x.value; });
+    var hh = Number(o.hour) % 24;
+    return {date: o.year + '-' + o.month + '-' + o.day, mins: hh * 60 + Number(o.minute)};
+  } catch (e) { return {date:'', mins:0}; }
+}
+function fuPriceTrust(asof){
+  var d = String(asof || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 'none';
+  var now = fuCairoNow();
+  if (!now.date) return 'stamp';
+  if (d > now.date) return 'stamp';
+  var dow = new Date(d + 'T00:00:00Z').getUTCDay();
+  if (dow === 5 || dow === 6) return 'stamp';          /* جمعة/سبت: البورصة مقفولة */
+  if (d === now.date && now.mins < 600) return 'stamp'; /* قبل 10:00 الجلسة ما فتحتش */
+  return 'ok';
+}
+async function stockFetch(){
+  var list = stockState();
+  if (!list.length) return;
+  var syms = list.map(function(x){ return x.s; }).filter(function(x){ return /^[A-Z0-9]{1,12}$/.test(x); });
+  if (!syms.length) return;
+  try {
+    var ses = await sb.auth.getSession();
+    var tok = (ses && ses.data && ses.data.session && ses.data.session.access_token) || SB_KEY;
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, 8000) : null;
+    var r;
+    try { r = await fetch(egxFn() + '?symbols=' + encodeURIComponent(syms.join(',')), { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + tok }, signal: ctl ? ctl.signal : undefined }); }
+    finally { if (timer) clearTimeout(timer); }
+    if (!r.ok) { fuSet(fuK('stockpx'), {at: Date.now(), date: '', prices: {}}); stockRender(); return; }
+    var d = await r.json();
+    var px = {}, latest = '';
+    ((d && d.prices) || []).forEach(function(p){
+      if (p && p.symbol && Number(p.price) > 0) {
+        var asof = String(p.as_of || '').slice(0, 10);
+        px[p.symbol] = {price: Number(p.price), as_of: asof};
+        if (asof > latest) latest = asof;
+      }
+    });
+    fuSet(fuK('stockpx'), {at: Date.now(), date: latest, prices: px});
+  } catch (e) {
+    /* فشل أو انتهى الوقت: منسيبش أرقام قديمة على إنها جديدة */
+    var prev = fuJson(fuK('stockpx'));
+    fuSet(fuK('stockpx'), {at: Date.now(), date: prev ? prev.date : '', prices: (prev && prev.prices) || {}, stale: true});
+  }
+  stockRender();
+}
+function stockAdd(){
+  var raw = (($('stockSym') || {}).value || '').trim().toUpperCase();
+  var dir = ($('stockDir') || {}).value || 'up';
+  var lim = (($('stockLimit') || {}).value || '').replace(/[^\d.]/g, '');
+  if (!raw) { if ($('stockMsg')) $('stockMsg').textContent = 'اكتب رمز السهم الأول.'; return; }
+  if (!egxCode(raw)) { if ($('stockMsg')) $('stockMsg').textContent = 'الرمز «' + raw + '» مش في قائمة EGX. اكتب رمز صحيح زي COMI أو ETEL.'; return; }
+  var list = stockState();
+  if (list.some(function(x){ return x.s === raw; })) { if ($('stockMsg')) $('stockMsg').textContent = 'السهم ده متضاف بالفعل.'; return; }
+  list.push({s: raw, dir: dir, lim: lim});
+  fuSet(fuK('stocks'), list);
+  if ($('stockSym')) $('stockSym').value = '';
+  if ($('stockLimit')) $('stockLimit').value = '';
+  if ($('stockMsg')) $('stockMsg').textContent = 'اتضاف. الحد اللي كتبته تنبيه لنفسك.';
+  stockRender();
+  stockFetch();
+}
+function stockRemove(sym){ fuSet(fuK('stocks'), stockState().filter(function(x){ return x.s !== sym; })); stockRender(); }
+function stockRender(){
+  var box = $('stockList'); if (!box) return;
+  var list = stockState();
+  var snap = fuJson(fuK('stockpx'));
+  var px = (snap && snap.prices) || {};
+  var hero = $('stockHero'), chip = $('stockChip');
+  var reached = 0, pending = 0, nolimit = 0, noprice = 0;
+  list.forEach(function(x){
+    var p = px[x.s] ? px[x.s].price : null;
+    if (p === null || p === undefined) { noprice++; return; }
+    if (!x.lim) nolimit++;
+    else if ((x.dir === 'up' && p >= Number(x.lim)) || (x.dir === 'down' && p <= Number(x.lim))) reached++;
+    else pending++;
+  });
+  var trust = fuPriceTrust(snap && snap.date);
+  if (chip) {
+    if (!snap || !snap.date) chip.innerHTML = fuChip(list.length ? 'الأسعار مش متاحة دلوقتي' : 'مفيش أسهم', 'gray');
+    else if (trust === 'ok') chip.innerHTML = fuChip('آخر سعر من المصدر · ' + snap.date, 'ok');
+    else chip.innerHTML = fuChip('تاريخ السعر غير متحقق (' + snap.date + ')', 'gray');
+  }
+  var noteEl = $('stockNote');
+  if (noteEl) noteEl.innerHTML = (snap && snap.date && trust !== 'ok')
+    ? 'المصدر رجّع تاريخ ' + snap.date + ' بس، من غير وقت. الجلسة النهاردة ما فتحتش (10:00) — يعني الرقم آخر سعر معروف عند المصدر، مش إغلاق جلسة النهاردة.'
+    : '';
+  if (hero) {
+    if (!list.length) hero.innerHTML = '<span style="color:#6B7280">ضيف رمز من EGX وحدد حد علوي أو سفلي</span>';
+    else if (noprice === list.length) hero.innerHTML = '<span style="color:#6B7280">بنجيب الأسعار… لو ما وصلتش بنسيبها «—»</span>';
+    else hero.innerHTML = '<span style="color:#047857">' + reached + ' وصل حدّك</span> · <span style="color:#B45309">' + pending + ' لسه</span> · <span style="color:#6B7280">' + nolimit + ' من غير حد</span>';
+  }
+  box.innerHTML = '';
+  if (!list.length) {
+    box.innerHTML = '<div style="font-size:11.5px;color:#6B7280;background:#F7F8FC;border-radius:12px;padding:10px">مفيش أسهم متابعة لسه. اكتب رمز من EGX وحدد حد علوي أو سفلي.</div>';
+    return;
+  }
+  list.forEach(function(x){
+    var rec = px[x.s] || null;
+    var price = rec ? rec.price : null;
+    var st, kind;
+    if (price === null) { st = 'مش متاح دلوقتي'; kind = 'gray'; }
+    else if (!x.lim) { st = 'مفيش حد'; kind = 'gray'; }
+    else if ((x.dir === 'up' && price >= Number(x.lim)) || (x.dir === 'down' && price <= Number(x.lim))) { st = 'وصل حدك'; kind = 'ok'; }
+    else { st = 'فاضل ' + ((x.dir === 'up' ? Number(x.lim) - price : price - Number(x.lim))).toFixed(2); kind = 'warn'; }
+    if (price !== null && x.lim && trust !== 'ok') st += ' · غير متحقق';
+    var row = document.createElement('div');
+    row.style.cssText = 'background:' + FU_ACC.stock.t + ';border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px';
+    var right = document.createElement('div');
+    var nm = egxName(x.s);
+    right.innerHTML = '<div style="font-weight:800;font-size:13px">' + x.s + (nm ? ' <span style="font-weight:700;font-size:11px;color:#6B7280">' + nm + '</span>' : '') + '</div>'
+      + '<div style="font-size:11px;color:#6B7280;margin-top:2px">' + (x.lim ? (x.dir === 'up' ? 'حد علوي ' : 'حد سفلي ') + x.lim : 'مفيش حد') + (rec && rec.as_of ? (trust === 'ok' ? ' · آخر سعر ' + rec.as_of : ' · تاريخ غير متحقق') : '') + '</div>';
+    var left = document.createElement('div');
+    left.style.cssText = 'display:flex;align-items:center;gap:8px';
+    left.innerHTML = '<span dir="ltr" style="font-size:15px;font-weight:800;color:#0F172A">' + (price === null ? '—' : fuPrice(price)) + '</span>' + fuChip(st, kind);
+    var del = document.createElement('button');
+    del.type = 'button'; del.textContent = '×';
+    del.style.cssText = 'background:none;border:0;color:#B91C1C;font-size:15px;font-weight:800;cursor:pointer;padding:0 2px';
+    del.onclick = function(){ stockRemove(x.s); };
+    left.appendChild(del);
+    row.append(right, left);
+    box.appendChild(row);
+  });
+}
+
+/* ---------- الشاشة ---------- */
+function renderFollow(){
+  var g = goldState(), pr = propState() || {};
+  var html = '<div style="font-size:11.5px;color:#6B7280;margin-bottom:10px">متابعة عقار ودهب وأسهم — بتحدد النوع والحد، وتدفق يحفظ الطلب ويفتح المصدر. مفيش توصية شراء أو بيع.</div>';
+
+  /* 1) العقار */
+  var propInner = ''
+    + '<div style="font-size:11.5px;color:#6B7280;margin-top:8px">النوع وأقصى ميزانية بيتعبّوا في البحث — المنطقة بتختارها على Property Finder نفسه.</div>'
+    + '<div style="background:' + FU_ACC.prop.t + ';border-radius:12px;padding:2px 10px 10px;margin-top:8px">'
+    + '<label style="display:block;font-size:11px;color:#6B7280;font-weight:800;margin-top:8px">نوع العقار<select id="propType" class="inp" style="margin-top:4px"><option value="1">شقة</option><option value="">أي نوع</option></select></label>'
+    + '<label style="display:block;font-size:11px;color:#6B7280;font-weight:800;margin-top:8px">المنطقة<input id="propArea" class="inp" style="margin-top:4px" type="text" placeholder="مثال: المعادي" value="' + (pr.area || '') + '"></label>'
+    + '<label style="display:block;font-size:11px;color:#6B7280;font-weight:800;margin-top:8px">أقصى ميزانية (جنيه)<input id="propBudget" class="inp" style="margin-top:4px" type="number" inputmode="numeric" placeholder="3000000" value="' + (pr.budget || '') + '"></label>'
+    + '</div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-primary" type="button" style="background:' + FU_ACC.prop.c + ';border-color:' + FU_ACC.prop.c + '" onclick="openPropSearch()">افتح النتائج على Property Finder</button><button class="btn" type="button" onclick="savePropSearch()">احفظ الطلب</button></div>'
+    + '<div style="font-size:11px;color:' + FU_ACC.prop.c + ';font-weight:800;margin-top:8px" id="propMsg"></div>'
+    + '<div style="font-size:10.5px;color:#6B7280;margin-top:6px">التنبيهات: اضغط Create alert على Property Finder مرة واحدة — الموقع هو اللي يبعتلك.</div>';
+  html += fuCard(propInner, FU_ACC.prop.c, 'العقار', fuChipC('شغال', FU_ACC.prop.c, FU_ACC.prop.t));
+
+  /* 2) الدهب */
+  var goldInner = ''
+    + '<div style="text-align:center;margin:10px 0 4px;font-size:16px;font-weight:800;line-height:1.7;background:' + FU_ACC.gold.t + ';border-radius:12px;padding:8px 10px" id="goldHero"></div>'
+    + '<div style="text-align:center;font-size:11px;color:#6B7280;margin-bottom:8px" id="goldHeroSub"></div>'
+    + '<div style="background:' + FU_ACC.gold.t + ';border-radius:12px;padding:8px 10px"><div style="font-size:12px;font-weight:800;color:' + FU_ACC.gold.c + '" id="goldPriceLine">مستني المصدر…</div><div style="font-size:10.5px;color:#6B7280" id="goldPriceDate"></div></div>'
+    + fuInput('goldMaking', 'المصنعية للجرام (جنيه)', g.making, '60', 'goldRender()')
+    + fuInput('goldGrams', 'عدد الجرام', g.grams, '15', 'goldRender()')
+    + fuInput('goldLimit', 'الحد السعري للجرام (جنيه)', g.limit, '6000', 'goldRender()')
+    + '<div id="goldOut"></div>'
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn btn-primary" type="button" style="background:' + FU_ACC.gold.c + ';border-color:' + FU_ACC.gold.c + '" onclick="goldSave()">احفظ الطلب</button><button class="btn" type="button" onclick="goldRefresh()">حدّث السعر</button></div>'
+    + '<div style="font-size:11px;color:' + FU_ACC.gold.c + ';font-weight:800;margin-top:8px" id="goldMsg"></div>'
+    + '<div style="font-size:10.5px;color:#6B7280;margin-top:6px">سعر مسجّل بتاريخه من جراماتي — مش سعر لحظي بيتحرك. المصنعية بتدخلها أنت. مفيش توصية شراء أو بيع.</div>';
+  var karatSel = '<select id="goldKarat" class="inp" style="width:auto;height:30px;font-size:11.5px;padding:0 8px" onchange="goldRender()">'
+    + ['24','22','21','18','14'].map(function(k){ return '<option value="' + k + '"' + (String(g.karat) === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select>';
+  html += fuCard(goldInner, FU_ACC.gold.c, 'الدهب · عيار <span id="goldKaratTxt">' + (g.karat || '21') + '</span> ' + karatSel, '<span id="goldChip"></span>');
+
+  /* 3) الأسهم */
+  var stockInner = ''
+    + '<div style="text-align:center;margin:10px 0 6px;font-size:15px;font-weight:800;line-height:1.7;background:' + FU_ACC.stock.t + ';border-radius:12px;padding:8px 10px" id="stockHero"></div>'
+    + '<div id="stockNote" style="font-size:10.5px;color:#B45309;line-height:1.6;margin:0 0 8px;text-align:right"></div>'
+    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input id="stockSym" class="inp" style="flex:1 1 100px;height:36px" placeholder="رمز السهم (EGX)">'
+    + '<select id="stockDir" class="inp" style="flex:0 0 104px;height:36px"><option value="up">حد علوي</option><option value="down">حد سفلي</option></select>'
+    + '<input id="stockLimit" class="inp" style="flex:0 0 88px;height:36px" type="number" inputmode="decimal" placeholder="الحد">'
+    + '<button class="btn btn-primary" type="button" style="flex:0 0 auto;height:36px;padding:0 12px" onclick="stockAdd()">أضف</button></div>'
+    + '<div id="stockList" style="display:grid;gap:8px;margin-top:10px"></div>'
+    + '<div style="margin-top:10px"><button class="btn" type="button" onclick="stockFetch()">حدّث الأسعار</button></div>'
+    + '<div style="font-size:11px;color:#4F46E5;font-weight:800;margin-top:8px" id="stockMsg"></div>'
+    + '<div style="font-size:10.5px;color:#6B7280;margin-top:6px">السعر من المصدر بتاريخه، ومش سعر لحظي. المصدر بيرجّع تاريخ يوم الرد مش وقت تنفيذ، فمش بنقول عليه «إغلاق جلسة». الحالة محسوبة على حدك أنت، وده تنبيه لنفسك مش إشارة شراء أو بيع.</div>';
+  html += fuCard(stockInner, FU_ACC.stock.c, 'الأسهم', '<span id="stockChip"></span>');
+
+  return html;
+}
+
 function go(name){
   name = name || 'home';
   const screens = document.querySelectorAll('#screens .screen');
@@ -6751,7 +7074,7 @@ function go(name){
   document.querySelectorAll('.tabs button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-tab') === tabName); });
   window.scrollTo(0, 0);
   if (name === 'home') { resizeCharts(); if (typeof dueTick === 'function') dueTick(); }
-  if (name === 'wealth') { try { propFill(); } catch (e) {} }
+  if (name === 'wealth') { try { fuInit(); } catch (e) {} }
   if (name === 'account' && !mySubLoaded) loadMySub();
   if (name === 'branches') { try { renderBranchesView().catch(function(){}); } catch (e) {} }
   if (name === 'branch' && brdId) fillBranchDetail(brdId);
@@ -8485,6 +8808,7 @@ async function delInst(id){
 }
 
 try { window.dueTick = dueTick; window.dueSync = dueSync; window.dueCard = dueCard; window.renderInstallments = renderInstallments; } catch (e) {}
+try { window.EGX_LIST = EGX_LIST; window.EGX_FN = EGX_FN; } catch (e) {}
 
 /* ---------- dispatcher ---------- */
 function render(){
@@ -8499,9 +8823,11 @@ function render(){
     else if (S.sub === 'docs') wb.innerHTML = renderDocs();
     else if (S.sub === 'write') wb.innerHTML = renderWrite();
     else if (S.sub === 'companies') wb.innerHTML = renderCompanies();
+    else if (S.sub === 'follow') wb.innerHTML = renderFollow();
     else wb.innerHTML = renderOverview() + ledgerCard();
   }
   if (cb) cb.innerHTML = S.loaded ? renderCompanies() : '<div class="empty"><div class="t">بنحمّل…</div></div>';
+  if (S.sub === 'follow') { try { goldInit(); } catch (e) {} try { stockRender(); } catch (e) {} try { stockFetch(); } catch (e) {} }
   var pills = document.querySelectorAll('#wzPills button');
   var act = S.sub === 'asset' ? 'assets' : (S.sub === 'write' ? 'overview' : S.sub);
   pills.forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-wzp') === act); });
