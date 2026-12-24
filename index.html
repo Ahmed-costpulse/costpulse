@@ -307,6 +307,8 @@ body.nomotion .screen.in,body.nomotion .rise{animation:none!important}
 .profitrow .amt{display:flex;align-items:baseline;gap:6px}
 .profitrow .amt b{font-size:21px;font-weight:800;color:#34D399;letter-spacing:-.01em}
 .profitrow .amt span{font-size:10.5px;font-weight:700;color:rgba(255,255,255,.45)}
+.profitrow .amt b.neg-t,.profitrow .amt b.neg-d{color:#FF6B57}
+.profitrow .amt b.pos-t,.profitrow .amt b.pos-d{color:#34D399}
 .tri{position:relative;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.09);display:grid;grid-template-columns:1fr 1fr 1fr}
 .tri > div{padding:0 10px;border-left:1px solid rgba(255,255,255,.08)}
 .tri > div:first-child{padding-right:0}
@@ -3119,8 +3121,8 @@ async function loadBranchTx(){
   } catch (e) {}
 }
 const CAP_TERMS = ['رأس المال','راس المال','رأس مال','راس مال','إيداع مالك','ايداع مالك','إيداع المالك','ايداع المالك'];
-const CAPITAL_DESC_RE = /(رأس\s*المال|راس\s*المال|رأس\s*مال|راس\s*مال|إيداع\s*مالك|ايداع\s*مالك|إيداع\s*المالك|ايداع\s*المالك|capital\s*(injection|deposit|contribution)?|owner'?s?\s*(investment|capital|contribution))/i;
-const CAPITAL_CAT_RE = /^(رأس\s*مال|راس\s*مال|تمويل|إيداع\s*مالك|ايداع\s*مالك|إيداع\s*المالك|ايداع\s*المالك|capital|owner\s*investment)$/i;
+const CAPITAL_DESC_RE = /(رأس\s*المال|راس\s*المال|رأس\s*مال|راس\s*مال|إيداع\s*مالك|ايداع\s*مالك|إيداع\s*المالك|ايداع\s*المالك|capital\s*(injection|deposit|contribution)?|owner'?s?\s*(investment|capital|contribution)|رصيد\s*افتتاحي|افتتاحي|opening\s*(balance|cash|capital))/i;
+const CAPITAL_CAT_RE = /^(رصيد\s*افتتاحي|افتتاحي|opening|رأس\s*مال|راس\s*مال|تمويل|إيداع\s*مالك|ايداع\s*مالك|إيداع\s*المالك|ايداع\s*المالك|capital|owner\s*investment)$/i;
 function isCapitalTx(t){
   if (!t) return false;
   const d = String(t.description || '').trim();
@@ -3397,15 +3399,16 @@ async function loadInner(){
   }
   let cardProfit = pVal;
   if (DS && DS.profit_total !== undefined && DS.profit_total !== null) cardProfit = Number(DS.profit_total);
+  if (CARDS && CARDS.months && CARDS.months.length) { cardProfit = CARDS.months.reduce(function(a, m){ return a + (Number(m.sales_rev||0) - Number(m.sales_cogs||0) - Number(m.opex||0)); }, 0); }
   curBurn = burn; curRunway = rMonths; lastMonthKey = pKey; lastMonthNet = pVal; totalNetProfit = pTotal;
-  const pLbl = $('kProfitLbl'); if (pLbl) pLbl.textContent = (hasGP || DS) ? 'صافي الربح لحد دلوقتي' : 'صافي حركة الكاش';
+  const pLbl = $('kProfitLbl'); if (pLbl) pLbl.textContent = 'صافي الربح بعد المصاريف';
   /* في العرض التجريبي: رقم ربح واحد واسم واحد في كل الكروت، ومن غير رقم تاني جنبه */
   if (DEMO) {
     if (pLbl) pLbl.textContent = 'صافي الربح لحد دلوقتي';
     const hl0 = $('hProfitLbl'); if (hl0) hl0.textContent = 'صافي الربح لحد دلوقتي';
     const nl0 = $('hNetLbl'); if (nl0) nl0.textContent = 'الكاش + المستحقات − الالتزامات';
   }
-  const hLbl = $('hProfitLbl'); if (hLbl) hLbl.textContent = (hasGP || DS) ? 'صافي الربح لحد دلوقتي' : 'صافي حركة الكاش';
+  const netP = cardProfit; const hLbl = $('hProfitLbl'); if (hLbl) hLbl.textContent = 'صافي الربح بعد المصاريف'; const hpX = $('hProfit'); if (hpX) { hpX.textContent = netP < 0 ? ('خسارة ' + fmt(Math.abs(netP)) + ' ج.م') : ((netP > 0 ? '+' : '') + fmt(netP) + ' ج.م'); hpX.className = netP < 0 ? 'neg-t' : 'pos-t'; }
   const kp = $('kProfit'); kp.textContent = (pKey || DS) ? (cardProfit > 0 ? '+' : '') + fmt(cardProfit) + ' ج.م' : '-'; kp.className = 'text-2xl font-extrabold mt-1.5 ' + ((pKey || DS) ? (cardProfit >= 0 ? 'text-emerald-600' : 'text-rose-600') : 'text-slate-900');
   $('kProfitSub').textContent = (DS && DS.months && DS.months.length)
     ? ('من أول يوم لحد النهاردة · مجموع ' + monthsWord(DS.months.length) + ' · آخر شهر فيه مبيعات: ' + (pKey || '—') + ' (' + (pVal > 0 ? '+' : '') + fmt(pVal) + ' ج.م)')
@@ -3432,7 +3435,7 @@ async function loadInner(){
       const kp2 = $('kProfit');
       if (kp2) { kp2.textContent = (pv > 0 ? '+' : '') + fmt(pv) + ' ج.م'; kp2.className = (pv >= 0 ? 'pos-t' : 'neg-t'); }
       const ks2 = $('kProfitSub'); if (ks2) ks2.textContent = psub;
-      const hp2 = $('hProfit'); if (hp2) hp2.textContent = (pv > 0 ? '+' : '') + fmt(pv) + ' ج.م';
+      const hp2 = $('hProfit'); if (hp2) { const np2 = Number(pv) || 0; hp2.textContent = np2 < 0 ? ('خسارة ' + fmt(Math.abs(np2)) + ' ج.م') : ((np2 > 0 ? '+' : '') + fmt(np2) + ' ج.م'); hp2.className = np2 < 0 ? 'neg-t' : 'pos-t'; }
       const hps2 = $('hProfitSub'); if (hps2) hps2.textContent = psub;
     }
     renderMonthsCard();
@@ -9207,6 +9210,32 @@ W.WZ = {
 })();
 
 }catch(e){if(window.console)console.warn("wz:",e);}
+</script>
+
+<script>
+/* عرض الخسارة بكلمة واضحة بدل إشارة سالب لوحدها + لون أحمر للخسارة وأخضر للربح (كارت صافي الربح بعد المصاريف) */
+(function(){
+  function fix(el){
+    if(!el) return;
+    var t=(el.textContent||'').trim();
+    if(!t||t==='-'||t==='—') return;
+    var neg=/^[-−]/.test(t)||t.indexOf('خسارة')===0;
+    if(neg){
+      var n=t.replace(/[^0-9.,]/g,'').replace(/[.,]+$/,'');
+      if(!n) return;
+      var txt='خسارة '+n+' ج.م';
+      if(t!==txt) el.textContent=txt;
+      if(el.className!=='neg-t') el.className='neg-t';
+    } else if(el.className!=='pos-t'){ el.className='pos-t'; }
+  }
+  function start(){
+    var el=document.getElementById('hProfit');
+    if(!el) return;
+    fix(el);
+    try { new MutationObserver(function(){ fix(el); }).observe(el,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['class']}); } catch(e){}
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
 </script>
 </body>
 </html>
