@@ -3976,7 +3976,7 @@ function renderInventory(){
     if (invAgg.type_none) tparts.push('غير محدد ' + fmt(invAgg.type_none));
     $('invCntSub').textContent = [invAgg.zero_count ? invAgg.zero_count + ' خلصانة' : '', tparts.join(' · ')].filter(Boolean).join(' · ');
   }
-  const by = {}; (allTx || []).forEach(t => { if (t.category === 'Cost of Goods Sold' && Number(t.amount) < 0) { const k = String(t.tx_date || '').slice(0, 7); by[k] = (by[k] || 0) - Number(t.amount); } });
+  const by = {}; (allTx || []).forEach(t => { if (/Cost of Goods Sold|بضاعة|بضائع|تكلفة البضاعة|مشتريات|خامات/i.test(String(t.category || '')) && Number(t.amount) < 0) { const k = String(t.tx_date || '').slice(0, 7); by[k] = (by[k] || 0) - Number(t.amount); } });
   const ks = Object.keys(by).sort().slice(-3), cogs = ks.length ? ks.reduce((a, k) => a + by[k], 0) / ks.length : 0;
   if (cogs > 0) {
     if ($('invDays')) $('invDays').textContent = Math.round(cStock / (cogs / 30)) + ' يوم';
@@ -4214,7 +4214,8 @@ function collectRows(){
       return;
     }
     const brv = (m.br !== undefined && m.br >= 0) ? String(r[m.br] === undefined || r[m.br] === null ? '' : r[m.br]).trim() : '';
-    if (brv && !branchByCode(brv)) { invalid.push({row: rowno, err: [{field: 'الفرع', value: brv, allowed: 'الفرع ده مش موجود. المتاح: ' + branchCodeList()}]}); return; }
+    /* لو الشركة لسه ملهاش فروع خالص منسيبش الشيت يتوقف — الصفوف بتنزل على الفرع الرئيسي */
+    if (brv && !branchByCode(brv) && branchOptionsList().length) { invalid.push({row: rowno, err: [{field: 'الفرع', value: brv, allowed: 'الفرع ده مش موجود. المتاح: ' + branchCodeList()}]}); return; }
     let n;
     if (kind === 'obl') n = normObl(r, m, order, $('defKind').value);
     else if (kind === 'inv') n = normInv(r, m);
@@ -4290,7 +4291,22 @@ function renderPreview(){
 }
 async function refreshImpact(){
   const el = $('mapImpact'); el.textContent = ''; if ($('mapper').classList.contains('hidden')) return;
-  const res = collectRows(); if (!res.out.length) return;
+  const res = collectRows();
+  if (!res.out.length) {
+    /* ممنوع نسيب المستخدم قدام زرار ميّت: نقول له السبب بالعربي ونرجّع الزرار شغال */
+    const m1 = $('msg');
+    if (m1) {
+      m1.className = 'text-sm font-bold text-rose-600';
+      if (res.invalid && res.invalid.length) {
+        const f = res.invalid[0].err[0] || {};
+        m1.textContent = 'مفيش صفوف نزلت — ' + res.invalid.length + ' صف فيه قيمة مش مسموحة. مثال: صف ' + res.invalid[0].row + ' — ' + (f.field || '') + ' «' + (f.value || '') + '»: ' + (f.allowed || '') + '. صلّح الملف أو غيّر ربط الأعمدة وجرّب تاني.';
+      } else {
+        m1.textContent = 'مفيش صفوف صالحة في الملف — اتأكد إن أول صف فيه أسماء الأعمدة، وإن أعمدة التاريخ والبيان والمبلغ مربوطة صح.';
+      }
+    }
+    try { $('mapGo').disabled = false; } catch (e) {}
+    return;
+  }
   if (mapSource) { el.textContent = 'الشيت هيتقرا تلقائياً كل كام دقيقة، وبنفس طريقة التحديث الكامل (المعاينة من أول 60 صف بس).'; return; }
   try {
     if (kindNow() === 'obl') {
@@ -4420,7 +4436,17 @@ async function mapUpload(){
 
 async function callSync(body){
   const {data:{session}} = await sb.auth.getSession();
-  const r = await fetch(SB_URL + '/functions/v1/sync-sheets', {method:'POST', headers:{Authorization:'Bearer ' + session.access_token, apikey: SB_KEY, 'Content-Type':'application/json'}, body: JSON.stringify(body)});
+  const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  const tid = ctl ? setTimeout(function(){ try { ctl.abort(); } catch (e) {} }, 60000) : null;
+  let r;
+  try {
+    r = await fetch(SB_URL + '/functions/v1/sync-sheets', {method:'POST', headers:{Authorization:'Bearer ' + session.access_token, apikey: SB_KEY, 'Content-Type':'application/json'}, body: JSON.stringify(body), signal: ctl ? ctl.signal : undefined});
+  } catch (e) {
+    if (tid) clearTimeout(tid);
+    if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) throw new Error('السيرفر اتأخر في الرد أكتر من دقيقة — جرّب تاني بعد شوية');
+    throw new Error('مش قادرين نوصل للسيرفر — اتأكد من النت وجرّب تاني');
+  }
+  if (tid) clearTimeout(tid);
   const j = await r.json(); if (!r.ok) throw new Error(j.error || j.message || 'خطأ'); return j;
 }
 async function srcPreview(){
@@ -4504,10 +4530,21 @@ async function saveSource(){
     const ins = await sb.from('data_sources').insert({company_id: companyId, kind: kindNow(), url: mapSource.url, mapping: names, date_order: $('dateOrder').value, def_kind: $('defKind').value, mode: mode, branch_id: brPick}).select().single();
     if (ins.error) throw new Error(ins.error.message);
     for (const d of dups) await sb.from('data_sources').delete().eq('id', d.id);
-    let note = '';
-    try { const j = await callSync({action: 'sync', source_id: ins.data.id, branch_id: brPick}); note = ' وأول تحديث تم (' + j.rows + ' صف).'; } catch (e) { note = ' (أول تحديث فشل، شوف الحالة تحت)'; }
-    msg.className = 'text-sm font-bold text-emerald-600'; msg.textContent = 'تم ربط الشيت. من دلوقتي بيتحدّث لوحده.' + note;
-    $('srcUrl').value = ''; mapCancel(); load();
+    /* الشيت اتحفظ خلاص — بنعرض النجاح فورًا وأول مزامنة بتكمل في الخلفية عشان الشاشة ما تتعلّقش */
+    msg.className = 'text-sm font-bold text-emerald-600'; msg.textContent = 'اتربط الشيت ✓ — من دلوقتي بيتحدّث لوحده. أول مزامنة بتشتغل في الخلفية...';
+    $('srcUrl').value = ''; mapCancel(); try { $('mapGo').disabled = false; } catch (e) {}
+    try { load(); } catch (e) {}
+    (async function(){
+      try {
+        const j = await callSync({action: 'sync', source_id: ins.data.id, branch_id: brPick});
+        msg.className = 'text-sm font-bold text-emerald-600';
+        msg.textContent = 'اتربط الشيت ✓ — أول مزامنة تمت (' + fmt(Number(j && j.rows) || 0) + ' صف). من دلوقتي بيتحدّث لوحده.';
+        try { load(); } catch (e) {}
+      } catch (e) {
+        msg.className = 'text-sm font-bold text-amber-700';
+        msg.textContent = 'الشيت اتربط ✓ لكن أول مزامنة ما تمتش: ' + (e && e.message ? e.message : 'خطأ') + ' — اضغط «مزامنة الشيتات الآن» أو استنى التحديث التلقائي.';
+      }
+    })();
   } catch (e) { problem(msg, e.message); $('mapGo').disabled = false; }
 }
 
