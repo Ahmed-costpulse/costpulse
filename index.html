@@ -1036,10 +1036,27 @@ body{overflow-x:hidden}
 <section class="section" id="pricing"><div class="wrap">
   <div class="sec-head">
     <span class="eyebrow">السعر</span>
-    <h2>خطتين، ورقم واحد في الشهر.</h2>
-    <p>من غير مفاجآت. الدفع يدوي — InstaPay أو فودافون كاش — والاشتراك بيتفعل بعد مراجعة الدفعة.</p>
+    <h2>3 خطط، وأول 14 يوم مجاني.</h2>
+    <p>جرّب 14 يوم مجانًا قبل أي دفع. بعدها اختار الخطة اللي تناسبك — الدفع يدوي InstaPay أو فودافون كاش، شهري، مفيش خصم تلقائي، وتقدر توقف في أي شهر.</p>
+  </div>
+  <div style="display:flex;justify-content:center;margin:-6px 0 22px">
+    <div style="display:inline-flex;align-items:center;gap:10px;background:rgba(14,159,110,.10);border:1px solid rgba(14,159,110,.35);color:#0A7A55;border-radius:999px;padding:9px 18px;font-weight:900;font-size:13.5px">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg>
+      أول 14 يوم مجاني — من غير كارت ولا التزام
+    </div>
   </div>
   <div class="price-wrap">
+    <div class="price-card">
+      <div class="pt">خطة عادي · شهري</div>
+      <div class="price-amt"><b class="num">500</b><span>ج.م / شهر</span></div>
+      <ul class="price-list">
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>نشاط واحد بفروعه</span></li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>ربط شيتاتك (حركات، مستحقات، مخزون) ومزامنة تلقائية</span></li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>الكاش والربح والمستحقات في لوحة واحدة</span></li>
+        <li><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>جهازين لكل نشاط (مدير عام ومدير مالي)</span></li>
+      </ul>
+      <div style="position:relative;margin-top:26px"><button class="btn btn-primary" style="width:100%" onclick="startDemo('account')">ابدأ الاشتراك</button></div>
+    </div>
     <div class="price-card">
       <div class="pt">خطة Pro · شهري</div>
       <div class="price-amt"><b class="num">800</b><span>ج.م / شهر</span></div>
@@ -3404,8 +3421,8 @@ async function loadInner(){
   const pLbl = $('kProfitLbl'); if (pLbl) pLbl.textContent = 'صافي الربح بعد المصاريف';
   /* في العرض التجريبي: رقم ربح واحد واسم واحد في كل الكروت، ومن غير رقم تاني جنبه */
   if (DEMO) {
-    if (pLbl) pLbl.textContent = 'صافي الربح لحد دلوقتي';
-    const hl0 = $('hProfitLbl'); if (hl0) hl0.textContent = 'صافي الربح لحد دلوقتي';
+    if (pLbl) pLbl.textContent = 'صافي الربح بعد المصاريف';
+    const hl0 = $('hProfitLbl'); if (hl0) hl0.textContent = 'صافي الربح بعد المصاريف';
     const nl0 = $('hNetLbl'); if (nl0) nl0.textContent = 'الكاش + المستحقات − الالتزامات';
   }
   const netP = cardProfit; const hLbl = $('hProfitLbl'); if (hLbl) hLbl.textContent = 'صافي الربح بعد المصاريف'; const hpX = $('hProfit'); if (hpX) { hpX.textContent = netP < 0 ? ('خسارة ' + fmt(Math.abs(netP)) + ' ج.م') : ((netP > 0 ? '+' : '') + fmt(netP) + ' ج.م'); hpX.className = netP < 0 ? 'neg-t' : 'pos-t'; }
@@ -3427,15 +3444,16 @@ async function loadInner(){
     const dm = demoMonths();
     if (dm.length) {
       const pv = Number(dm[0].profit) || 0;
+      const ptot = dm.reduce(function(a, m){ return a + (Number(m.profit) || 0); }, 0);
       lastMonthKey = dm[0].month; lastMonthNet = pv;
-      totalNetProfit = dm.reduce(function(a, m){ return a + (Number(m.profit) || 0); }, 0);
-      const psub = 'شهر ' + dm[0].month + ' · بعد تكلفة البضاعة والمصاريف';
+      totalNetProfit = ptot;
+      const psub = 'من أول يوم لحد النهاردة · مجموع ' + monthsWord(dm.length) + ' · آخر شهر فيه مبيعات: ' + dm[0].month + ' (' + (pv > 0 ? '+' : '') + fmt(pv) + ' ج.م)';
       lastGpByMonth = {};
       dm.forEach(function(m){ lastGpByMonth[m.month] = Number(m.profit) || 0; });
       const kp2 = $('kProfit');
-      if (kp2) { kp2.textContent = (pv > 0 ? '+' : '') + fmt(pv) + ' ج.م'; kp2.className = (pv >= 0 ? 'pos-t' : 'neg-t'); }
+      if (kp2) { kp2.textContent = (ptot > 0 ? '+' : '') + fmt(ptot) + ' ج.م'; kp2.className = (ptot >= 0 ? 'pos-t' : 'neg-t'); }
       const ks2 = $('kProfitSub'); if (ks2) ks2.textContent = psub;
-      const hp2 = $('hProfit'); if (hp2) { const np2 = Number(pv) || 0; hp2.textContent = np2 < 0 ? ('خسارة ' + fmt(Math.abs(np2)) + ' ج.م') : ((np2 > 0 ? '+' : '') + fmt(np2) + ' ج.م'); hp2.className = np2 < 0 ? 'neg-t' : 'pos-t'; }
+      const hp2 = $('hProfit'); if (hp2) { const np2 = Number(ptot) || 0; hp2.textContent = np2 < 0 ? ('خسارة ' + fmt(Math.abs(np2)) + ' ج.م') : ((np2 > 0 ? '+' : '') + fmt(np2) + ' ج.م'); hp2.className = np2 < 0 ? 'neg-t' : 'pos-t'; }
       const hps2 = $('hProfitSub'); if (hps2) hps2.textContent = psub;
     }
     renderMonthsCard();
@@ -3881,7 +3899,31 @@ function invTemplate(){
 function invShowMore(){ invFetch(false); }
 function invSearchChanged(){ if (invTmr) clearTimeout(invTmr); invTmr = setTimeout(function(){ invFetch(true); }, 350); }
 async function invFetch(reset){
-  if (!companyId || DEMO) return;
+  if (!companyId) return;
+  if (DEMO) {
+    /* العرض التجريبي: المخزون من نفس بيانات الديمو (48 صنف) بدل ما يفضل «بيتحمّل…» */
+    const all = ((DEMO_T && DEMO_T.inventory_items) || []).slice();
+    const qd = ((($('invSearch') || {}).value) || '').trim().toLowerCase();
+    const fd = ((($('invFilter') || {}).value) || 'all');
+    let rows = all;
+    if (qd) rows = rows.filter(function(x){ return String(x.item || '').toLowerCase().indexOf(qd) >= 0; });
+    if (fd === 'low') rows = rows.filter(function(x){ return x.min_qty !== null && x.min_qty !== undefined && Number(x.qty) <= Number(x.min_qty); });
+    if (fd === 'zero') rows = rows.filter(function(x){ return Number(x.qty) <= 0; });
+    invItems = rows.slice(0, INV_PSIZE);
+    invTotal = rows.length;
+    invAgg = {
+      stock_value: all.reduce(function(a, x){ return a + Number(x.qty || 0) * Number(x.unit_cost || 0); }, 0),
+      items_count: all.length,
+      low_count: all.filter(function(x){ return x.min_qty !== null && x.min_qty !== undefined && Number(x.qty) <= Number(x.min_qty); }).length,
+      zero_count: all.filter(function(x){ return Number(x.qty) <= 0; }).length,
+      type_finished: all.filter(function(x){ return x.item_type === 'finished'; }).length,
+      type_raw: all.filter(function(x){ return x.item_type === 'raw'; }).length,
+      type_none: all.filter(function(x){ return !x.item_type; }).length
+    };
+    invLastQ = qd; invLastF = fd;
+    renderInventory();
+    return;
+  }
   if (invBusy) { if (reset) { setTimeout(function(){ invFetch(true); }, 400); } return; }
   invBusy = true;
   const q = (($('invSearch') || {}).value || '').trim();
@@ -4834,7 +4876,7 @@ async function srcSyncAll(){
   const btns = Array.prototype.slice.call(document.querySelectorAll('button[onclick="srcSyncAll()"]'));
   const msg = $('srcMsg'), bar = $('syncBar');
   const setBtns = (on, t) => btns.forEach(function(b){ b.disabled = on; b.textContent = t; });
-  if (DEMO) { $('srcMsg').className = 'text-xs text-emerald-700 font-bold'; $('srcMsg').textContent = 'تم التزامن (عرض تجريبي): كل الأرقام اتحدّثت.'; await load(); const m = $('demoSyncMsg'); if (m) { m.textContent = '✓ اتحدّثت البيانات الآن'; setTimeout(() => { m.textContent = ''; }, 4000); } return; }
+  if (DEMO) { $('srcMsg').className = 'text-xs text-emerald-700 font-bold'; $('srcMsg').textContent = 'تم التزامن (عرض تجريبي): كل الأرقام اتحدّثت.'; await load(); const m = $('demoSyncMsg'); if (m) { m.textContent = '✓ اتحدّثت البيانات الآن'; setTimeout(() => { m.textContent = ''; }, 4000); } const hs = $('heroSyncInfo'); if (hs) { const old = hs.textContent; hs.textContent = '✓ اتزامنت أرقام العرض التجريبي'; setTimeout(() => { if (hs.textContent === '✓ اتزامنت أرقام العرض التجريبي') hs.textContent = old; }, 5000); } return; }
   if (msg) { msg.className = 'text-xs text-slate-500'; msg.textContent = 'جاري التزامن...'; }
   setBtns(true, 'جاري المزامنة…');
   if (bar) bar.textContent = 'جاري التحديث من الشيتات...';
@@ -5434,7 +5476,8 @@ function buildDemoData(ci){
     month(back, R(210000 * g), R(54000 * g), R(38000), R(18000), R(12000 * g), R(20000 * g), R(10000));
   }
   month(0, R(210000), R(54000), R(38000), R(18000), R(12000), R(20000), R(10000));
-  const total = tx.reduce(function(a, t){ return a + t.amount; }, 0), cash = Math.round(co.cash * f / 100) * 100;
+  /* النقدية في العرض التجريبي = مجموع حركاته نفسها، مش رقم ثابت (final31) */
+  const total = tx.reduce(function(a, t){ return a + t.amount; }, 0), cash = total;
   const iso = (n) => { const d = new Date(now.getTime() + n * 864e5); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
   let n = 1;
   const O = function(kind, br, party, note, amount, off, status){
@@ -9235,6 +9278,103 @@ W.WZ = {
     try { new MutationObserver(function(){ fix(el); }).observe(el,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['class']}); } catch(e){}
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
+
+<script>
+/* إصلاحات العرض التجريبي (final31): ربح = مجموع الشهور · مخزون الديمو يظهر · لابل موحّد */
+(function(){
+  function demoFix(){
+    try {
+      if (typeof CARDS !== 'undefined' && CARDS && CARDS.sales_from_tx) {
+        ['hProfitSub','kProfitSub'].forEach(function(id){
+          var e = document.getElementById(id);
+          if (e && e.textContent.indexOf('من حركات الفلوس') < 0) e.textContent = e.textContent + ' · المبيعات من حركات الفلوس';
+        });
+      }
+      if (typeof DEMO === 'undefined' || !DEMO) return;
+      var dm = (typeof demoMonths === 'function') ? demoMonths() : [];
+      if (dm && dm.length) {
+        var tot = dm.reduce(function(a, m){ return a + (Number(m.profit) || 0); }, 0);
+        var last = dm[0];
+        var txt = (tot > 0 ? '+' : '') + fmt(tot) + ' ج.م';
+        var sub = 'من أول يوم لحد النهاردة · مجموع ' + dm.length + ' شهور · آخر شهر فيه مبيعات: ' + last.month +
+                  ' (' + (last.profit > 0 ? '+' : '') + fmt(last.profit) + ' ج.م)';
+        var hp = document.getElementById('hProfit');
+        if (hp) { hp.textContent = tot < 0 ? ('خسارة ' + fmt(Math.abs(tot)) + ' ج.م') : txt; hp.className = tot < 0 ? 'neg-t' : 'pos-t'; }
+        var kp = document.getElementById('kProfit');
+        if (kp) { kp.textContent = tot < 0 ? ('خسارة ' + fmt(Math.abs(tot)) + ' ج.م') : txt; kp.className = tot < 0 ? 'neg-t' : 'pos-t'; }
+        ['hProfitSub','kProfitSub'].forEach(function(id){ var e = document.getElementById(id); if (e) e.textContent = sub; });
+        ['hProfitLbl','kProfitLbl'].forEach(function(id){ var e = document.getElementById(id); if (e) e.textContent = 'صافي الربح بعد المصاريف'; });
+      }
+      var on = document.getElementById('oNet');
+      if (on && /^-$|^—$|^$/.test(on.textContent.trim()) && typeof DEMO_T !== 'undefined' && DEMO_T) {
+        var cashV = Number((DEMO_T.company_metrics && DEMO_T.company_metrics[0] && DEMO_T.company_metrics[0].cash_on_hand) || 0);
+        var recv = 0, pay = 0;
+        (DEMO_T.obligations || []).forEach(function(o){
+          var amt = Number(o.amount || 0);
+          if (o.kind === 'receivable' && o.status !== 'paid') recv += amt;
+          else if (o.kind === 'payable' || o.kind === 'tax' || o.kind === 'upcoming') pay += amt;
+        });
+        var netV = cashV + recv - pay;
+        var txtN = (netV > 0 ? '+' : '') + fmt(netV);
+        if (on) on.textContent = txtN;
+        var hn = document.getElementById('hNet'); if (hn) hn.textContent = txtN;
+      }
+      if (typeof CARDS !== 'undefined' && CARDS && CARDS.sales_from_tx) {
+        ['hProfitSub','kProfitSub'].forEach(function(id){
+          var e = document.getElementById(id);
+          if (e && e.textContent.indexOf('من حركات الفلوس') < 0) e.textContent = e.textContent + ' · المبيعات من حركات الفلوس';
+        });
+      }
+      var inv = (typeof DEMO_T !== 'undefined' && DEMO_T && DEMO_T.inventory_items) || [];
+      var invVal = document.getElementById('invVal');
+      if (inv.length && invVal && /بيتحمّل/.test(invVal.textContent)) {
+        var val = 0, low = 0, zero = 0, fin = 0, raw = 0;
+        inv.forEach(function(x){
+          val += Number(x.qty || 0) * Number(x.unit_cost || 0);
+          if (x.min_qty !== null && x.min_qty !== undefined && Number(x.qty) <= Number(x.min_qty)) low++;
+          if (Number(x.qty) <= 0) zero++;
+          if (x.item_type === 'finished') fin++; else if (x.item_type === 'raw') raw++;
+        });
+        invVal.textContent = fmt(val) + ' ' + (typeof curSym === 'function' ? curSym() : 'ج.م');
+        var c1 = document.getElementById('invCnt'); if (c1) c1.textContent = fmt(inv.length);
+        var c2 = document.getElementById('invLow'); if (c2) c2.textContent = fmt(low);
+        var c3 = document.getElementById('invCntSub');
+        if (c3) c3.textContent = [zero ? zero + ' خلصانة' : '', (fin ? 'إنتاجي ' + fin : ''), (raw ? 'خام ' + raw : '')].filter(Boolean).join(' · ');
+        try {
+          invAgg = {stock_value: val, items_count: inv.length, low_count: low, zero_count: zero,
+                    type_finished: fin, type_raw: raw, type_none: Math.max(0, inv.length - fin - raw)};
+          invItems = inv.slice(); invTotal = inv.length;
+          if (typeof renderInventory === 'function') renderInventory();
+          var c1b = document.getElementById('invCnt'); if (c1b) c1b.textContent = fmt(inv.length);
+          var c2b = document.getElementById('invLow'); if (c2b) c2b.textContent = fmt(low);
+        } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  function hook(){
+    var uh = window.updateHero;
+    if (typeof uh === 'function' && !uh.__d31) {
+      var w = function(){ var r = uh.apply(this, arguments); demoFix(); return r; };
+      w.__d31 = 1; window.updateHero = w;
+    }
+    document.addEventListener('click', function(ev){
+      try {
+        var t = ev.target && ev.target.closest ? ev.target.closest('.syncchip, button') : null;
+        if (!t || !/مزامنة الآن/.test(t.textContent || '')) return;
+        if (typeof DEMO === 'undefined' || !DEMO) return;
+        var hs = document.getElementById('heroSyncInfo');
+        if (!hs) return;
+        var old = hs.textContent;
+        hs.textContent = '✓ اتزامنت أرقام العرض التجريبي';
+        setTimeout(function(){ if (hs.textContent.indexOf('اتزامنت أرقام') >= 0) hs.textContent = old; }, 5000);
+      } catch (e) {}
+    }, true);
+    document.addEventListener('click', function(){ setTimeout(demoFix, 400); }, true);
+    setTimeout(demoFix, 1200);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hook); else hook();
 })();
 </script>
 </body>
